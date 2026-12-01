@@ -239,11 +239,10 @@ impl GameRules {
         feed_raider(&mut hash, self.raids.basic);
         feed_raider(&mut hash, self.raids.advanced);
         feed_byte(&mut hash, self.raids.wave_plan.wave_count);
-        for wave_index in 0..self.raids.wave_plan.wave_count as usize {
-            let wave = self.raids.wave_plan.waves[wave_index];
+        let wave_count = self.raids.wave_plan.wave_count as usize;
+        for wave in &self.raids.wave_plan.waves[..wave_count] {
             feed_byte(&mut hash, wave.group_count);
-            for group_index in 0..wave.group_count as usize {
-                let group = wave.groups[group_index];
+            for group in &wave.groups[..wave.group_count as usize] {
                 feed_byte(
                     &mut hash,
                     match group.archetype {
