@@ -2,7 +2,11 @@ import { OrbitControls } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { useEffect, useMemo, useState } from "react";
 import type { CellView, EntityView, SnapshotView } from "../simulationTypes";
+import { ForestKitLayer, type ForestTile, preloadForestKit } from "./ForestKitModel";
+import { forestStage, forestTileTurn } from "./forestAppearance";
 import type { PlacementChoice } from "./viewModel";
+
+preloadForestKit();
 
 // The 3D battlefield. Every transform derives from authoritative snapshot positions; the only
 // browser-owned state is the hovered cell used to place the translucent placement ghost.
@@ -172,7 +176,35 @@ function TownHallModel({ entity, snapshot }: { entity: EntityView; snapshot: Sna
   );
 }
 
-function ForestModel({ entity, snapshot }: { entity: EntityView; snapshot: SnapshotView }) {
+// Forests stay the same persistent tiles; only their kit stage follows authoritative stock. The
+// tile list is rebuilt only when a forest changes stage, not on every simulation tick.
+function Forests({ snapshot }: { snapshot: SnapshotView }) {
+  const forests = snapshot.entities.filter((entity) => entity.kind === "forest");
+  const tiles: ForestTile[] = forests.map((entity) => {
+    const [x, z] = entityPosition(entity, snapshot);
+    return {
+      id: entity.id,
+      stage: forestStage(entity.stored_wood, entity.wood_capacity),
+      position: [x, 0, z],
+      turn: forestTileTurn(entity.cell),
+    };
+  });
+  const signature = tiles
+    .map((tile) => `${tile.id}:${tile.stage}:${tile.position.join(",")}`)
+    .join("|");
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- the signature captures every tile field
+  const stableTiles = useMemo(() => tiles, [signature]);
+  return (
+    <ForestKitLayer
+      tiles={stableTiles}
+      fallback={forests.map((entity) => (
+        <ProceduralForest key={entity.id} entity={entity} snapshot={snapshot} />
+      ))}
+    />
+  );
+}
+
+function ProceduralForest({ entity, snapshot }: { entity: EntityView; snapshot: SnapshotView }) {
   const [x, z] = entityPosition(entity, snapshot);
   const ratio = entity.wood_capacity > 0 ? entity.stored_wood / entity.wood_capacity : 0;
   const scale = 0.72 + ratio * 0.28;
@@ -460,6 +492,7 @@ export function GameWorld({
       {gates.map((cell) => (
         <GateMarker key={`gate-${cell.x}:${cell.z}`} cell={cell} snapshot={snapshot} />
       ))}
+      <Forests snapshot={snapshot} />
       {snapshot.entities.map((entity) => {
         switch (entity.kind) {
           case "town_hall":
@@ -473,7 +506,7 @@ export function GameWorld({
           case "house":
             return <HouseModel key={entity.id} entity={entity} snapshot={snapshot} />;
           case "forest":
-            return <ForestModel key={entity.id} entity={entity} snapshot={snapshot} />;
+            return null;
           case "person":
             return <PersonModel key={entity.id} entity={entity} snapshot={snapshot} />;
           case "raider":

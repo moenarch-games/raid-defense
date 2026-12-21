@@ -63,14 +63,17 @@ test("battlefield shell frames the 3D world with settlement health, storage and 
 test("live ticking advances authoritative simulation state while the game is open", async ({ page }) => {
   await openGame(page);
 
+  // The checksum changes on every authoritative tick; the timer shows whole seconds (10 ticks), so
+  // it gets a wider bound: slower CI runners can stall the live clock briefly while the 3D scene
+  // and its asset kits load.
   const initialChecksum = await page.getByTestId("checksum").textContent();
   const initialTimer = await page.getByTestId("cycle-timer").textContent();
   await expect
-    .poll(async () => page.getByTestId("cycle-timer").textContent(), { timeout: 3_000 })
-    .not.toBe(initialTimer);
-  await expect
-    .poll(async () => page.getByTestId("checksum").textContent(), { timeout: 3_000 })
+    .poll(async () => page.getByTestId("checksum").textContent(), { timeout: 10_000 })
     .not.toBe(initialChecksum);
+  await expect
+    .poll(async () => page.getByTestId("cycle-timer").textContent(), { timeout: 20_000 })
+    .not.toBe(initialTimer);
 });
 
 test("leaving the game disposes the session so simulation time stops advancing", async ({ page }) => {

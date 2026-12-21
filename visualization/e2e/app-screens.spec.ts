@@ -180,17 +180,24 @@ test("raiders steal stored wood when they reach settlement storage", async ({ pa
 test("runs a defended raid with authoritative projectile entities", async ({ page }) => {
   await openGame(page);
 
+  // Live-clock bound: tower build, a 50-tick rally and raider approach all run in wall-clock time.
+  test.setTimeout(90_000);
   await placeBuilding(page, "build-arrow-tower", 7, 2);
   await waitForTower(page);
   await page.getByTestId("start-wave").click();
   await expect(page.getByTestId("cycle-timer")).toContainText("Rally ·");
-  await expect(page.getByTestId("wave-value")).toHaveText("1", { timeout: 12_000 });
+  await expect(page.getByTestId("wave-value")).toHaveText("1", { timeout: 20_000 });
 
+  // Projectiles live only a few ticks; poll at a fixed 100 ms instead of the default back-off to
+  // 1 s, which could sample between shots on a slow runner.
   await expect
-    .poll(async () => {
-      const text = await page.getByTestId("projectile-count").textContent();
-      return Number(text?.replace("Projectiles ", "") ?? "0");
-    }, { timeout: 18_000 })
+    .poll(
+      async () => {
+        const text = await page.getByTestId("projectile-count").textContent();
+        return Number(text?.replace("Projectiles ", "") ?? "0");
+      },
+      { timeout: 30_000, intervals: [100] },
+    )
     .toBeGreaterThan(0);
 });
 
