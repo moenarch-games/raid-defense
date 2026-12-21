@@ -2,7 +2,11 @@ import { OrbitControls } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { useEffect, useMemo, useState } from "react";
 import type { CellView, EntityView, SnapshotView } from "../simulationTypes";
+import { ForestKitModel, preloadForestKit } from "./ForestKitModel";
+import { forestStage, forestTileTurn } from "./forestAppearance";
 import type { PlacementChoice } from "./viewModel";
+
+preloadForestKit();
 
 // The 3D battlefield. Every transform derives from authoritative snapshot positions; the only
 // browser-owned state is the hovered cell used to place the translucent placement ghost.
@@ -172,7 +176,20 @@ function TownHallModel({ entity, snapshot }: { entity: EntityView; snapshot: Sna
   );
 }
 
+// The forest stays the same persistent tile; only its kit stage follows authoritative stock.
 function ForestModel({ entity, snapshot }: { entity: EntityView; snapshot: SnapshotView }) {
+  const [x, z] = entityPosition(entity, snapshot);
+  return (
+    <ForestKitModel
+      stage={forestStage(entity.stored_wood, entity.wood_capacity)}
+      position={[x, 0, z]}
+      turn={forestTileTurn(entity.cell)}
+      fallback={<ProceduralForest entity={entity} snapshot={snapshot} />}
+    />
+  );
+}
+
+function ProceduralForest({ entity, snapshot }: { entity: EntityView; snapshot: SnapshotView }) {
   const [x, z] = entityPosition(entity, snapshot);
   const ratio = entity.wood_capacity > 0 ? entity.stored_wood / entity.wood_capacity : 0;
   const scale = 0.72 + ratio * 0.28;

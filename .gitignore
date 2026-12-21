@@ -12,3 +12,5 @@
 **/test-results/
 **/*.tsbuildinfo
 visualization/src/generated/raid-defense-wasm/
+visualization/.artifacts/
+visualization/public/kits/

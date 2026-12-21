@@ -6,9 +6,10 @@
   "scripts": {
     "build:wasm": "wasm-pack build ../crates/raid-defense-wasm --release --target web --out-dir ../../visualization/src/generated/raid-defense-wasm --out-name raid_defense_wasm",
     "build:wasm:dev": "wasm-pack build ../crates/raid-defense-wasm --dev --target web --out-dir ../../visualization/src/generated/raid-defense-wasm --out-name raid_defense_wasm",
-    "predev": "bun run build:wasm:dev",
+    "predev": "bun run assets && bun run build:wasm:dev",
     "dev": "vite --host 127.0.0.1 --port 5173",
-    "build": "bun run build:wasm && bun run typecheck && vite build",
+    "assets": "bun scripts/stage-raid-forest.ts",
+    "build": "bun run assets && bun run build:wasm && bun run typecheck && vite build",
     "typecheck": "tsc --noEmit",
     "i18n:check": "bun src/localization.check.ts",
     "lint": "bun run i18n:check && bunx oxlint@1.80.0 src e2e test --format=github",

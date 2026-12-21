@@ -1,0 +1,8 @@
+{
+  "release": "raid-forest",
+  "tarUrl": "https://github.com/moritzbrantner/asset-tooling/releases/download/raid-forest/raid-forest.tar",
+  "tarSha256": "9c8b7dc637cd82d5cc0d079dba02653c04f19f216dcf47d1eb4edfb6c481fdad",
+  "assetToolingPullRequest": "https://github.com/moritzbrantner/asset-tooling/pull/1195",
+  "profile": "gltf-resources-v1",
+  "stages": ["stocked", "thinned", "depleted", "regrowing"]
+}
