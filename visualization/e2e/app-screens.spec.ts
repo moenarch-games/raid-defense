@@ -78,6 +78,9 @@ test("building selection arms placement without a preselected tile", async ({ pa
 });
 
 test("seeded forest feeds a sawmill only through people gathering and hauling", async ({ page }) => {
+  // Gather → mill → haul takes ~120 live ticks (~12 s at the 100 ms cadence) before settlement
+  // wood rises; slower CI runners need headroom beyond that wall-clock minimum.
+  test.setTimeout(60_000);
   await openGame(page);
 
   await placeBuilding(page, "build-sawmill", 2, 2);
@@ -95,7 +98,7 @@ test("seeded forest feeds a sawmill only through people gathering and hauling", 
 
   await expect
     .poll(async () => Number(await page.getByTestId("wood-value").textContent()), {
-      timeout: 18_000,
+      timeout: 40_000,
     })
     .toBeGreaterThan(80);
 });
