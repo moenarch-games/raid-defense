@@ -39,6 +39,16 @@ impl RaidDefenseGame {
         advance_tick_json(&mut self.state)
     }
 
+    /// Advances `count` deterministic simulation steps without reporting them.
+    ///
+    /// Replay reconstruction uses this: only the state after the last step matters, so
+    /// serializing a full snapshot per step would dominate the time to resume a game.
+    pub fn advance_ticks(&mut self, count: u32) {
+        for _ in 0..count {
+            self.state.advance_tick();
+        }
+    }
+
     pub fn checksum(&self) -> String {
         self.state.checksum().to_string()
     }
@@ -1023,6 +1033,19 @@ mod tests {
             legacy.checksum().to_string()
         );
         assert_eq!(direct, legacy);
+    }
+
+    #[test]
+    fn batched_ticks_reach_the_same_state_as_single_ticks() {
+        let mut batched = RaidDefenseGame::new(42);
+        let mut single = RaidDefenseGame::new(42);
+        for _ in 0..700 {
+            single.advance_tick();
+        }
+        batched.advance_ticks(0);
+        batched.advance_ticks(650);
+        batched.advance_ticks(50);
+        assert_eq!(batched.snapshot(), single.snapshot());
     }
 
     #[test]
