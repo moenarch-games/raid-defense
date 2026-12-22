@@ -230,13 +230,14 @@ impl GameState {
         let mut town_damage = 0_u16;
         let mut finished = Vec::new();
 
-        for entity in raiders {
+        'raiders: for entity in raiders {
             let Some(mut movement) = self.movements.get(entity_key(entity)).copied() else {
                 continue;
             };
             movement.progress_milli = movement.progress_milli.saturating_add(movement.speed_milli);
 
-            if movement.progress_milli >= CELL_SCALE as u16 {
+            // A raider may be fast enough to cross several cells in one tick.
+            while movement.progress_milli >= CELL_SCALE as u16 {
                 movement.progress_milli -= CELL_SCALE as u16;
                 movement.from = movement.to;
                 let mut raider = self
@@ -252,7 +253,7 @@ impl GameState {
                         wood_stolen =
                             wood_stolen.saturating_add(u16::try_from(stolen).unwrap_or(u16::MAX));
                         finished.push(entity);
-                        continue;
+                        continue 'raiders;
                     }
                     if raider.target_storage == TOWN_ENTITY {
                         let damage = self
@@ -261,7 +262,7 @@ impl GameState {
                             .map_or(0, |attack| attack.damage);
                         town_damage = town_damage.saturating_add(damage);
                         finished.push(entity);
-                        continue;
+                        continue 'raiders;
                     }
                     raider.target_storage = self.nearest_raider_storage_from_fields(movement.from);
                     self.raiders.insert(entity_key(entity), raider);
@@ -278,7 +279,7 @@ impl GameState {
                     self.movements.insert(entity_key(entity), movement);
                     self.transforms
                         .insert(entity_key(entity), Transform::at_cell(movement.from));
-                    continue;
+                    continue 'raiders;
                 };
                 movement.to = next;
             }
