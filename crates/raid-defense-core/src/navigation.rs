@@ -94,14 +94,25 @@ impl DistanceField {
 
         let cell_count = usize::try_from(GRID_WIDTH).ok()? * usize::try_from(GRID_HEIGHT).ok()?;
         let mut distances = vec![UNREACHABLE_DISTANCE; cell_count];
+        // One occupancy pass per build: asking `path_cell_blocked` for every
+        // visited edge would scan all buildings each time.
+        let mut blocked = vec![false; cell_count];
+        for cell in state
+            .buildings
+            .iter()
+            .map(|(_, building)| building.cell)
+            .chain(extra_block)
+            .filter(|cell| !is_town_cell(*cell))
+        {
+            if let Some(index) = cell_index(cell) {
+                blocked[index] = true;
+            }
+        }
         let mut queue = VecDeque::new();
 
         for goal in goals {
-            if state.path_cell_blocked(*goal, extra_block) {
-                continue;
-            }
             let index = cell_index(*goal)?;
-            if distances[index] == 0 {
+            if blocked[index] || distances[index] == 0 {
                 continue;
             }
             distances[index] = 0;
@@ -117,11 +128,8 @@ impl DistanceField {
             counters.navigation_cells_visited += 1;
             let next_distance = distances[cell_index(cell)?].saturating_add(1);
             for neighbor in neighbors(cell) {
-                if state.path_cell_blocked(neighbor, extra_block) {
-                    continue;
-                }
                 let index = cell_index(neighbor)?;
-                if distances[index] <= next_distance {
+                if blocked[index] || distances[index] <= next_distance {
                     continue;
                 }
                 distances[index] = next_distance;

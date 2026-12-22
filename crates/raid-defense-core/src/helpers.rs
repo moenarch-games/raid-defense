@@ -84,7 +84,7 @@ fn cell_index(cell: Cell) -> Option<usize> {
     Some(z * width + x)
 }
 
-fn neighbors(cell: Cell) -> Vec<Cell> {
+fn neighbors(cell: Cell) -> impl Iterator<Item = Cell> {
     [
         Cell::new(cell.x, cell.z - 1),
         Cell::new(cell.x + 1, cell.z),
@@ -93,7 +93,6 @@ fn neighbors(cell: Cell) -> Vec<Cell> {
     ]
     .into_iter()
     .filter(|candidate| in_bounds(*candidate))
-    .collect()
 }
 
 fn interpolate_transform(movement: Movement) -> Transform {
