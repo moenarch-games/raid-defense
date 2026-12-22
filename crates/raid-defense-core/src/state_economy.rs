@@ -233,6 +233,9 @@ impl GameState {
         let cost = self.rules.tower(archetype).build_cost;
         self.require_wood(cost)?;
         self.validate_blocking_build(cell, None)?;
+        if !self.site_reachable_from_town(cell, cell) {
+            return Err(GameError::PathBlocked);
+        }
         Ok(cost)
     }
 
@@ -320,6 +323,7 @@ impl GameState {
         if !self.routes_remain_open(Some(cell))
             || !self.all_sawmills_accessible(Some(cell), hypothetical_sawmill)
             || !self.worker_routes_remain_open(Some(cell))
+            || !self.construction_sites_accessible(cell)
         {
             return Err(GameError::PathBlocked);
         }
