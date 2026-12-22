@@ -217,6 +217,30 @@ impl GameState {
         })
     }
 
+    /// Whether workers can still reach every unfinished tower once `blocked` is
+    /// built. A sealed site could never be finished, and because sites are
+    /// served in placement order it would also stall every later one.
+    pub(super) fn construction_sites_accessible(&self, blocked: Cell) -> bool {
+        self.construction_sites().into_iter().all(|site| {
+            self.buildings
+                .get(entity_key(site))
+                .is_none_or(|building| self.site_reachable_from_town(building.cell, blocked))
+        })
+    }
+
+    /// Whether a cell next to `site` stays connected to the Town Hall once
+    /// `blocked` is built. Reads the town distance field that raider route
+    /// validation retains for the same hypothetical topology.
+    pub(super) fn site_reachable_from_town(&self, site: Cell, blocked: Cell) -> bool {
+        let town = town_goal_cells();
+        self.adjacent_walkable_cells(site, Some(blocked))
+            .into_iter()
+            .any(|cell| {
+                self.path_distance_to_any(cell, &town, Some(blocked))
+                    .is_some()
+            })
+    }
+
     pub(super) fn worker_routes_remain_open(&self, extra_block: Option<Cell>) -> bool {
         self.people.iter().all(|(key, person)| {
             let start = self.movements.get(key).map_or_else(
