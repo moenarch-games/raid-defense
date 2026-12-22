@@ -31,6 +31,8 @@ type SessionIntent =
 
 const WASM_CONTRACT_VERSION = 10;
 const TICKS_PER_PERSIST = 10;
+/** Ticks a resume reconstructs before it yields to the browser. */
+const REPLAY_TICKS_PER_BATCH = 1_000;
 
 let wasmModulePromise: Promise<WasmModule> | null = null;
 let pendingSession: SessionIntent | null = null;
@@ -255,50 +257,26 @@ export class RaidDefenseSimulationClient {
     const replay = loaded.replay;
     const engine = createScenarioEngine(module, replay.seed, replay.scenario);
     let currentTick = 0;
-    let replayedOperations = 0;
 
-    const recordReplayStep = async (response: DispatchResponse) => {
-      currentTick = response.snapshot.tick;
-      replayedOperations += 1;
-      if (replayedOperations % 250 === 0) {
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
-      }
-    };
-
-    const replayTick = async () => {
-      const response = parseResponse(engine.advance_tick());
-      if (!response.ok) {
-        throw new Error(`Saved replay rejected simulation tick: ${response.error?.code ?? "unknown"}`);
-      }
-      await recordReplayStep(response);
-    };
-
-    const replayCommand = async (command: RaidDefenseCommand) => {
-      if (command.type === "advance_tick") {
-        // Compatibility seam: legacy tick commands replay through the direct simulation step.
-        await replayTick();
-        return;
-      }
-      const response = parseResponse(engine.dispatch(JSON.stringify(command)));
-      if (!response.ok) {
-        throw new Error(`Saved replay rejected command: ${response.error?.code ?? "unknown"}`);
-      }
-      await recordReplayStep(response);
-    };
-
+    // Intermediate states are not shown, so ticks advance in batches without a snapshot each.
     const advanceToTick = async (targetTick: number) => {
       while (currentTick < targetTick) {
-        await replayTick();
-      }
-      if (currentTick !== targetTick) {
-        throw new Error("Saved replay action tick is behind the reconstructed simulation.");
+        const ticks = Math.min(targetTick - currentTick, REPLAY_TICKS_PER_BATCH);
+        engine.advance_ticks(ticks);
+        currentTick += ticks;
+        if (ticks === REPLAY_TICKS_PER_BATCH) {
+          await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+        }
       }
     };
 
     for (const recorded of replay.actions) {
       await advanceToTick(recorded.tick);
-      await replayCommand(recorded.command);
-      if (currentTick !== recorded.tick) {
+      const response = parseResponse(engine.dispatch(JSON.stringify(recorded.command)));
+      if (!response.ok) {
+        throw new Error(`Saved replay rejected command: ${response.error?.code ?? "unknown"}`);
+      }
+      if (response.snapshot.tick !== recorded.tick) {
         throw new Error("Saved replay player action unexpectedly advanced simulation time.");
       }
     }
