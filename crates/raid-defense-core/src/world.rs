@@ -410,7 +410,6 @@ impl GameState {
         extra_block: Option<Cell>,
     ) -> Vec<Cell> {
         neighbors(cell)
-            .into_iter()
             .filter(|candidate| !self.path_cell_blocked(*candidate, extra_block))
             .collect()
     }
