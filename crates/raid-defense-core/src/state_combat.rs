@@ -32,6 +32,8 @@ impl GameState {
         tower_ids.sort_unstable();
 
         let mut shots = 0_u16;
+        // Most ticks are peaceful; ready towers then have nothing to look for.
+        let no_raiders = self.raiders.keys().next().is_none();
         let mut raider_index = None;
         for tower in tower_ids {
             let Some(mut attack) = self.attacks.get(entity_key(tower)).copied() else {
@@ -43,6 +45,9 @@ impl GameState {
                 continue;
             }
 
+            if no_raiders {
+                continue;
+            }
             let index = raider_index.get_or_insert_with(|| self.raider_cell_index());
             let Some(target) = self.target_for_tower_in(tower, attack.range_milli, index) else {
                 continue;
