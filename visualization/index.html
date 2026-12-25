@@ -1,12 +1,130 @@
 <!doctype html>
-<html lang="en">
+<!-- The game has one dark look. The class also puts @moritzbrantner/ui into its dark theme. -->
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Raid Defense</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Raid Defense: a settlement defense game in your browser</title>
+    <meta
+      name="description"
+      content="Send workers to gather wood, build towers with it, and hold the Town Hall when raiders come. A 3D strategy game for desktop and phone browsers, with no account."
+    />
+    <meta name="theme-color" content="#0f140f" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Raid Defense" />
+    <meta property="og:title" content="Raid Defense: a settlement defense game in your browser" />
+    <meta
+      property="og:description"
+      content="Gather wood, build towers, and hold the Town Hall when raiders come. No account, no download."
+    />
+    <meta property="og:url" content="https://moenarch-games.github.io/raid-defense/" />
+    <meta property="og:image" content="https://moenarch-games.github.io/raid-defense/preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="The settlement seen from above: the Town Hall between forests, with towers and a sawmill around it."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- Loaded without blocking, so the loading screen does not wait for the font server. -->
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap"
+      media="print"
+      onload="this.media = 'all'"
+    />
+    <style>
+      /* Also used by src/MessageScreen.tsx, so loading looks the same before and after React starts. */
+      body {
+        margin: 0;
+        background: #0f140f;
+      }
+      .boot-screen {
+        min-height: 100vh;
+        min-height: 100dvh;
+        box-sizing: border-box;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        padding: 24px;
+        background: #0f140f;
+        color: #ece8dd;
+        font-family: "Manrope", system-ui, sans-serif;
+        line-height: 1.6;
+        text-align: center;
+      }
+      .boot-screen h1 {
+        margin: 0 0 10px;
+        font-size: 2.4rem;
+        font-weight: 700;
+        line-height: 1.05;
+        letter-spacing: -0.04em;
+      }
+      .boot-screen p {
+        max-width: 46ch;
+        margin: 0 0 16px;
+        color: #c3beaf;
+      }
+      .boot-bar {
+        width: min(260px, 70vw);
+        height: 5px;
+        overflow: hidden;
+        background: #2a3328;
+      }
+      .boot-bar::before {
+        content: "";
+        display: block;
+        width: 35%;
+        height: 100%;
+        background: #d5c38e;
+        animation: boot-bar 1.4s ease-in-out infinite alternate;
+      }
+      .boot-failed .boot-bar {
+        display: none;
+      }
+      @keyframes boot-bar {
+        to {
+          transform: translateX(186%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-bar::before {
+          width: 100%;
+          opacity: 0.45;
+          animation: none;
+        }
+      }
+    </style>
+    <script>
+      // The game reports its own errors once it runs, and then #boot-status is gone. This covers a
+      // script that never arrives or stops while it loads. A missing font or image is not an error here.
+      window.addEventListener(
+        "error",
+        function (event) {
+          var status = document.getElementById("boot-status");
+          var missingScript = event.target instanceof HTMLScriptElement;
+          if (!status || (!missingScript && event.target !== window)) return;
+          status.textContent = missingScript
+            ? "The game files could not be downloaded. Check your connection, then reload this page."
+            : "The game could not start in this browser. Reload this page, or try a newer browser.";
+          status.closest(".boot-screen").classList.add("boot-failed");
+        },
+        true,
+      );
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="boot-screen">
+        <h1>Raid Defense</h1>
+        <p id="boot-status" role="status">Loading the game…</p>
+        <div class="boot-bar" aria-hidden="true"></div>
+        <noscript><p>Raid Defense needs JavaScript. Turn it on for this site, then reload the page.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
