@@ -12,9 +12,9 @@ import type { HarnessState } from "./harness/sessionHarness";
 //   }): { snapshot: SnapshotView | null; feedback: string; issue(command): DispatchResponse | null }
 // The default createClient creates the real RaidDefenseSimulationClient.
 
-const INITIALIZING = "Initializing deterministic defense grid…";
+const INITIALIZING = "Loading the game…";
 const READY =
-  "People gather trees, carry raw wood to sawmills, haul mill stock into settlement storage, and physically deliver tower materials.";
+  "Choose a building below, then the tile to put it on. Drag turns the view; scroll or pinch zooms.";
 
 async function openHarness(page: Page) {
   const pageErrors: string[] = [];
@@ -106,7 +106,7 @@ test("consequential ticks become feedback events while quiet ticks keep the last
   );
   await expect
     .poll(async () => (await state(page)).feedback)
-    .toMatch(/^Tick \d+: 3 wood delivered · 1 kill\.$/);
+    .toBe("3 wood delivered · 1 kill.");
   const message = (await state(page)).feedback;
   await page.waitForTimeout(200);
   expect((await state(page)).feedback).toBe(message);
@@ -127,14 +127,14 @@ test("player commands use one dispatch path and update snapshot and feedback", a
   expect(rejected).toEqual({ ok: false, error: "protected_cell" });
   await expect
     .poll(async () => (await state(page)).feedback)
-    .toBe("That cell is reserved for the Town Hall or an edge spawn gate.");
+    .toBe("That tile is reserved for the Town Hall or a gate.");
   expect((await state(page)).snapshotWood).toBe(70);
 
   await issue(page, { type: "start_wave" });
   await expect
     .poll(async () => (await state(page)).feedback)
     .toBe(
-      "Wave 1 called. Workers have 00:05 to finish carrying materials and return to the Town Hall before raiders enter.",
+      "Raid 1 called. Workers have 00:05 to finish carrying wood and return to the Town Hall before raiders enter.",
     );
 
   expect((await state(page)).dispatchedCommands).toEqual([

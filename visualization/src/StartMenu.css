@@ -26,7 +26,7 @@
 .menu-kicker {
   display: block;
   margin-bottom: 9px;
-  color: #929987;
+  color: #a3aa98;
   font-family: "DM Mono", monospace;
   font-size: 0.67rem;
   letter-spacing: 0.13em;
@@ -36,20 +36,26 @@
 .start-menu h1,
 .settings-panel h1 {
   margin: 0;
-  font-size: clamp(2.6rem, 8vw, 4.8rem);
+  font-size: clamp(2.6rem, 8vw, 4.2rem);
   line-height: 0.94;
-  letter-spacing: -0.065em;
+  font-weight: 700;
+  letter-spacing: -0.05em;
 }
 
 .settings-panel h1 {
   font-size: clamp(2.2rem, 7vw, 3.8rem);
 }
 
+.start-menu .message-title {
+  font-size: clamp(2rem, 6vw, 3rem);
+  line-height: 1.05;
+}
+
 .menu-copy {
   max-width: 50ch;
   margin: 20px 0 28px;
-  color: #aaa99e;
-  font-size: 0.9rem;
+  color: #c3beaf;
+  font-size: 0.95rem;
   line-height: 1.7;
 }
 
@@ -60,8 +66,7 @@
   max-width: 340px;
 }
 
-.menu-button,
-.game-menu-button {
+.menu-button {
   min-height: 48px;
   border: 1px solid #4f584a;
   border-radius: 4px;
@@ -76,8 +81,7 @@
   touch-action: manipulation;
 }
 
-.menu-button:not(:disabled):hover,
-.game-menu-button:hover {
+.menu-button:not(:disabled):hover {
   border-color: #a78e58;
   background: #20281e;
   color: #f3ecd8;
@@ -100,7 +104,7 @@
 }
 
 .menu-button.subtle {
-  color: #92998d;
+  color: #aab1a4;
   background: transparent;
 }
 
@@ -110,11 +114,66 @@
   background: transparent;
 }
 
+.resume-block .menu-button {
+  width: 100%;
+}
+
 .save-summary {
-  margin: -2px 2px 6px;
-  color: #777f72;
+  margin: 7px 2px 6px;
+  color: #9aa294;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.menu-note {
+  max-width: 340px;
+  margin: 22px 2px 0;
+  color: #9aa294;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+.menu-note a,
+.error-details a {
+  color: #d5c38e;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.menu-note a:focus-visible,
+.error-details a:focus-visible,
+.error-details summary:focus-visible {
+  outline: 2px solid #d1af63;
+  outline-offset: 3px;
+}
+
+.menu-problem {
+  max-width: 50ch;
+  margin: 0 0 22px;
+  border-left: 3px solid #c0705c;
+  padding: 2px 0 2px 12px;
+  color: #ecc8bd;
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.error-details {
+  max-width: 50ch;
+  margin-top: 22px;
+  color: #9aa294;
+  font-size: 0.8rem;
+}
+
+.error-details summary {
+  min-height: 40px;
+  padding: 9px 0;
+  cursor: pointer;
+}
+
+.error-details p {
+  margin: 0 0 8px;
   font-family: "DM Mono", monospace;
-  font-size: 0.66rem;
+  overflow-wrap: anywhere;
 }
 
 .new-game-confirm {
@@ -189,8 +248,8 @@
 }
 
 .setting-row small {
-  color: #8c9288;
-  font-size: 0.72rem;
+  color: #9aa294;
+  font-size: 0.8rem;
   line-height: 1.45;
 }
 
@@ -216,8 +275,7 @@
 
 .setting-row select:focus-visible,
 .settings-sections button:focus-visible,
-.menu-button:focus-visible,
-.game-menu-button:focus-visible {
+.menu-button:focus-visible {
   outline: 2px solid #d1af63;
   outline-offset: 2px;
 }
@@ -231,16 +289,6 @@
 
 .settings-actions {
   margin-top: 28px;
-}
-
-.game-menu-button {
-  position: fixed;
-  left: 18px;
-  bottom: 18px;
-  z-index: 45;
-  min-width: 82px;
-  text-align: center;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
 }
 
 .hide-touch-hints .mobile-world-hint {
@@ -262,6 +310,17 @@
 
 .compact-status .status-strip div {
   min-width: 42px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
 }
 
 @media (max-width: 560px) {
@@ -327,11 +386,5 @@
     min-width: 128px;
     min-height: 48px;
     padding-right: 24px;
-  }
-
-  .game-menu-button {
-    left: 12px;
-    bottom: calc(190px + env(safe-area-inset-bottom));
-    min-height: 44px;
   }
 }

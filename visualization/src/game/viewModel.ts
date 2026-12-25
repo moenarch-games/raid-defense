@@ -44,7 +44,14 @@ export type SettlementStatusView = {
   waveActionLabel: string;
 };
 
-export type BuildOption = { label: string; available: boolean };
+export type BuildOption = {
+  name: string;
+  /** The price, or what is still missing before the building can be placed. */
+  note: string;
+  /** What the building is for. */
+  purpose: string;
+  available: boolean;
+};
 
 export type BuildOptionsView = {
   sawmill: BuildOption;
@@ -54,7 +61,17 @@ export type BuildOptionsView = {
   cannonTower: BuildOption;
 };
 
-export type TowerUpgradeView = { label: string; available: boolean };
+export type TowerUpgradeView = { label: string; note: string; available: boolean };
+
+/** One line over the battlefield: what happens now, or what to do next. */
+export type GameNotice = {
+  tone: "next" | "warning" | "raid";
+  text: string;
+  /** The part that changes every second. Shown, but not read out by screen readers. */
+  live: string | null;
+};
+
+export type GameOutcome = "defeat" | "victory";
 
 const BUILDING_KINDS = new Set(["tower", "sawmill", "storage_house", "house", "forest"]);
 
@@ -67,6 +84,18 @@ export function placementName(placement: PlacementChoice) {
   if (placement.kind === "storage_house") return "Storage house";
   if (placement.kind === "house") return "House";
   return "Sawmill";
+}
+
+/** What each building is for, shown when it is chosen. */
+export function placementPurpose(placement: PlacementChoice) {
+  if (placement.kind === "tower") {
+    return placement.archetype === "arrow"
+      ? "Shoots fast at raiders close by."
+      : "Shoots slowly, hits hard and reaches farther.";
+  }
+  if (placement.kind === "storage_house") return "Adds room for stored wood. Raiders steal from it.";
+  if (placement.kind === "house") return "Brings more workers.";
+  return "Workers bring wood here from the forests, then carry it into storage.";
 }
 
 export function formatCycleTimer(ticks: number) {
@@ -108,7 +137,7 @@ export function describeSelection(
       if (building.tower_archetype) {
         return building.tower_level === 0
           ? `${towerName(building.tower_archetype)} construction · ${building.stored_wood}/${building.wood_capacity} wood delivered`
-          : `${towerName(building.tower_archetype)} · L${building.tower_level} · ${building.attack_damage} dmg`;
+          : `${towerName(building.tower_archetype)} · level ${building.tower_level} · ${building.attack_damage} damage`;
       }
       break;
     case "sawmill":
@@ -116,11 +145,11 @@ export function describeSelection(
     case "storage_house":
       return `Storage house · ${building.stored_wood}/${building.wood_capacity} wood`;
     case "forest":
-      return `Forest · ${building.stored_wood}/${building.wood_capacity} wood · regrows +${snapshot.forest_regrowth_amount} every ${snapshot.forest_regrowth_interval_ticks} ticks`;
+      return `Forest · ${building.stored_wood}/${building.wood_capacity} wood · grows back after it is used up`;
     case "house":
       return `House · +${building.housing_capacity} population capacity`;
   }
-  return cell ? "Empty build cell" : "No tile selected";
+  return cell ? "Empty tile" : "No tile selected";
 }
 
 export function deriveSettlementStatus(snapshot: SnapshotView): SettlementStatusView {
@@ -158,54 +187,132 @@ export function deriveSettlementStatus(snapshot: SnapshotView): SettlementStatus
     canStartWave: !snapshot.is_night && !snapshot.is_rallying && snapshot.town_health > 0,
     waveActionLabel: snapshot.is_rallying
       ? `Raid in ${formatCycleTimer(snapshot.raid_rally_ticks_remaining)}`
-      : "Start raid",
+      : snapshot.is_night
+        ? "Raid under way"
+        : "Start raid now",
   };
 }
 
-/** Labels and affordability of the build buttons, read from snapshot costs and storage. */
+/** Names, prices and affordability of the build buttons, read from snapshot costs and storage. */
 export function deriveBuildOptions(snapshot: SnapshotView): BuildOptionsView {
   const standing = snapshot.town_health > 0;
-  const affordable = (cost: number) => standing && snapshot.wood >= cost;
+  const option = (placement: PlacementChoice, name: string, cost: number): BuildOption => ({
+    name,
+    note: snapshot.wood >= cost ? `${cost} wood` : `${cost} wood · ${cost - snapshot.wood} short`,
+    purpose: placementPurpose(placement),
+    available: standing && snapshot.wood >= cost,
+  });
+  const house = option({ kind: "house" }, "House", snapshot.house_cost);
   return {
-    sawmill: { label: `Sawmill · ${snapshot.sawmill_cost}w`, available: affordable(snapshot.sawmill_cost) },
-    storageHouse: {
-      label: `Storage · ${snapshot.storage_house_cost}w`,
-      available: affordable(snapshot.storage_house_cost),
-    },
-    house: {
-      label: snapshot.houses_unlocked
-        ? `House · ${snapshot.house_cost}w`
-        : `House · unlocks after ${snapshot.house_unlock_completed_waves} waves`,
-      available: snapshot.houses_unlocked && affordable(snapshot.house_cost),
-    },
-    arrowTower: {
-      label: `Arrow · ${snapshot.arrow_tower_cost}w`,
-      available: affordable(snapshot.arrow_tower_cost),
-    },
-    cannonTower: {
-      label: `Cannon · ${snapshot.cannon_tower_cost}w`,
-      available: affordable(snapshot.cannon_tower_cost),
-    },
+    sawmill: option({ kind: "sawmill" }, "Sawmill", snapshot.sawmill_cost),
+    storageHouse: option({ kind: "storage_house" }, "Storage house", snapshot.storage_house_cost),
+    house: snapshot.houses_unlocked
+      ? house
+      : {
+          ...house,
+          note: `unlocks after ${snapshot.house_unlock_completed_waves} waves`,
+          available: false,
+        },
+    arrowTower: option({ kind: "tower", archetype: "arrow" }, "Arrow tower", snapshot.arrow_tower_cost),
+    cannonTower: option({ kind: "tower", archetype: "cannon" }, "Cannon tower", snapshot.cannon_tower_cost),
   };
 }
 
 /** Upgrade affordance for the tower on the selected cell. */
 export function deriveTowerUpgrade(snapshot: SnapshotView, cell: CellView | null): TowerUpgradeView {
   const building = findSelectedBuilding(snapshot, cell);
-  const tower = building?.kind === "tower" ? building : undefined;
-  const label =
-    tower?.tower_level === 0
-      ? "Awaiting materials"
-      : tower?.upgrade_cost === null
-        ? "Max level"
-        : `Upgrade${tower?.upgrade_cost ? ` · ${tower.upgrade_cost}w` : ""}`;
-  const available =
-    tower !== undefined &&
-    tower.tower_level > 0 &&
-    tower.upgrade_cost !== null &&
-    snapshot.wood >= tower.upgrade_cost &&
-    snapshot.town_health > 0;
-  return { label, available };
+  if (building?.kind !== "tower") {
+    return { label: "Upgrade", note: "select a tower", available: false };
+  }
+  if (building.tower_level === 0) {
+    return { label: "Upgrade", note: "waiting for wood", available: false };
+  }
+  const cost = building.upgrade_cost;
+  if (cost === null) return { label: "Upgrade", note: "highest level", available: false };
+  return {
+    label: "Upgrade",
+    note: snapshot.wood >= cost ? `${cost} wood` : `${cost} wood · ${cost - snapshot.wood} short`,
+    available: snapshot.wood >= cost && snapshot.town_health > 0,
+  };
+}
+
+/** How the run ended, or null while it is still going. */
+export function deriveOutcome(snapshot: SnapshotView, waveCount: number | null): GameOutcome | null {
+  if (snapshot.town_health === 0) return "defeat";
+  return waveCount !== null && snapshot.completed_waves >= waveCount ? "victory" : null;
+}
+
+/** Remaining day time at which the coming raid is announced over the battlefield. */
+const RAID_WARNING_TICKS = 150;
+
+/** The most urgent thing to tell the player: a raid, a stalled settlement, or a first step. */
+export function deriveNotice(snapshot: SnapshotView, waveCount: number | null): GameNotice | null {
+  if (deriveOutcome(snapshot, waveCount) !== null) return null;
+  const count = (predicate: (entity: EntityView) => boolean) =>
+    snapshot.entities.filter(predicate).length;
+  const raidName = (wave: number) => (waveCount === null ? `Raid ${wave}` : `Raid ${wave} of ${waveCount}`);
+
+  if (snapshot.is_rallying) {
+    return {
+      tone: "raid",
+      text: `${raidName(snapshot.wave + 1)} is coming. Workers return to the Town Hall.`,
+      live: formatCycleTimer(snapshot.raid_rally_ticks_remaining),
+    };
+  }
+  if (snapshot.is_night) {
+    const raiders = count((entity) => entity.kind === "raider");
+    return {
+      tone: "raid",
+      text: snapshot.pause_economy_during_raids
+        ? `${raidName(snapshot.wave)}. Work stops until it is over.`
+        : `${raidName(snapshot.wave)}.`,
+      live: `${raiders} raider${raiders === 1 ? "" : "s"} on the field`,
+    };
+  }
+  if (snapshot.automatic_raids && snapshot.day_ticks_remaining <= RAID_WARNING_TICKS) {
+    return {
+      tone: "warning",
+      text: `${raidName(snapshot.wave + 1)} comes soon, through the gates at the edges.`,
+      live: formatCycleTimer(snapshot.day_ticks_remaining),
+    };
+  }
+
+  const sites = count((entity) => entity.kind === "tower" && entity.tower_level === 0);
+  const towers = count((entity) => entity.kind === "tower" && entity.tower_level > 0);
+  if (snapshot.wood >= snapshot.wood_capacity) {
+    return {
+      tone: "warning",
+      text: "Storage is full, so workers cannot unload and new towers wait. Spend wood or build a Storage house.",
+      live: null,
+    };
+  }
+  if (sites > 0 && snapshot.wood === 0) {
+    return {
+      tone: "warning",
+      text: "A tower is waiting for wood, but storage is empty.",
+      live: null,
+    };
+  }
+
+  if (snapshot.completed_waves > 0) return null;
+  if (count((entity) => entity.kind === "sawmill") === 0) {
+    return { tone: "next", text: "First step: build a Sawmill near trees. It is your source of wood.", live: null };
+  }
+  if (towers === 0) {
+    return {
+      tone: "next",
+      text:
+        sites > 0
+          ? "Workers carry wood to the tower. It shoots once it is finished."
+          : "Next step: build an Arrow tower between a gate and the Town Hall.",
+      live: null,
+    };
+  }
+  return {
+    tone: "next",
+    text: "Raiders steal stored wood first. When none is left, they attack the Town Hall.",
+    live: null,
+  };
 }
 
 /** Whether a simulation step produced something the player should hear about. */
@@ -224,7 +331,7 @@ export function isConsequentialTick(event: RaidDefenseEvent | null) {
 
 export function describeEvent(event: RaidDefenseEvent | null) {
   if (!event) {
-    return "Command accepted.";
+    return "Done.";
   }
 
   switch (event.type) {
@@ -239,7 +346,7 @@ export function describeEvent(event: RaidDefenseEvent | null) {
     case "tower_upgraded":
       return `${towerName(event.archetype)} upgraded to level ${event.level} for ${event.wood_cost} wood.`;
     case "wave_started":
-      return `Wave ${event.wave} called. Workers have ${formatCycleTimer(event.rally_ticks)} to finish carrying materials and return to the Town Hall before raiders enter.`;
+      return `Raid ${event.wave} called. Workers have ${formatCycleTimer(event.rally_ticks)} to finish carrying wood and return to the Town Hall before raiders enter.`;
     case "tick_advanced": {
       const consequences = [
         event.wood_produced > 0 ? `${event.wood_produced} wood gathered from forests` : null,
@@ -250,29 +357,30 @@ export function describeEvent(event: RaidDefenseEvent | null) {
         event.wood_stolen > 0 ? `${event.wood_stolen} wood stolen` : null,
         event.kills > 0 ? `${event.kills} kill${event.kills === 1 ? "" : "s"}` : null,
         event.town_damage > 0 ? `${event.town_damage} Town Hall damage` : null,
-        event.completed_wave !== null ? `wave ${event.completed_wave} completed` : null,
+        event.completed_wave !== null ? `raid ${event.completed_wave} is over` : null,
       ].filter(Boolean);
       return consequences.length > 0
-        ? `Tick ${event.tick}: ${consequences.join(" · ")}.`
-        : `Tick ${event.tick}.`;
+        ? `${consequences.join(" · ")}.`
+        : "Nothing new.";
     }
   }
 }
 
 export function describeError(code: string) {
   const labels: Record<string, string> = {
-    out_of_bounds: "That cell is outside the build grid.",
-    cell_occupied: "That cell is occupied by a resource, building, or moving unit.",
-    protected_cell: "That cell is reserved for the Town Hall or an edge spawn gate.",
-    path_blocked: "That building would seal a required raider or worker route.",
-    insufficient_wood: "Settlement storage does not contain enough wood for that action.",
-    no_forest_in_range: "No reachable stocked forest is currently available for that sawmill.",
-    house_locked: "Houses unlock after you complete the first 10 waves.",
-    no_tower: "There is no completed tower on the selected cell to upgrade.",
-    max_tower_level: "That tower is already at the maximum level.",
+    out_of_bounds: "That tile is outside the map.",
+    cell_occupied: "That tile is taken by a forest, a building or someone walking on it.",
+    protected_cell: "That tile is reserved for the Town Hall or a gate.",
+    path_blocked: "That building would close the last way through for raiders or workers. Leave a gap.",
+    insufficient_wood: "There is not enough stored wood for that.",
+    no_forest_in_range: "Workers cannot reach a forest with wood from there.",
+    house_locked: "Houses are still locked. They unlock after more raids.",
+    no_tower: "There is no finished tower on that tile.",
+    max_tower_level: "That tower already has the highest level.",
     raiders_still_active: "Finish the current raid or rally before starting another one.",
     game_over: "The Town Hall has fallen.",
-    invalid_command_json: "The browser produced an invalid command envelope.",
+    invalid_command_json: "That did not work.",
+    scenario_complete: "That was the last raid of this scenario.",
   };
-  return labels[code] ?? `Command rejected: ${code}.`;
+  return labels[code] ?? `That did not work (${code}).`;
 }

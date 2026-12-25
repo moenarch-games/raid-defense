@@ -130,7 +130,7 @@ test("tower placement creates a construction site until workers deliver material
   await expect(page.getByTestId("selected-building")).toContainText("construction");
 
   await waitForTower(page);
-  await expect(page.getByTestId("selected-building")).toContainText("Arrow tower · L1");
+  await expect(page.getByTestId("selected-building")).toContainText("Arrow tower · level 1");
   await expect
     .poll(async () => page.getByTestId("wood-value").textContent(), { timeout: 15_000 })
     .toBe("95");
@@ -148,7 +148,7 @@ test("upgrades only after the selected tower has been physically constructed", a
   await page.getByTestId("upgrade-tower").click();
 
   await expect(page.getByTestId("event-feedback")).toContainText("upgraded to level 2 for 20 wood");
-  await expect(page.getByTestId("selected-building")).toContainText("Arrow tower · L2");
+  await expect(page.getByTestId("selected-building")).toContainText("Arrow tower · level 2");
   await expect(page.getByTestId("wood-value")).toHaveText("75");
 });
 
@@ -210,7 +210,7 @@ test("rejects building on the protected Town Hall without mutating state", async
   await page.getByTestId("place-selected-cell").click();
 
   await expect(page.getByTestId("event-feedback")).toContainText(
-    "reserved for the Town Hall or an edge spawn gate",
+    "reserved for the Town Hall or a gate",
   );
   await expect(page.getByTestId("wood-value")).toHaveText(woodBefore ?? "");
   await expect(page.getByTestId("storage-count")).toHaveText("0");

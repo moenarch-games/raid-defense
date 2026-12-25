@@ -419,12 +419,15 @@ export function GameWorld({
   placement,
   onSelectCell,
   onPlace,
+  onViewLost,
 }: {
   snapshot: SnapshotView;
   selectedCell: CellView | null;
   placement: PlacementChoice | null;
   onSelectCell: (cell: CellView) => void;
   onPlace: (cell: CellView) => void;
+  /** Called with true when the browser takes the WebGL context away, and false once it is back. */
+  onViewLost: (lost: boolean) => void;
 }) {
   const [hoveredCell, setHoveredCell] = useState<CellView | null>(null);
   useEffect(() => {
@@ -465,6 +468,13 @@ export function GameWorld({
       shadows
       dpr={[1, 1.6]}
       style={{ touchAction: "none" }}
+      onCreated={({ gl }) => {
+        gl.domElement.addEventListener("webglcontextlost", () => {
+          // Leaving the screen also drops the context; only a canvas still on the page matters.
+          if (gl.domElement.isConnected) onViewLost(true);
+        });
+        gl.domElement.addEventListener("webglcontextrestored", () => onViewLost(false));
+      }}
     >
       <color attach="background" args={["#111712"]} />
       <fog attach="fog" args={["#111712", 26, 54]} />

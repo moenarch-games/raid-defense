@@ -24,7 +24,7 @@ test("session start shows the authoritative opening state and evidence footer", 
   await openGame(page);
 
   await expect(page.getByTestId("event-feedback")).toHaveText(
-    "People gather trees, carry raw wood to sawmills, haul mill stock into settlement storage, and physically deliver tower materials.",
+    "Choose a building below, then the tile to put it on. Drag turns the view; scroll or pinch zooms.",
   );
   await expect(page.getByTestId("event-feedback")).toHaveAttribute("role", "status");
   await expect(page.getByTestId("event-feedback")).toHaveAttribute("aria-live", "polite");
@@ -47,13 +47,13 @@ test("battlefield shell frames the 3D world with settlement health, storage and 
   await expect(battlefield).toContainText("Settlement wood 120/500");
   await expect(battlefield.getByTestId("house-lock-state")).toBeVisible();
   await expect(battlefield.getByTestId("mobile-world-hint")).toHaveText(
-    "Tap a tile to inspect · drag to orbit · pinch to zoom",
+    "Tap a tile to inspect · drag to turn · pinch to zoom",
   );
 
   // The settlement status strip and wave control live in the top bar, not in the battlefield.
   await expect(page.locator("header").getByTestId("wood-value")).toBeVisible();
   await expect(battlefield.getByTestId("wood-value")).toHaveCount(0);
-  await expect(page.locator("header").getByTestId("start-wave")).toHaveText("Start raid");
+  await expect(page.locator("header").getByTestId("start-wave")).toHaveText("Start raid now");
   await expect(page.locator("header").getByTestId("cycle-timer")).toContainText("Day ·");
   // Build controls live in the command dock outside the battlefield.
   await expect(battlefield.getByTestId("build-sawmill")).toHaveCount(0);
@@ -99,17 +99,17 @@ test("inspection selection describes empty cells and forests without arming plac
   await openGame(page);
 
   await expect(page.getByTestId("selected-building")).toHaveText("No tile selected");
-  await expect(page.locator(".cell-controls .eyebrow")).toHaveText("Selected grid cell");
+  await expect(page.locator(".cell-controls .eyebrow")).toHaveText("Selected tile");
   await expect(page.getByTestId("upgrade-tower")).toBeDisabled();
-  await expect(page.getByTestId("upgrade-tower")).toHaveText("Upgrade");
+  await expect(page.getByTestId("upgrade-tower")).toHaveText("Upgrade select a tower");
 
   await inspectCell(page, 3, 3);
-  await expect(page.getByTestId("selected-building")).toHaveText("Empty build cell");
+  await expect(page.getByTestId("selected-building")).toHaveText("Empty tile");
   await expect(page.getByTestId("place-selected-cell")).toHaveCount(0);
 
   await inspectCell(page, 5, 10);
   await expect(page.getByTestId("selected-building")).toHaveText(
-    /^Forest · \d+\/80 wood · regrows \+1 every 20 ticks$/,
+    /^Forest · \d+\/80 wood · grows back after it is used up$/,
   );
 
   // Clearing a coordinate clears the inspection selection.
@@ -123,7 +123,7 @@ test("inspection selection describes empty cells and forests without arming plac
   await expect(page.getByTestId("mobile-selected-cell")).toHaveText("20,4");
   await expect(page.getByTestId("cell-east")).toBeDisabled();
   await expect(page.getByTestId("cell-west")).toBeEnabled();
-  await expect(page.getByTestId("selected-building")).toHaveText("Empty build cell");
+  await expect(page.getByTestId("selected-building")).toHaveText("Empty tile");
 
   // Inspection never issues a gameplay command.
   await expect(page.getByTestId("wood-value")).toHaveText("120");
@@ -139,20 +139,21 @@ test("arming placement clears a stale inspection selection and Escape cancels it
   await expect(page.getByTestId("build-sawmill")).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByTestId("mobile-selected-cell")).toHaveText("No tile selected");
   await expect(page.getByTestId("cell-x")).toHaveValue("");
-  await expect(page.locator(".cell-controls .eyebrow")).toHaveText("Placement mode");
+  await expect(page.locator(".cell-controls .eyebrow")).toHaveText("Placing");
   await expect(page.getByTestId("selected-building")).toHaveText(
     "Placing Arrow tower · choose a tile on the battlefield",
   );
   await expect(page.getByTestId("event-feedback")).toHaveText(
-    "Arrow tower selected. Move over the battlefield and click or tap the tile where it should be placed. Press Escape to cancel.",
+    "Arrow tower. Shoots fast at raiders close by. Choose a tile for it.",
   );
 
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("build-arrow-tower")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByTestId("cancel-placement")).toHaveCount(0);
   await expect(page.getByTestId("event-feedback")).toHaveText("Building placement cancelled.");
   await expect(page.getByTestId("selected-building")).toHaveText("No tile selected");
   await expect(page.getByTestId("mobile-world-hint")).toHaveText(
-    "Tap a tile to inspect · drag to orbit · pinch to zoom",
+    "Tap a tile to inspect · drag to turn · pinch to zoom",
   );
   await expect(page.getByTestId("construction-count")).toHaveText("0");
   await expect(page.getByTestId("wood-value")).toHaveText("120");
@@ -185,9 +186,9 @@ test("wave control reflects rally countdown and is disabled until the raid compl
   await expect(page.getByTestId("start-wave")).toHaveText(/^Raid in 00:0\d$/);
   await expect(page.getByTestId("start-wave")).toBeDisabled();
   await expect(page.getByTestId("event-feedback")).toHaveText(
-    "Wave 1 called. Workers have 00:05 to finish carrying materials and return to the Town Hall before raiders enter.",
+    "Raid 1 called. Workers have 00:05 to finish carrying wood and return to the Town Hall before raiders enter.",
   );
-  await expect(page.getByTestId("start-wave")).toHaveText("Start raid", { timeout: 12_000 });
+  await expect(page.getByTestId("start-wave")).toHaveText("Raid under way", { timeout: 12_000 });
   await expect(page.getByTestId("cycle-timer")).toHaveText("Night · Wave 1");
   await expect(page.getByTestId("start-wave")).toBeDisabled();
 });

@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap");
-
 :root {
   font-family: "Manrope", system-ui, sans-serif;
   color: #ece8dd;
@@ -17,12 +15,20 @@ body {
   min-width: 320px;
   min-height: 100vh;
   min-height: 100dvh;
+  /* Also the text color: @moritzbrantner/ui sets its own on the body, and it was dark on dark. */
+  color: #ece8dd;
   background: #0f140f;
 }
 
 button,
 input {
   font: inherit;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 700;
 }
 
 button {
@@ -40,74 +46,82 @@ button:disabled {
   cursor: not-allowed;
 }
 
-.loading-shell,
 .game-shell {
   width: min(1440px, 100%);
   margin: 0 auto;
-}
-
-.loading-shell {
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 620px;
   display: grid;
-  place-content: center;
-  text-align: center;
-}
-
-.game-shell {
-  min-height: 100vh;
-  min-height: 100dvh;
-  display: grid;
-  grid-template-rows: auto minmax(520px, 1fr) auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
 }
 
 .top-bar {
   display: grid;
-  grid-template-columns: minmax(160px, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 28px;
-  padding: 18px 24px;
+  gap: 14px 24px;
+  padding: 12px 20px;
   border-bottom: 1px solid #31382f;
   background: #121812;
 }
 
-.identity h1 {
+.top-bar h1 {
   margin: 0;
-  font-size: clamp(1.35rem, 2.2vw, 1.9rem);
-  letter-spacing: -0.04em;
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.top-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.bar-button {
+  min-height: 44px;
+  border: 1px solid #5a604f;
+  border-radius: 4px;
+  background: transparent;
+  color: #ddd6c2;
+  padding: 9px 13px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bar-button:hover {
+  border-color: #d1af63;
+  background: #22291f;
+  color: #f2ebd7;
 }
 
 .eyebrow {
   display: block;
   margin-bottom: 3px;
-  color: #929987;
+  color: #a3aa98;
   font-family: "DM Mono", monospace;
-  font-size: 0.65rem;
-  letter-spacing: 0.12em;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .status-strip {
   margin: 0;
   display: flex;
-  gap: 20px;
-}
-
-.status-strip div {
-  min-width: 48px;
+  gap: 6px 18px;
 }
 
 .status-strip dt {
-  color: #7f8778;
-  font-size: 0.65rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  color: #a3aa98;
+  font-size: 0.72rem;
 }
 
 .status-strip dd {
   margin: 2px 0 0;
   font-family: "DM Mono", monospace;
-  font-size: 0.98rem;
+  font-size: 0.95rem;
+  white-space: nowrap;
 }
 
 .wave-button,
@@ -130,7 +144,7 @@ button:disabled {
 
 .battlefield {
   position: relative;
-  min-height: 520px;
+  min-height: 0;
   overflow: hidden;
   background: #111712;
 }
@@ -152,7 +166,84 @@ button:disabled {
   pointer-events: none;
   color: #ddd7c7;
   font-family: "DM Mono", monospace;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
+}
+
+.game-notice {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  z-index: 3;
+  max-width: min(560px, calc(100% - 560px));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  transform: translateX(-50%);
+  border: 1px solid #5a604f;
+  border-left-width: 4px;
+  border-radius: 4px;
+  padding: 9px 14px;
+  background: rgb(13 18 13 / 90%);
+  color: #ece8dd;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.game-notice.empty {
+  visibility: hidden;
+}
+
+.game-notice p {
+  margin: 0;
+}
+
+.game-notice span {
+  flex: none;
+  color: #f0dca4;
+  font-family: "DM Mono", monospace;
+}
+
+.game-notice.tone-warning {
+  border-color: #d1af63;
+}
+
+.game-notice.tone-raid {
+  border-color: #c0705c;
+  background: rgb(43 20 15 / 92%);
+}
+
+.battlefield-message {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 5;
+  width: min(420px, calc(100% - 24px));
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  transform: translate(-50%, -50%);
+  border: 1px solid #756847;
+  border-radius: 6px;
+  padding: 22px;
+  background: rgb(18 24 18 / 97%);
+}
+
+.battlefield-message h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.battlefield-message p {
+  margin: 10px 0 16px;
+  color: #c3beaf;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.battlefield-message .menu-button {
+  min-height: 44px;
 }
 
 .health-track,
@@ -185,20 +276,33 @@ button:disabled {
 
 .build-bar {
   display: grid;
-  grid-template-columns: auto auto minmax(240px, 1fr);
+  grid-template-columns: 350px auto minmax(180px, 1fr);
   align-items: center;
   gap: 20px;
-  padding: 16px 24px;
+  padding: 12px 20px;
   border-top: 1px solid #31382f;
   border-bottom: 1px solid #31382f;
   background: #121812;
 }
 
 .cell-controls {
-  display: grid;
-  grid-template-columns: auto;
-  align-items: end;
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: 6px 8px;
+  /* The bar keeps its height while placing, so the battlefield does not move under the pointer. */
+  min-height: 96px;
+}
+
+.cell-controls .eyebrow,
+.cell-controls .selected-tower {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.cell-controls > [data-testid="mobile-selected-cell"] {
+  display: none;
 }
 
 .coordinate-inputs {
@@ -210,13 +314,13 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: #8c9485;
+  color: #a3aa98;
   font-family: "DM Mono", monospace;
   font-size: 0.7rem;
 }
 
 .cell-controls input {
-  width: 58px;
+  width: 54px;
   min-height: 40px;
   border: 1px solid #444c40;
   border-radius: 3px;
@@ -226,13 +330,9 @@ button:disabled {
 }
 
 .selected-tower {
-  max-width: 275px;
-  overflow: hidden;
-  color: #777f72;
-  font-family: "DM Mono", monospace;
-  font-size: 0.64rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: #bcb7a8;
+  font-size: 0.8rem;
+  line-height: 1.35;
 }
 
 .tower-actions {
@@ -241,11 +341,46 @@ button:disabled {
   gap: 8px;
 }
 
+/* Raids also come on their own, so this must not look like the first thing to press. */
+.wave-button {
+  background: transparent;
+  color: #f0dca4;
+  font-size: 0.82rem;
+}
+
+.wave-button:not(:disabled):hover {
+  background: #2e2a1b;
+}
+
 .build-button {
   background: transparent;
   color: #ddd6c2;
   border-color: #5a604f;
-  font-size: 0.76rem;
+  font-size: 0.82rem;
+}
+
+.build-button small {
+  display: block;
+  margin-top: 1px;
+  color: #b9b3a2;
+  font-size: 0.74rem;
+  font-weight: 500;
+}
+
+/* Readable while disabled: the note says why. */
+.build-button:disabled {
+  opacity: 1;
+  border-color: #353c32;
+  color: #8d9487;
+}
+
+.build-button:disabled small {
+  color: #a08f7a;
+}
+
+.build-button[aria-pressed="true"] {
+  border-color: #d1af63;
+  background: #35301f;
 }
 
 .build-button:not(:disabled):hover {
@@ -264,18 +399,23 @@ button:disabled {
 
 .feedback-line {
   margin: 0;
-  color: #bcb7a8;
-  font-size: 0.82rem;
+  color: #d5d0c1;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.feedback-line.refused {
+  color: #f0b4a2;
 }
 
 .evidence-line {
   display: flex;
   gap: 18px;
-  padding: 9px 24px 12px;
-  color: #646c61;
+  padding: 6px 20px;
+  color: #7f8779;
   background: #0f140f;
   font-family: "DM Mono", monospace;
-  font-size: 0.62rem;
+  font-size: 0.66rem;
   overflow: hidden;
 }
 
@@ -285,25 +425,26 @@ button:disabled {
   white-space: nowrap;
 }
 
-@media (max-width: 1040px) {
-  .game-shell {
-    grid-template-rows: auto minmax(440px, 1fr) auto auto;
-  }
-
+@media (max-width: 1360px) {
   .top-bar {
     grid-template-columns: 1fr auto;
-    gap: 14px;
   }
 
   .status-strip {
     grid-column: 1 / -1;
     order: 3;
     justify-content: space-between;
-    gap: 8px;
+  }
+
+  .game-notice {
+    max-width: min(520px, calc(100% - 300px));
+    right: 16px;
+    left: auto;
+    transform: none;
   }
 
   .build-bar {
-    grid-template-columns: 1fr 2fr;
+    grid-template-columns: 350px 1fr;
   }
 
   .feedback-line {
@@ -311,34 +452,41 @@ button:disabled {
   }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 760px) {
   .game-shell {
+    height: auto;
+    min-height: 100vh;
     min-height: 100dvh;
-    grid-template-rows: auto minmax(56dvh, 1fr) auto;
-    padding-bottom: calc(184px + env(safe-area-inset-bottom));
+    grid-template-rows: auto minmax(0, 1fr);
+    padding-bottom: calc(var(--dock-height) + env(safe-area-inset-bottom));
+    --dock-height: 146px;
   }
 
   .top-bar {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 10px;
-    padding: calc(10px + env(safe-area-inset-top)) 12px 9px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 6px;
   }
 
-  .identity .eyebrow {
-    display: none;
+  /* The name is on the menu; here the three buttons need the width. */
+  .top-bar h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
-  .identity h1 {
-    font-size: 1.25rem;
+  .top-actions .bar-button {
+    flex: 0 1 auto;
   }
 
-  .wave-button {
-    min-height: 46px;
-    padding: 9px 13px;
+  .top-actions .wave-button {
+    flex: 1 1 auto;
+    padding: 9px 10px;
   }
 
   .status-strip {
-    width: 100%;
     justify-content: flex-start;
     gap: 14px;
     overflow-x: auto;
@@ -353,31 +501,48 @@ button:disabled {
   }
 
   .status-strip div {
-    min-width: 58px;
     flex: 0 0 auto;
   }
 
-  .status-strip dt {
-    font-size: 0.6rem;
-  }
-
-  .status-strip dd {
-    font-size: 0.9rem;
-  }
-
   .battlefield {
-    min-height: max(360px, 56dvh);
+    min-height: 360px;
   }
 
+  /* The scene fills what is left of the screen without stretching the page. */
+  .battlefield > div:has(> div > canvas) {
+    position: absolute !important;
+    inset: 0;
+  }
+
+  /* Two short columns: Town Hall on the left, wood on the right. */
   .town-health {
-    left: 10px;
-    top: 10px;
-    min-width: min(220px, calc(100% - 20px));
-    padding: 8px 9px;
+    left: 8px;
+    right: 8px;
+    top: 8px;
+    min-width: 0;
+    grid-template-columns: 1fr 1fr;
+    grid-auto-flow: column;
+    grid-template-rows: auto auto;
+    gap: 4px 14px;
+    padding: 6px 9px 8px;
     border-radius: 4px;
-    background: rgb(9 13 9 / 62%);
-    backdrop-filter: blur(3px);
-    font-size: 0.67rem;
+    background: rgb(9 13 9 / 72%);
+    font-size: 0.72rem;
+  }
+
+  /* The House button says the same. */
+  .town-health [data-testid="house-lock-state"] {
+    display: none;
+  }
+
+  .game-notice {
+    top: 56px;
+    right: 8px;
+    left: 8px;
+    max-width: none;
+    justify-content: space-between;
+    padding: 7px 10px;
+    font-size: 0.82rem;
   }
 
   .mobile-world-hint {
@@ -386,19 +551,18 @@ button:disabled {
     bottom: 12px;
     z-index: 4;
     display: block;
+    width: max-content;
     max-width: calc(100% - 28px);
     margin: 0;
     transform: translateX(-50%);
     border: 1px solid rgb(117 104 71 / 55%);
-    border-radius: 999px;
+    border-radius: 10px;
     padding: 6px 10px;
     pointer-events: none;
     background: rgb(9 13 9 / 72%);
-    color: #c6c0af;
-    font-family: "DM Mono", monospace;
-    font-size: 0.62rem;
+    color: #d5d0c1;
+    font-size: 0.72rem;
     text-align: center;
-    white-space: nowrap;
   }
 
   .build-bar {
@@ -422,71 +586,43 @@ button:disabled {
   }
 
   .cell-controls {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto auto;
-    align-items: center;
-    gap: 4px 8px;
+    min-height: 0;
   }
 
   .cell-controls .eyebrow {
-    grid-column: 1;
-    grid-row: 1;
-    margin: 0;
-  }
-
-  .coordinate-inputs {
     display: none;
   }
 
-  .cell-controls:has(+ .tower-actions [aria-pressed="true"]) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: repeat(5, auto);
+  .cell-controls .selected-tower {
+    order: -1;
   }
 
-  .cell-controls:has(+ .tower-actions [aria-pressed="true"]) .coordinate-inputs {
-    grid-column: 1;
-    grid-row: 2;
-    display: flex;
+  /* While placing, the exact tile can be typed; otherwise tapping the map is enough. */
+  .cell-controls:not(:has(.cancel-place-button)) .coordinate-inputs {
+    display: none;
   }
 
-  .cell-controls:has(+ .tower-actions [aria-pressed="true"]) [data-testid="mobile-selected-cell"],
-  .cell-controls:has(+ .tower-actions [aria-pressed="true"]) .mobile-cell-nudge {
-    grid-column: 1;
-    grid-row: 3;
+  .cancel-place-button {
+    order: 1;
+    margin-left: auto;
   }
 
-  .cell-controls:has(+ .tower-actions [aria-pressed="true"]) .precise-place-button {
-    grid-column: 1;
-    grid-row: 4;
-    width: 100%;
-  }
-
-  .cell-controls:has(+ .tower-actions [aria-pressed="true"]) [data-testid="selected-building"] {
-    grid-column: 1;
-    grid-row: 5;
-  }
-
-  .selected-tower {
-    grid-column: 1;
-    grid-row: 2;
-    max-width: none;
-    color: #a6a89e;
-    font-size: 0.65rem;
+  .cell-controls:has(.mobile-cell-nudge) .precise-place-button {
+    order: 2;
+    flex: 1 1 100%;
   }
 
   .mobile-cell-nudge {
-    grid-column: 2;
-    grid-row: 1 / span 2;
+    order: 2;
+    flex: 1 1 100%;
     display: grid;
-    grid-template-columns: repeat(5, 44px);
+    grid-template-columns: repeat(5, minmax(44px, 1fr));
     gap: 4px;
   }
 
   .mobile-cell-nudge button,
   .mobile-cell-nudge output {
     min-width: 44px;
-    width: 44px;
     min-height: 44px;
     display: grid;
     place-items: center;
@@ -527,22 +663,21 @@ button:disabled {
   .build-button,
   .economy-button,
   .upgrade-button {
-    min-width: 112px;
+    min-width: 104px;
     min-height: 48px;
     flex: 0 0 auto;
     grid-column: auto;
     padding: 9px 12px;
     scroll-snap-align: start;
-    font-size: 0.76rem;
   }
 
   .feedback-line {
     grid-column: auto;
-    max-height: 2.5em;
+    min-height: 2.6em;
+    max-height: 3.9em;
     overflow: hidden;
-    color: #aaa99e;
-    font-size: 0.7rem;
-    line-height: 1.25;
+    font-size: 0.78rem;
+    line-height: 1.3;
   }
 
   .evidence-line {

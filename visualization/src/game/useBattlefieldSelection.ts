@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { CellView, DispatchResponse, RaidDefenseCommand } from "../simulationTypes";
-import { clampCellCoordinate, placementName, type PlacementChoice } from "./viewModel";
+import { clampCellCoordinate, placementName, placementPurpose, type PlacementChoice } from "./viewModel";
 
 export type CoordinateDraft = { x: string; z: string };
 
@@ -37,18 +37,21 @@ export function useBattlefieldSelection({
   const [coordinateDraft, setCoordinateDraft] = useState<CoordinateDraft>(EMPTY_DRAFT);
   const [placement, setPlacement] = useState<PlacementChoice | null>(null);
 
+  const cancelPlacement = useCallback(() => {
+    setPlacement(null);
+    setSelectedCell(null);
+    setCoordinateDraft(EMPTY_DRAFT);
+    announce("Building placement cancelled.");
+  }, [announce]);
+
   useEffect(() => {
     if (!placement) return;
-    const cancelPlacement = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setPlacement(null);
-      setSelectedCell(null);
-      setCoordinateDraft(EMPTY_DRAFT);
-      announce("Building placement cancelled.");
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") cancelPlacement();
     };
-    window.addEventListener("keydown", cancelPlacement);
-    return () => window.removeEventListener("keydown", cancelPlacement);
-  }, [placement, announce]);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [placement, cancelPlacement]);
 
   function inspectCell(cell: CellView) {
     setSelectedCell(cell);
@@ -75,7 +78,7 @@ export function useBattlefieldSelection({
     setSelectedCell(null);
     setCoordinateDraft(EMPTY_DRAFT);
     announce(
-      `${placementName(nextPlacement)} selected. Move over the battlefield and click or tap the tile where it should be placed. Press Escape to cancel.`,
+      `${placementName(nextPlacement)}. ${placementPurpose(nextPlacement)} Choose a tile for it.`,
     );
   }
 
@@ -91,5 +94,5 @@ export function useBattlefieldSelection({
     }
   }
 
-  return { selectedCell, coordinateDraft, placement, inspectCell, editCoordinate, armPlacement, placeAt };
+  return { selectedCell, coordinateDraft, placement, inspectCell, editCoordinate, armPlacement, cancelPlacement, placeAt };
 }

@@ -27,10 +27,11 @@ function BuildButton({
       type="button"
       aria-pressed={pressed}
       disabled={!option.available}
+      title={option.purpose}
       onClick={onClick}
       data-testid={testId}
     >
-      {option.label}
+      {option.name} <small>{option.note}</small>
     </button>
   );
 }
@@ -84,7 +85,7 @@ export function BuildActions({ options, armed, upgrade, onArm, onUpgrade }: Buil
         onClick={onUpgrade}
         data-testid="upgrade-tower"
       >
-        {upgrade.label}
+        {upgrade.label} <small>{upgrade.note}</small>
       </button>
     </div>
   );

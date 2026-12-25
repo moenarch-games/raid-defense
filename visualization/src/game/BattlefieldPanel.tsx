@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import type { SettlementStatusView } from "./viewModel";
+import { GameNotice } from "./GameNotice";
+import type { GameNotice as GameNoticeView, SettlementStatusView } from "./viewModel";
 
 type BattlefieldPanelProps = {
   meters: Pick<
@@ -14,12 +15,13 @@ type BattlefieldPanelProps = {
   >;
   /** Name of the armed building, or null while the player is inspecting. */
   armedBuildingName: string | null;
+  notice: GameNoticeView | null;
   /** The 3D world framed by this panel. */
   children: ReactNode;
 };
 
 /** Frames the battlefield with Town Hall health, settlement storage and the touch hint. */
-export function BattlefieldPanel({ meters, armedBuildingName, children }: BattlefieldPanelProps) {
+export function BattlefieldPanel({ meters, armedBuildingName, notice, children }: BattlefieldPanelProps) {
   return (
     <section className="battlefield" data-testid="world-3d" aria-label="3D defense grid">
       {children}
@@ -38,10 +40,11 @@ export function BattlefieldPanel({ meters, armedBuildingName, children }: Battle
         </span>
         <span data-testid="house-lock-state">{meters.houseLockLabel}</span>
       </div>
+      <GameNotice notice={notice} />
       <p className="mobile-world-hint" data-testid="mobile-world-hint">
         {armedBuildingName
-          ? `Tap a tile to place ${armedBuildingName} · drag to orbit · pinch to zoom`
-          : "Tap a tile to inspect · drag to orbit · pinch to zoom"}
+          ? `Tap a tile to place ${armedBuildingName} · drag to turn · pinch to zoom`
+          : "Tap a tile to inspect · drag to turn · pinch to zoom"}
       </p>
     </section>
   );

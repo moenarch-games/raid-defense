@@ -14,6 +14,7 @@ type SelectedCellControlsProps = {
   onEditCoordinate: (axis: keyof CoordinateDraft, value: string) => void;
   onSelectCell: (cell: CellView) => void;
   onPlaceAt: (cell: CellView) => void;
+  onCancelPlacement: () => void;
 };
 
 function MobileCellNudge({
@@ -90,10 +91,11 @@ export function SelectedCellControls({
   onEditCoordinate,
   onSelectCell,
   onPlaceAt,
+  onCancelPlacement,
 }: SelectedCellControlsProps) {
   return (
     <div className="cell-controls">
-      <span className="eyebrow">{armedBuildingName ? "Placement mode" : "Selected grid cell"}</span>
+      <span className="eyebrow">{armedBuildingName ? "Placing" : "Selected tile"}</span>
       <div className="coordinate-inputs">
         <label>
           X
@@ -135,6 +137,17 @@ export function SelectedCellControls({
           onClick={() => onPlaceAt(selectedCell)}
         >
           Place at {selectedCell.x},{selectedCell.z}
+        </button>
+      )}
+      {armedBuildingName && (
+        <button
+          className="build-button cancel-place-button"
+          type="button"
+          data-testid="cancel-placement"
+          title="Escape"
+          onClick={onCancelPlacement}
+        >
+          Cancel
         </button>
       )}
       <span className="selected-tower" data-testid="selected-building">

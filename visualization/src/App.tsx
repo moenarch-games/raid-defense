@@ -1,6 +1,10 @@
+import { useTranslation } from "@moritzbrantner/i18n/react";
+import { type ReactNode, useState } from "react";
 import { BattlefieldPanel } from "./game/BattlefieldPanel";
+import { BattlefieldView } from "./game/BattlefieldView";
 import { BuildActions } from "./game/BuildActions";
 import { GameFeedback } from "./game/GameFeedback";
+import { GameOutcome } from "./game/GameOutcome";
 import { GameWorld } from "./game/GameWorld";
 import { SelectedCellControls } from "./game/SelectedCellControls";
 import { SessionEvidence } from "./game/SessionEvidence";
@@ -9,59 +13,109 @@ import { useBattlefieldSelection } from "./game/useBattlefieldSelection";
 import { useRaidDefenseSession } from "./game/useRaidDefenseSession";
 import {
   deriveBuildOptions,
+  deriveNotice,
+  deriveOutcome,
   deriveSettlementStatus,
   deriveTowerUpgrade,
   describeSelection,
   placementName,
 } from "./game/viewModel";
 import { WaveControl } from "./game/WaveControl";
+import { LoadingScreen, MessageScreen, ReloadButton } from "./MessageScreen";
+
+type AppProps = {
+  /** Stops the clock while something covers the game. */
+  paused: boolean;
+  /** Buttons that leave the game or open help; shown in the top bar. */
+  actions: ReactNode;
+  onNewGame: () => void;
+  onMenu: () => void;
+};
 
 /** The Raid Defense game screen: wires one simulation session to the game building blocks. */
-function App() {
-  const { snapshot, feedback, issue, announce } = useRaidDefenseSession();
+function App({ paused, actions, onNewGame, onMenu }: AppProps) {
+  const { t } = useTranslation();
+  const [viewLost, setViewLost] = useState(false);
+  const [viewFailed, setViewFailed] = useState(false);
+  const { snapshot, feedback, refused, failure, waveCount, issue, announce } = useRaidDefenseSession({
+    paused: paused || viewLost || viewFailed,
+  });
   const selection = useBattlefieldSelection({
     grid: snapshot ? { width: snapshot.grid_width, height: snapshot.grid_height } : null,
     issue,
     announce,
   });
 
-  if (!snapshot) {
+  if (failure) {
+    const reason = failure.kind === "other" ? "start" : failure.kind;
     return (
-      <main className="loading-shell" data-testid="loading-state">
-        <h1>Raid Defense</h1>
-        <p>{feedback}</p>
-      </main>
+      <MessageScreen
+        title={t(`problem.${reason}.title`)}
+        body={t(`problem.${reason}.body`)}
+        detail={failure.detail}
+        testId="start-failure"
+      >
+        {failure.kind === "save" ? (
+          <button type="button" className="menu-button primary" onClick={onNewGame}>
+            {t("game.newGame")}
+          </button>
+        ) : (
+          <ReloadButton />
+        )}
+        <button type="button" className="menu-button" onClick={onMenu}>
+          {t("game.toMenu")}
+        </button>
+      </MessageScreen>
     );
   }
+
+  if (!snapshot) return <LoadingScreen message={t("game.loading")} />;
 
   const { selectedCell, placement } = selection;
   const status = deriveSettlementStatus(snapshot);
   const armedBuildingName = placement ? placementName(placement) : null;
+  const outcome = deriveOutcome(snapshot, waveCount);
   const grid = { width: snapshot.grid_width, height: snapshot.grid_height };
 
   return (
     <main className="game-shell" data-testid="raid-defense-game">
       <header className="top-bar">
-        <div className="identity">
-          <span className="eyebrow">Economy-defense prototype</span>
-          <h1>Raid Defense</h1>
-        </div>
+        <h1>Raid Defense</h1>
         <SettlementStatus status={status} />
-        <WaveControl
-          label={status.waveActionLabel}
-          canStart={status.canStartWave}
-          onStartWave={() => issue({ type: "start_wave" })}
-        />
+        <div className="top-actions">
+          {actions}
+          <WaveControl
+            label={status.waveActionLabel}
+            canStart={status.canStartWave && outcome === null}
+            onStartWave={() => issue({ type: "start_wave" })}
+          />
+        </div>
       </header>
 
-      <BattlefieldPanel meters={status} armedBuildingName={armedBuildingName}>
-        <GameWorld
-          snapshot={snapshot}
-          selectedCell={selectedCell}
-          placement={placement}
-          onSelectCell={selection.inspectCell}
-          onPlace={selection.placeAt}
-        />
+      <BattlefieldPanel
+        meters={status}
+        armedBuildingName={armedBuildingName}
+        notice={deriveNotice(snapshot, waveCount)}
+      >
+        <BattlefieldView lost={viewLost} onFailed={() => setViewFailed(true)}>
+          <GameWorld
+            snapshot={snapshot}
+            selectedCell={selectedCell}
+            placement={placement}
+            onSelectCell={selection.inspectCell}
+            onPlace={selection.placeAt}
+            onViewLost={setViewLost}
+          />
+        </BattlefieldView>
+        {outcome ? (
+          <GameOutcome
+            key={outcome}
+            outcome={outcome}
+            completedRaids={snapshot.completed_waves}
+            onNewGame={onNewGame}
+            onMenu={onMenu}
+          />
+        ) : null}
       </BattlefieldPanel>
 
       <section className="build-bar" aria-label="Build controls" data-testid="mobile-command-dock">
@@ -74,6 +128,7 @@ function App() {
           onEditCoordinate={selection.editCoordinate}
           onSelectCell={selection.inspectCell}
           onPlaceAt={selection.placeAt}
+          onCancelPlacement={selection.cancelPlacement}
         />
         <BuildActions
           options={deriveBuildOptions(snapshot)}
@@ -84,7 +139,7 @@ function App() {
             selectedCell && issue({ type: "upgrade_tower", x: selectedCell.x, z: selectedCell.z })
           }
         />
-        <GameFeedback message={feedback} />
+        <GameFeedback message={feedback} refused={refused} />
       </section>
 
       <SessionEvidence
