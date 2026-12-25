@@ -75,8 +75,13 @@ const LEGACY_V2_KEY = "raid-defense.save.v2";
 const LEGACY_V1_KEY = "raid-defense.save.v1";
 const SAVE_CONTRACT_VERSION = 10;
 
-function storageAvailable() {
-  return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
+/** Whether this browser lets the site keep saves. Reading `localStorage` throws when it is blocked. */
+export function storageAvailable() {
+  try {
+    return typeof window !== "undefined" && Boolean(window.localStorage);
+  } catch {
+    return false;
+  }
 }
 
 function isObject(value: unknown): value is JsonObject {

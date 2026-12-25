@@ -1,28 +1,3 @@
-.wiki-launcher {
-  position: fixed;
-  right: 18px;
-  bottom: 18px;
-  z-index: 40;
-  min-height: 44px;
-  border: 1px solid #5a604f;
-  border-radius: 4px;
-  background: #171e17;
-  color: #ddd6c2;
-  padding: 9px 12px;
-  font: inherit;
-  font-size: 0.76rem;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
-  touch-action: manipulation;
-}
-
-.wiki-launcher:hover {
-  border-color: #d1af63;
-  background: #22291f;
-  color: #f2ebd7;
-}
-
 .wiki-backdrop {
   position: fixed;
   inset: 0;
@@ -59,6 +34,12 @@
   margin: 0;
   font-size: 1.35rem;
   letter-spacing: -0.03em;
+}
+
+.wiki-header p {
+  margin: 4px 0 0;
+  color: #aaa99e;
+  font-size: 0.82rem;
 }
 
 .wiki-close {
@@ -101,12 +82,33 @@
   font-size: 0.92rem;
 }
 
-.wiki-content p {
+.wiki-content p,
+.wiki-content li,
+.wiki-content dd {
   max-width: 66ch;
   margin: 0;
-  color: #aaa99e;
-  font-size: 0.82rem;
-  line-height: 1.65;
+  color: #bcb7a8;
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.wiki-content ol {
+  margin: 9px 0 0;
+  padding-left: 1.3em;
+  list-style: decimal;
+}
+
+.wiki-content dl {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 7px 14px;
+  margin: 0;
+}
+
+.wiki-content dt {
+  color: #ddd6c2;
+  font-size: 0.88rem;
+  line-height: 1.6;
 }
 
 .wiki-content p + p {
@@ -114,15 +116,17 @@
 }
 
 @media (max-width: 560px) {
-  .wiki-launcher {
-    right: 12px;
-    bottom: calc(190px + env(safe-area-inset-bottom));
-    min-width: 92px;
-    min-height: 44px;
-  }
-
   .wiki-backdrop {
     padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));
+  }
+
+  .wiki-content dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .wiki-content dd + dt {
+    margin-top: 8px;
   }
 
   .wiki-dialog {

@@ -2,7 +2,9 @@ import { useLocale, useTranslation } from "@moritzbrantner/i18n/react";
 import { SettingsBooleanField } from "@moritzbrantner/settings-browser/react";
 import { useEffect, useRef, useState } from "react";
 import App from "./App";
+import { formatCycleTimer } from "./game/viewModel";
 import { GameWiki } from "./GameWiki";
+import { MessageScreen, REPOSITORY_URL } from "./MessageScreen";
 import {
   createPresentationSettingsFoundation,
   DEFAULT_PRESENTATION_SETTINGS,
@@ -26,9 +28,11 @@ import {
   prepareNewGame,
   prepareResume,
   readSavedGameSummary,
+  storageAvailable,
   type SavedGameSummary,
 } from "./simulationClient";
 import type { AppLocale } from "./translations";
+import { hasWebGL2 } from "./webgl";
 import "@moritzbrantner/ui/styles.css";
 import "@moritzbrantner/ui/component-sources.css";
 import "./StartMenu.css";
@@ -70,6 +74,12 @@ export default function RootApp() {
   const settingsFoundationRef = useRef<SettingsFoundationSession | null>(null);
   const [scenario, setScenario] = useState<ScenarioOptions>(() => createStandardScenarioOptions());
   const [confirmNew, setConfirmNew] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  /** Counts started games, so a new game from inside a finished one starts from scratch. */
+  const [run, setRun] = useState(0);
+  const canDraw = hasWebGL2();
+  const canSave = storageAvailable();
   const settingMessages: Record<string, string> = {
     "settings.touchGuidance.title": t("settings.touchGuidance.title"),
     "settings.touchGuidance.description": t("settings.touchGuidance.description"),
@@ -189,6 +199,7 @@ export default function RootApp() {
     }
     window.history.pushState({}, "", url);
     setConfirmNew(false);
+    setConfirmDelete(false);
     setScreen(next);
   }
 
@@ -208,6 +219,7 @@ export default function RootApp() {
   function startNewGame() {
     prepareNewGame(createSeed(), scenario);
     setSaveSummary(null);
+    setRun((current) => current + 1);
     navigate("game");
   }
 
@@ -226,6 +238,7 @@ export default function RootApp() {
     clearSavedGame();
     setSaveSummary(null);
     setConfirmNew(false);
+    setConfirmDelete(false);
   }
 
   function resetScenario() {
@@ -245,23 +258,45 @@ export default function RootApp() {
         : save.wave > 0
           ? t("menu.save.wave", { wave: save.wave })
           : t("menu.save.openingSettlement");
-    return t("menu.save.summary", { progress, tick: save.tick });
+    return t("menu.save.summary", { progress, time: formatCycleTimer(save.tick) });
   }
 
   if (screen === "game") {
-    return (
-      <>
-        <App />
-        <GameWiki />
-        <button
-          className="game-menu-button"
-          type="button"
-          onClick={returnToMenu}
-          data-testid="return-to-menu"
+    if (!canDraw) {
+      return (
+        <MessageScreen
+          title={t("problem.noWebGL.title")}
+          body={t("problem.noWebGL.body")}
+          testId="no-webgl"
         >
-          {t("game.menu")}
-        </button>
-      </>
+          <button type="button" className="menu-button" onClick={() => navigate("menu")}>
+            {t("game.toMenu")}
+          </button>
+        </MessageScreen>
+      );
+    }
+    return (
+      <App
+        key={run}
+        paused={guideOpen}
+        onNewGame={startNewGame}
+        onMenu={returnToMenu}
+        actions={
+          <>
+            <button
+              className="bar-button"
+              type="button"
+              onClick={returnToMenu}
+              data-testid="return-to-menu"
+            >
+              {t("game.menu")}
+            </button>
+            <GameWiki className="bar-button" onOpenChange={setGuideOpen}>
+              Field guide
+            </GameWiki>
+          </>
+        }
+      />
     );
   }
 
@@ -377,16 +412,90 @@ export default function RootApp() {
                 ? t("settings.actions.resetPresentation")
                 : t("settings.actions.resetScenario")}
             </button>
-            {saveSummary ? (
-              <button type="button" className="menu-button danger" onClick={deleteSave}>
+            {!saveSummary ? null : confirmDelete ? (
+              <div className="new-game-confirm">
+                <p>{t("settings.actions.deleteWarning")}</p>
+                <div>
+                  <button type="button" className="menu-button danger" onClick={deleteSave}>
+                    {t("settings.actions.deleteSavedGame")}
+                  </button>
+                  <button
+                    type="button"
+                    className="menu-button subtle"
+                    onClick={() => setConfirmDelete(false)}
+                    autoFocus
+                  >
+                    {t("settings.actions.keepSavedGame")}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button type="button" className="menu-button danger" onClick={() => setConfirmDelete(true)}>
                 {t("settings.actions.deleteSavedGame")}
               </button>
-            ) : null}
+            )}
           </div>
         </section>
       </main>
     );
   }
+
+  // Whichever of the two makes sense comes first: going on with a saved game, or starting one.
+  const resumeButton = (
+    <div className="resume-block" key="resume">
+      <button
+        type="button"
+        className={saveSummary ? "menu-button primary" : "menu-button"}
+        disabled={!saveSummary || !canDraw}
+        onClick={resumeGame}
+        aria-describedby="save-note"
+        data-testid="resume-game"
+      >
+        {t("menu.resume")}
+      </button>
+      <p className="save-summary" id="save-note" data-testid="save-note">
+        {saveSummary ? (
+          <>
+            {describeSave(saveSummary)}
+            <br />
+            {t("menu.saveHint")}
+          </>
+        ) : (
+          t(canSave ? "menu.noSave" : "menu.saveBlocked")
+        )}
+      </p>
+    </div>
+  );
+
+  const newGameButton = confirmNew ? (
+    <div className="new-game-confirm" key="new" data-testid="new-game-confirmation">
+      <p>{t("menu.replaceWarning")}</p>
+      <div>
+        <button type="button" className="menu-button danger" onClick={startNewGame}>
+          {t("menu.replaceAndStart")}
+        </button>
+        <button
+          type="button"
+          className="menu-button subtle"
+          onClick={() => setConfirmNew(false)}
+          autoFocus
+        >
+          {t("menu.cancel")}
+        </button>
+      </div>
+    </div>
+  ) : (
+    <button
+      key="new"
+      type="button"
+      className={saveSummary ? "menu-button" : "menu-button primary"}
+      disabled={!canDraw}
+      onClick={() => (saveSummary ? setConfirmNew(true) : startNewGame())}
+      data-testid="new-game"
+    >
+      {t("menu.newGame")}
+    </button>
+  );
 
   return (
     <main className="front-door-shell" data-testid="start-menu">
@@ -394,41 +503,17 @@ export default function RootApp() {
         <span className="menu-kicker">{t("menu.kicker")}</span>
         <h1 id="start-menu-title">{t("menu.title")}</h1>
         <p className="menu-copy">{t("menu.description")}</p>
+        {canDraw ? null : (
+          <p className="menu-problem" role="alert">
+            {t("problem.noWebGL.body")}
+          </p>
+        )}
 
         <div className="menu-actions">
-          <button
-            type="button"
-            className="menu-button primary"
-            disabled={!saveSummary}
-            onClick={resumeGame}
-            data-testid="resume-game"
-          >
-            {t("menu.resume")}
-          </button>
-          {saveSummary ? <p className="save-summary">{describeSave(saveSummary)}</p> : null}
+          {saveSummary ? resumeButton : newGameButton}
+          {saveSummary ? newGameButton : resumeButton}
 
-          {!confirmNew ? (
-            <button
-              type="button"
-              className="menu-button"
-              onClick={() => (saveSummary ? setConfirmNew(true) : startNewGame())}
-              data-testid="new-game"
-            >
-              {t("menu.newGame")}
-            </button>
-          ) : (
-            <div className="new-game-confirm" data-testid="new-game-confirmation">
-              <p>{t("menu.replaceWarning")}</p>
-              <div>
-                <button type="button" className="menu-button danger" onClick={startNewGame}>
-                  {t("menu.replaceAndStart")}
-                </button>
-                <button type="button" className="menu-button subtle" onClick={() => setConfirmNew(false)}>
-                  {t("menu.cancel")}
-                </button>
-              </div>
-            </div>
-          )}
+          <GameWiki className="menu-button">{t("menu.howToPlay")}</GameWiki>
 
           <button
             type="button"
@@ -439,6 +524,9 @@ export default function RootApp() {
             {t("menu.settings")}
           </button>
         </div>
+        <p className="menu-note">
+          {t("menu.technicalNote")} <a href={REPOSITORY_URL}>{t("menu.source")}</a>
+        </p>
       </section>
     </main>
   );

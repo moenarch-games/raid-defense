@@ -185,7 +185,7 @@ function TowerEditor({
     <section className="scenario-rule-section">
       <header>
         <h3>{name}</h3>
-        <p>Construction and combat values are authoritative for this tower archetype.</p>
+        <p>Price and strength of this tower at each level.</p>
       </header>
       <NumberField
         label="Build cost"
@@ -295,8 +295,8 @@ export function ScenarioEditor({ scenario, onChange, hasSave }: ScenarioEditorPr
   return (
     <div className="scenario-editor" data-testid="scenario-editor">
       <p className="menu-copy">
-        Define the next run directly. Wave composition, unit stats, tower rules, and world values are saved with the
-        scenario and consumed by the authoritative simulation; there are no hidden difficulty presets behind the editor.
+        Set up your next new game: who comes in each raid, how strong raiders and towers are, and how much wood there is.
+        Leave everything as it is for the standard game.
       </p>
 
       <nav className="scenario-editor-tabs" aria-label="Scenario editor sections">
@@ -336,7 +336,7 @@ export function ScenarioEditor({ scenario, onChange, hasSave }: ScenarioEditorPr
           <section className="wave-detail" aria-labelledby="selected-wave-title">
             <header>
               <div>
-                <span className="scenario-eyebrow">Explicit composition</span>
+                <span className="scenario-eyebrow">Raiders in this wave</span>
                 <h3 id="selected-wave-title">Wave {selectedWave + 1}</h3>
               </div>
               <div className="wave-actions">

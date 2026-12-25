@@ -83,7 +83,7 @@ export function ScenarioWorldEditor({ scenario, onChange }: ScenarioWorldEditorP
     return (
       <div className="scenario-world-rule-stack" data-testid="scenario-world-editor">
         <section className="scenario-rule-section">
-          <p>Loading authoritative world defaults from the Rust simulation…</p>
+          <p>Loading the standard values…</p>
         </section>
       </div>
     );

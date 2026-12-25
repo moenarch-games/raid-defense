@@ -12,7 +12,14 @@ import { entity, snapshot } from "./fixtures";
 // { kind: "tower"; archetype: "arrow" | "cannon" }. Strings match the pre-refactor screen.
 
 const viewModel = await import("../src/game/viewModel");
-const { findSelectedBuilding, describeSelection, deriveSettlementStatus } = viewModel;
+const {
+  findSelectedBuilding,
+  describeSelection,
+  deriveSettlementStatus,
+  deriveBuildOptions,
+  deriveNotice,
+  deriveOutcome,
+} = viewModel;
 
 const arrowSite = entity("tower", 2, 2, {
   tower_archetype: "arrow",
@@ -91,31 +98,20 @@ describe("describeSelection", () => {
     expect(describeSelection(world, { x: 2, z: 2 }, null)).toBe(
       "Arrow tower construction · 10/25 wood delivered",
     );
-    expect(describeSelection(world, { x: 7, z: 2 }, null)).toBe("Cannon tower · L2 · 30 dmg");
+    expect(describeSelection(world, { x: 7, z: 2 }, null)).toBe("Cannon tower · level 2 · 30 damage");
     expect(describeSelection(world, { x: 4, z: 4 }, null)).toBe(
       "Sawmill · gathered wood waiting 4/24",
     );
     expect(describeSelection(world, { x: 3, z: 2 }, null)).toBe("Storage house · 12/160 wood");
     expect(describeSelection(world, { x: 5, z: 10 }, null)).toBe(
-      "Forest · 60/80 wood · regrows +1 every 20 ticks",
+      "Forest · 60/80 wood · grows back after it is used up",
     );
     expect(describeSelection(world, { x: 6, z: 6 }, null)).toBe("House · +2 population capacity");
   });
 
-  test("forest regrowth text follows the snapshot rules rather than fixed prose", () => {
-    const tuned = snapshot({
-      forest_regrowth_amount: 3,
-      forest_regrowth_interval_ticks: 7,
-      entities: [forest],
-    });
-    expect(describeSelection(tuned, { x: 5, z: 10 }, null)).toBe(
-      "Forest · 60/80 wood · regrows +3 every 7 ticks",
-    );
-  });
-
   test("empty and missing selections", () => {
-    expect(describeSelection(world, { x: 12, z: 12 }, null)).toBe("Empty build cell");
-    expect(describeSelection(world, { x: 8, z: 8 }, null)).toBe("Empty build cell");
+    expect(describeSelection(world, { x: 12, z: 12 }, null)).toBe("Empty tile");
+    expect(describeSelection(world, { x: 8, z: 8 }, null)).toBe("Empty tile");
     expect(describeSelection(world, null, null)).toBe("No tile selected");
   });
 });
@@ -182,5 +178,50 @@ describe("deriveSettlementStatus", () => {
     expect(deriveSettlementStatus(snapshot({ is_rallying: true })).canStartWave).toBe(false);
     expect(deriveSettlementStatus(snapshot({ is_night: true })).canStartWave).toBe(false);
     expect(deriveSettlementStatus(snapshot({ town_health: 0 })).canStartWave).toBe(false);
+  });
+});
+
+describe("deriveBuildOptions", () => {
+  test("says how much wood is missing", () => {
+    const options = deriveBuildOptions(snapshot({ wood: 30, arrow_tower_cost: 25, cannon_tower_cost: 45 }));
+    expect(options.arrowTower).toMatchObject({ note: "25 wood", available: true });
+    expect(options.cannonTower).toMatchObject({ note: "45 wood · 15 short", available: false });
+  });
+});
+
+describe("deriveNotice", () => {
+  const notice = (overrides: Parameters<typeof snapshot>[0], waves: number | null = 12) =>
+    deriveNotice(snapshot(overrides), waves);
+
+  test("leads a new player from the sawmill to the first tower", () => {
+    expect(notice({})?.text).toContain("build a Sawmill");
+    expect(notice({ entities: [sawmill] })?.text).toContain("build an Arrow tower");
+    expect(notice({ entities: [sawmill, arrowSite] })?.text).toContain("Workers carry wood");
+    expect(notice({ entities: [sawmill, cannon], completed_waves: 1, wave: 1 })).toBeNull();
+  });
+
+  test("announces a raid before, during the rally and while it runs", () => {
+    expect(notice({ day_ticks_remaining: 120 })).toMatchObject({ tone: "warning", live: "00:12" });
+    expect(notice({ day_ticks_remaining: 120, automatic_raids: false })?.tone).toBe("next");
+    expect(notice({ is_rallying: true, raid_rally_ticks_remaining: 40, wave: 2 })).toMatchObject({
+      tone: "raid",
+      text: "Raid 3 of 12 is coming. Workers return to the Town Hall.",
+      live: "00:04",
+    });
+    expect(notice({ is_night: true, wave: 1, entities: [raiderA] })?.live).toBe("1 raider on the field");
+  });
+
+  test("warns when storage is full or a tower gets no wood", () => {
+    expect(notice({ wood: 500, wood_capacity: 500 })?.text).toContain("Storage is full");
+    expect(notice({ wood: 0, entities: [arrowSite] })?.text).toContain("storage is empty");
+  });
+});
+
+describe("deriveOutcome", () => {
+  test("knows a fallen Town Hall and the last completed raid", () => {
+    expect(deriveOutcome(snapshot({ town_health: 0 }), 12)).toBe("defeat");
+    expect(deriveOutcome(snapshot({ completed_waves: 12, wave: 12 }), 12)).toBe("victory");
+    expect(deriveOutcome(snapshot({ completed_waves: 11, wave: 12 }), 12)).toBeNull();
+    expect(deriveOutcome(snapshot({ completed_waves: 12 }), null)).toBeNull();
   });
 });

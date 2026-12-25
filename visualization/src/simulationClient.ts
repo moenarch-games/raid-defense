@@ -21,7 +21,7 @@ import {
   type SavedGameSummary,
 } from "./replayStore";
 
-export type { SavedGameSummary } from "./replayStore";
+export { storageAvailable, type SavedGameSummary } from "./replayStore";
 
 type WasmModule = typeof import("./generated/raid-defense-wasm/raid_defense_wasm.js");
 type JsonObject = Record<string, unknown>;
@@ -33,6 +33,16 @@ const WASM_CONTRACT_VERSION = 10;
 const TICKS_PER_PERSIST = 10;
 /** Ticks a resume reconstructs before it yields to the browser. */
 const REPLAY_TICKS_PER_BATCH = 1_000;
+
+/** Part of the game could not be downloaded or started. */
+export class GameFilesError extends Error {}
+
+/** The stored game cannot be continued. */
+export class SavedGameError extends Error {}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
 
 let wasmModulePromise: Promise<WasmModule> | null = null;
 let pendingSession: SessionIntent | null = null;
@@ -46,7 +56,10 @@ async function loadWasmModule() {
         await module.default();
         return module;
       },
-    );
+    ).catch((error: unknown) => {
+      wasmModulePromise = null;
+      throw new GameFilesError(errorMessage(error));
+    });
   }
 
   return wasmModulePromise;
@@ -233,12 +246,16 @@ export class RaidDefenseSimulationClient {
     if (shouldResume) {
       const stored = readStoredReplay();
       if (stored) {
-        const client = await RaidDefenseSimulationClient.fromStoredReplay(module, stored);
+        const client = await RaidDefenseSimulationClient.fromStoredReplay(module, stored).catch(
+          (error: unknown) => {
+            throw new SavedGameError(errorMessage(error));
+          },
+        );
         activeClient = client;
         return client;
       }
       if (intent?.kind === "resume") {
-        throw new Error("No compatible saved game is available to resume.");
+        throw new SavedGameError("No compatible saved game is available to resume.");
       }
     }
 
@@ -316,6 +333,11 @@ export class RaidDefenseSimulationClient {
       this.recordAcceptedTick(response.snapshot.tick);
     }
     return response;
+  }
+
+  /** Raids in this scenario; it is over once the last one is completed. */
+  waveCount() {
+    return this.replay.scenario.waves.length;
   }
 
   checksum() {
