@@ -23,6 +23,8 @@
 - `crates/raid-defense-core/src/rules.rs` defines the typed, authoritative `GameRules` schema, validation, rule queries, and deterministic rules fingerprint. It must not become a second simulation implementation.
 - `crates/raid-defense-core/src/default_rules.rs` is the single source of ordinary standard-profile balance values: costs, health, production, population/logistics capacity, tower level stats, raid scaling, unlock thresholds, and day/night cadence.
 - Authored scenarios are JSON files in `visualization/src/scenarios/`. The WASM crate's tests check that the first one equals the standard rules, that every file starts a game, and that a simple scripted player can win it (`playthrough.rs`). A scenario built around a special tower also has to show that the tower pays off there.
+- A scenario file also sets the map (`map`: gates and rocks) and up to three optional goals (`objectives`). The seed varies only what is left open, such as forests. The scripted player must reach every goal of every file at least once.
+- Holding off the last raid wins the scenario (`is_won`), whatever the optional goals say, and nothing later takes that back. Goals settle at that moment. Endless raids start only when the player asks for them (`ContinueEndless`); their growth is `EndlessRules`.
 - Every `GameState` owns one immutable `GameRules` value. Simulation systems must read gameplay tuning from `self.rules`; do not introduce new balance literals, duplicated lookup tables, or progression formulas inside systems.
 - `GameState::new` uses `STANDARD_RULES`. Use validated custom rules when testing or intentionally creating another balance profile.
 - Rules are part of deterministic identity. If a rule can affect authoritative outcomes, it must be represented in `GameRules` and in its fingerprint/checksum binding.
@@ -131,6 +133,7 @@
 - Building buttons arm presentation-only placement intent; they must not issue a build command against a previously selected tile. A translucent building ghost follows the current battlefield target, and the authoritative placement command is dispatched only when the player activates that target tile.
 - A new game has no preselected build tile. Inspection selection and placement intent are separate presentation concepts; entering placement mode clears stale inspection selection rather than silently reusing it as the build location.
 - The default route is the start menu. Menu, game, and settings screens should be URL-addressable with query state rather than hidden SPA-only state.
+- Only access to scenarios carries over between runs (`scenarioProgress.ts`, in browser storage): winning an unchanged scenario opens the next one. Never carry wood, people, buildings or rules into a new game.
 - `Resume` is available only when a compatible saved replay exists. `New game` must make replacing an existing save explicit rather than silently discarding it.
 - Settings must remain presentation-only unless a future setting is added to the typed authoritative `GameRules` model deliberately.
 - In-game wiki/help content is explanatory only. Do not encode legality or progression logic there, and do not duplicate tunable numeric rule values in static prose. Read live values from authoritative snapshots when a number is useful, or explain the mechanic without a number.

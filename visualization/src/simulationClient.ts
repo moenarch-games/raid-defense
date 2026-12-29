@@ -1,3 +1,4 @@
+import { recordVictory } from "./scenarioProgress";
 import {
   CONTRACT_VERSION,
   type DispatchResponse,
@@ -279,6 +280,7 @@ export class RaidDefenseSimulationClient {
       throw new Error("Saved replay checksum does not match the reconstructed action log.");
     }
 
+    if (snapshot.won) recordVictory(replay.scenario, snapshot.objectives);
     const client = new RaidDefenseSimulationClient(engine, cloneReplay(replay), snapshot);
     client.flushSave();
     return client;
@@ -304,15 +306,18 @@ export class RaidDefenseSimulationClient {
   advanceTick() {
     const response = parseResponse(this.engine.advance_tick());
     if (response.ok) {
+      if (response.snapshot.won && !this.lastSnapshot.won) {
+        recordVictory(this.replay.scenario, response.snapshot.objectives);
+      }
       this.lastSnapshot = response.snapshot;
       this.recordAcceptedTick(response.snapshot.tick);
     }
     return response;
   }
 
-  /** Raids in this scenario; it is over once the last one is completed. */
-  waveCount() {
-    return this.replay.scenario.waves.length;
+  /** The authored scenario this game is, or was edited from. */
+  scenarioId() {
+    return this.replay.scenario.id;
   }
 
   checksum() {

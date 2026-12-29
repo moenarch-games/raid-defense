@@ -415,6 +415,18 @@
   cursor: pointer;
 }
 
+.scenario-picker label.locked {
+  cursor: default;
+}
+
+.scenario-picker label.locked strong {
+  color: #a3aa98;
+}
+
+.scenario-picker .scenario-won {
+  color: #d1af63;
+}
+
 .scenario-picker label.selected {
   border-color: #d1af63;
 }

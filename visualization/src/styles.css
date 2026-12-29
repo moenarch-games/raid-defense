@@ -169,6 +169,49 @@ button:disabled {
   font-size: 0.78rem;
 }
 
+.scenario-objectives,
+.outcome-objectives {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.scenario-objectives {
+  position: absolute;
+  left: 20px;
+  top: 146px;
+  max-width: 235px;
+  color: #ddd7c7;
+  pointer-events: none;
+}
+
+/* The outcome lists the goals itself. */
+.battlefield:has(.battlefield-message) .scenario-objectives {
+  display: none;
+}
+
+.outcome-objectives {
+  margin-bottom: 16px;
+}
+
+.objective {
+  display: grid;
+  grid-template-columns: 1.1em 1fr;
+  gap: 6px;
+}
+
+.objective.achieved {
+  color: #b9c97a;
+}
+
+.objective.failed {
+  color: #d08a76;
+}
+
 .game-notice {
   position: absolute;
   top: 16px;
@@ -543,6 +586,16 @@ button:disabled {
     justify-content: space-between;
     padding: 7px 10px;
     font-size: 0.82rem;
+  }
+
+  .scenario-objectives {
+    top: 112px;
+    left: 8px;
+    max-width: calc(100% - 16px);
+    padding: 5px 8px;
+    border-radius: 4px;
+    background: rgb(9 13 9 / 60%);
+    font-size: 0.7rem;
   }
 
   .mobile-world-hint {

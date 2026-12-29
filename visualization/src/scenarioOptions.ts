@@ -32,6 +32,24 @@ export type FrontierRegionRules = {
   forest_tile_wood: number;
 };
 
+export const MAP_EDGES = ["north", "east", "south", "west"] as const;
+
+/** The shape of the home map: which gates raiders use, and rocks as [x, z] pairs. */
+export type MapRules = {
+  gates: (typeof MAP_EDGES)[number][];
+  landmarks: [number, number][];
+};
+
+export const OBJECTIVE_KINDS = [
+  "store_wood",
+  "lose_at_most",
+  "keep_town_hall",
+  "hold_regions",
+] as const;
+export type ObjectiveKind = (typeof OBJECTIVE_KINDS)[number];
+
+export type ObjectiveRules = { kind: ObjectiveKind; target: number };
+
 const TARGETINGS = ["nearest", "heaviest_armor"] as const;
 
 /** Percentage of a tower's damage that takes effect against each armor class. */
@@ -122,6 +140,8 @@ export type ScenarioOptions = {
   world: ScenarioWorldRules;
   roster: Buildable[];
   frontier: FrontierRegionRules[];
+  map: MapRules;
+  objectives: ObjectiveRules[];
   raiders: RaiderCatalog;
   waves: ScenarioWave[];
   towers: ScenarioTowerRules;
@@ -234,6 +254,35 @@ function isFrontier(value: unknown): value is FrontierRegionRules[] {
   );
 }
 
+function isMap(value: unknown): value is MapRules {
+  return (
+    isObject(value) &&
+    Array.isArray(value.gates) &&
+    value.gates.length > 0 &&
+    new Set(value.gates).size === value.gates.length &&
+    value.gates.every((edge) => isOneOf(edge, MAP_EDGES)) &&
+    Array.isArray(value.landmarks) &&
+    value.landmarks.length <= 64 &&
+    value.landmarks.every(
+      (cell) =>
+        Array.isArray(cell) && cell.length === 2 && cell.every((at) => isInteger(at, 0, 20)),
+    )
+  );
+}
+
+function isObjectives(value: unknown): value is ObjectiveRules[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= 3 &&
+    value.every(
+      (objective) =>
+        isObject(objective) &&
+        isOneOf(objective.kind, OBJECTIVE_KINDS) &&
+        isInteger(objective.target, 0, 0xffff_ffff),
+    )
+  );
+}
+
 export function isScenarioOptions(value: unknown): value is ScenarioOptions {
   if (!isObject(value)) return false;
   const { raiders, roster, waves } = value;
@@ -253,6 +302,8 @@ export function isScenarioOptions(value: unknown): value is ScenarioOptions {
     roster.length > 0 &&
     roster.every((buildable) => isOneOf(buildable, BUILDABLES)) &&
     isFrontier(value.frontier) &&
+    isMap(value.map) &&
+    isObjectives(value.objectives) &&
     isObject(raiders) &&
     RAIDER_ARCHETYPES.every((archetype) => isRaiderRules(raiders[archetype])) &&
     Array.isArray(waves) &&

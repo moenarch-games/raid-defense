@@ -102,6 +102,13 @@ const en: GuideTexts = {
       ],
     },
     {
+      title: "Winning, goals and new scenarios",
+      paragraphs: [
+        "You win a scenario when the Town Hall still stands after its last raid. That opens the next scenario in the main menu. Every scenario starts afresh: nothing you built comes along.",
+        "Optional goals stand at the edge of the battlefield. You do not need them to win. After a victory you can go on with the same settlement: the raids then grow without end, and your victory stays yours whatever happens.",
+      ],
+    },
+    {
       title: "Houses",
       paragraphs: [
         "Houses bring more workers, and workers shelter in the nearest one during raids. Houses unlock after you have held off a number of raids; the House button shows how many.",
@@ -208,6 +215,13 @@ const de: GuideTexts = {
       title: "Plünderer",
       paragraphs: [
         "Plünderer gehen zum nächsten Lagerhaus oder Rathaus, in dem Holz liegt, füllen ihre Säcke und laufen zu einem Eingang. Hältst du sie unterwegs auf, lassen sie das Holz fallen, und Arbeiter holen es am Tag zurück. Was durch einen Eingang verschwindet, ist verloren. Ist kein gelagertes Holz mehr da, greifen sie das Rathaus an. Hat es keine Gesundheit mehr, ist das Spiel verloren.",
+      ],
+    },
+    {
+      title: "Sieg, Zusatzziele und neue Szenarien",
+      paragraphs: [
+        "Du gewinnst ein Szenario, wenn das Rathaus nach dem letzten Überfall noch steht. Das öffnet das nächste Szenario im Hauptmenü. Jedes Szenario beginnt von vorn: Nichts, was du gebaut hast, kommt mit.",
+        "Zusatzziele stehen am Rand des Spielfelds. Zum Gewinnen brauchst du sie nicht. Nach einem Sieg kannst du mit derselben Siedlung weiterspielen: Die Überfälle wachsen dann ohne Ende, und der Sieg bleibt dir, was auch passiert.",
       ],
     },
     {

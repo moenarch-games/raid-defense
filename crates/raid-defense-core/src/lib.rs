@@ -13,6 +13,7 @@ mod state_combat;
 mod state_crew;
 mod state_economy;
 mod state_frontier;
+mod state_goals;
 mod state_jobs;
 mod state_logistics;
 mod state_loot;
@@ -144,6 +145,20 @@ struct Region {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ObjectiveStatus {
+    Open,
+    Achieved,
+    Failed,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ObjectiveSnapshot {
+    pub kind: ObjectiveRules,
+    pub progress: u32,
+    pub status: ObjectiveStatus,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RegionSnapshot {
     pub id: u8,
     pub side: FrontierSide,
@@ -224,6 +239,8 @@ pub enum BuildingKind {
     Workshop,
     /// Secures a frontier region and stores wood there.
     Outpost,
+    /// A landmark of the scenario's map. Nothing moves it.
+    Rock,
 }
 
 impl BuildingKind {
@@ -239,6 +256,7 @@ impl BuildingKind {
             Self::Gate => EntityKind::Gate,
             Self::Workshop => EntityKind::Workshop,
             Self::Outpost => EntityKind::Outpost,
+            Self::Rock => EntityKind::Rock,
         }
     }
 }
@@ -457,6 +475,8 @@ pub enum Command {
         x: i16,
         z: i16,
     },
+    /// Go on with ever larger raids after the scenario has been won.
+    ContinueEndless,
     /// Send a worker to survey a frontier region.
     ExploreRegion {
         region: u8,
@@ -530,6 +550,9 @@ pub enum Event {
         archetype: TowerArchetype,
         level: u8,
         wood_cost: u32,
+    },
+    EndlessStarted {
+        after_wave: u32,
     },
     ExpeditionStarted {
         region: u8,
@@ -626,6 +649,8 @@ pub enum GameError {
     MaxTowerLevel,
     RaidersStillActive,
     ScenarioComplete,
+    /// The scenario is not won yet, or the endless raids have begun already.
+    NothingToContinue,
     GameOver,
 }
 
@@ -641,6 +666,7 @@ pub enum EntityKind {
     Gate,
     Workshop,
     Outpost,
+    Rock,
     Person,
     Raider,
     Projectile,
@@ -711,6 +737,11 @@ pub struct GameSnapshot {
     /// Gates that raiders come through now.
     pub entrances: Vec<Entrance>,
     pub regions: Vec<RegionSnapshot>,
+    /// Raids in the scenario; zero when the game has no last raid.
+    pub scenario_waves: u32,
+    pub won: bool,
+    pub endless: bool,
+    pub objectives: Vec<ObjectiveSnapshot>,
     pub entities: Vec<EntitySnapshot>,
 }
 
@@ -770,6 +801,13 @@ pub struct GameState {
     gates: SparseMap<Gate>,
     ammunition: SparseMap<AmmunitionStock>,
     regions: Vec<Region>,
+    endless: bool,
+    /// Which objectives were met, fixed when the scenario was won.
+    settled_objectives: Option<[bool; MAX_OBJECTIVES]>,
+    /// What the objectives depend on, up to the victory.
+    wood_lost: u32,
+    most_wood: u32,
+    lowest_town_health: u16,
     /// Only buildings whose priority the player has changed.
     repair_priorities: SparseMap<RepairPriority>,
     people: SparseMap<Person>,

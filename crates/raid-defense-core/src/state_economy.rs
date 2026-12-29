@@ -210,6 +210,7 @@ impl GameState {
                 self.check_set_gate(Cell::new(x, z), open).map(|_| ())
             }
             Command::UpgradeTower { x, z } => self.check_upgrade_tower(Cell::new(x, z)).map(|_| ()),
+            Command::ContinueEndless => self.check_continue_endless(),
             Command::ExploreRegion { region } => self.check_explore_region(region).map(|_| ()),
             Command::PlaceOutpost { x, z } => self.check_place_outpost(Cell::new(x, z)).map(|_| ()),
             Command::SetTowerCrew { x, z, crew } => {
@@ -389,6 +390,7 @@ impl GameState {
                 .raids
                 .wave_plan
                 .wave(wave_number)
+                .or_else(|| self.endless_wave(wave_number))
                 .ok_or(GameError::ScenarioComplete)?;
             Ok((wave, wave.total_raiders()))
         } else {
@@ -569,6 +571,8 @@ impl GameState {
             } else {
                 None
             };
+
+        self.track_objectives(&report);
 
         Event::TickAdvanced {
             tick: self.tick,

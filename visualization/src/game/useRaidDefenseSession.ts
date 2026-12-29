@@ -15,8 +15,8 @@ export type SimulationSessionClient = {
   snapshot(): SnapshotView;
   advanceTick(): DispatchResponse;
   dispatch(command: RaidDefenseCommand): DispatchResponse;
-  /** Raids in the scenario, when the client knows it. */
-  waveCount?(): number;
+  /** The authored scenario, when the client knows it. */
+  scenarioId?(): string;
 };
 
 /** Why a session did not start. `detail` is the technical error text. */
@@ -38,8 +38,8 @@ export type RaidDefenseSession = {
   refused: boolean;
   /** Set when the session could not start. */
   failure: SessionFailure | null;
-  /** Raids in this scenario, or null when unknown. */
-  waveCount: number | null;
+  /** Id of the authored scenario, or null when unknown. */
+  scenarioId: string | null;
   /** The single player-command path. Returns null while no simulation is running or it is paused. */
   issue: (command: RaidDefenseCommand) => DispatchResponse | null;
   /** Reports a presentation-only event (such as arming or cancelling placement) as feedback. */
@@ -164,7 +164,7 @@ export function useRaidDefenseSession(options: RaidDefenseSessionOptions = {}): 
     feedback,
     refused,
     failure,
-    waveCount: client?.waveCount?.() ?? null,
+    scenarioId: client?.scenarioId?.() ?? null,
     issue,
     announce,
   };

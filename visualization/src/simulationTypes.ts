@@ -1,16 +1,18 @@
 /** Shape and behavior version of the WASM boundary; must equal `CONTRACT_VERSION` in the Rust adapter. */
-export const CONTRACT_VERSION = 17;
+export const CONTRACT_VERSION = 18;
 
 import type {
   ArmorClass,
   Buildable,
   DamageEffectiveness,
   FrontierSide,
+  ObjectiveKind,
+  ObjectiveRules,
   RaiderArchetype,
   TowerArchetype,
 } from "./scenarioOptions";
 
-export type { Buildable, RaiderArchetype, TowerArchetype };
+export type { Buildable, ObjectiveKind, RaiderArchetype, TowerArchetype };
 
 export type CellView = {
   x: number;
@@ -55,6 +57,7 @@ export type EntityKind =
   | "gate"
   | "workshop"
   | "outpost"
+  | "rock"
   | "person"
   | "raider"
   | "projectile"
@@ -113,6 +116,12 @@ export type RegionView = {
   explorer: number | null;
 };
 
+/** An optional goal of the scenario: a limit to keep or a mark to reach. */
+export type ObjectiveView = ObjectiveRules & {
+  progress: number;
+  status: "open" | "achieved" | "failed";
+};
+
 export type SnapshotView = {
   contract_version: typeof CONTRACT_VERSION;
   seed: string;
@@ -135,6 +144,13 @@ export type SnapshotView = {
   /** Gates that raiders come through now. */
   entrances: CellView[];
   regions: RegionView[];
+  /** Raids in the scenario; zero when the game has no last raid. */
+  scenario_waves: number;
+  /** The last raid of the scenario was held off. Stays true whatever comes later. */
+  won: boolean;
+  /** The player went on after winning; raids now grow without end. */
+  endless: boolean;
+  objectives: ObjectiveView[];
   forest_tile_count: number;
   forest_tile_wood: number;
   forest_regrowth_amount: number;
@@ -192,6 +208,7 @@ export type RaidDefenseCommand =
   | { type: "set_tower_crew"; x: number; z: number; crew: number }
   | { type: "set_repair_priority"; x: number; z: number; priority: RepairPriority }
   | { type: "start_wave" }
+  | { type: "continue_endless" }
   | { type: "advance_tick" };
 
 export type RaidDefenseEvent =
@@ -238,6 +255,7 @@ export type RaidDefenseEvent =
   | { type: "outpost_started"; entity: number; cell: CellView; wood_required: number }
   | { type: "tower_crew_set"; entity: number; crew: number }
   | { type: "repair_priority_set"; entity: number; priority: RepairPriority }
+  | { type: "endless_started"; after_wave: number }
   | { type: "wave_started"; wave: number; raiders: number; rally_ticks: number }
   | {
       type: "tick_advanced";

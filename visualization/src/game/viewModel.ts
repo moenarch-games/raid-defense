@@ -6,6 +6,7 @@ import type {
   Buildable,
   CellView,
   EntityView,
+  ObjectiveView,
   RaidDefenseCommand,
   RaidDefenseEvent,
   RegionView,
@@ -54,6 +55,8 @@ export type SettlementStatusView = {
   houseLockLabel: Message;
   canStartWave: boolean;
   waveActionLabel: Message;
+  /** What the raid button does: after a victory it goes on with endless raids. */
+  waveCommand: RaidDefenseCommand;
 };
 
 export type BuildOption = {
@@ -85,7 +88,8 @@ export type GameNotice = {
   live: Message | null;
 };
 
-export type GameOutcome = "defeat" | "victory";
+/** A run that went on after its victory can only end with `endlessOver`, which is no defeat. */
+export type GameOutcome = "defeat" | "victory" | "endlessOver";
 
 const BUILDING_KINDS = new Set([
   "tower",
@@ -97,6 +101,7 @@ const BUILDING_KINDS = new Set([
   "gate",
   "workshop",
   "outpost",
+  "rock",
 ]);
 
 export function towerName(archetype: TowerArchetype) {
@@ -291,6 +296,8 @@ function describeBuilding(snapshot: SnapshotView, building: EntityView): Message
       return message("play.tile.storageHouse", stock);
     case "forest":
       return message("play.tile.forest", stock);
+    case "rock":
+      return message("play.tile.rock");
     case "road":
       return message("play.tile.road", { percent: snapshot.road_speed_percent });
     case "gate":
@@ -320,7 +327,10 @@ export function deriveSettlementStatus(snapshot: SnapshotView): SettlementStatus
   const count = (predicate: (entity: EntityView) => boolean) =>
     snapshot.entities.filter(predicate).length;
   const rallyTime = formatCycleTimer(snapshot.raid_rally_ticks_remaining);
-  const cycleLabel = snapshot.is_night
+  const finished = deriveOutcome(snapshot) === "victory";
+  const cycleLabel = finished
+    ? message("play.cycle.won")
+    : snapshot.is_night
     ? message("play.cycle.night", { wave: snapshot.wave })
     : snapshot.is_rallying
       ? message("play.cycle.rally", { time: rallyTime })
@@ -359,7 +369,14 @@ export function deriveSettlementStatus(snapshot: SnapshotView): SettlementStatus
     canStartWave: !snapshot.is_night && !snapshot.is_rallying && snapshot.town_health > 0,
     waveActionLabel: snapshot.is_rallying
       ? message("play.wave.rallying", { time: rallyTime })
-      : message(snapshot.is_night ? "play.wave.running" : "play.wave.start"),
+      : message(
+          finished
+            ? "play.wave.endless"
+            : snapshot.is_night
+              ? "play.wave.running"
+              : "play.wave.start",
+        ),
+    waveCommand: { type: finished ? "continue_endless" : "start_wave" },
   };
 }
 
@@ -544,9 +561,14 @@ export function deriveTileActions(snapshot: SnapshotView, cell: CellView | null)
 }
 
 /** How the run ended, or null while it is still going. */
-export function deriveOutcome(snapshot: SnapshotView, waveCount: number | null): GameOutcome | null {
-  if (snapshot.town_health === 0) return "defeat";
-  return waveCount !== null && snapshot.completed_waves >= waveCount ? "victory" : null;
+export function deriveOutcome(snapshot: SnapshotView): GameOutcome | null {
+  if (snapshot.town_health === 0) return snapshot.won ? "endlessOver" : "defeat";
+  return snapshot.won && !snapshot.endless ? "victory" : null;
+}
+
+/** An optional goal in words, with how it stands. */
+export function describeObjective({ kind, target, progress }: ObjectiveView) {
+  return message(`play.objective.${kind}`, { target, progress });
 }
 
 /** Remaining day time at which the coming raid is announced over the battlefield. */
@@ -557,14 +579,14 @@ function time(ticks: number) {
 }
 
 /** The most urgent thing to tell the player: a raid, a stalled settlement, or a first step. */
-export function deriveNotice(snapshot: SnapshotView, waveCount: number | null): GameNotice | null {
-  if (deriveOutcome(snapshot, waveCount) !== null) return null;
+export function deriveNotice(snapshot: SnapshotView): GameNotice | null {
+  if (deriveOutcome(snapshot) !== null) return null;
   const count = (predicate: (entity: EntityView) => boolean) =>
     snapshot.entities.filter(predicate).length;
   const raid = (wave: number) =>
-    waveCount === null
+    wave > snapshot.scenario_waves
       ? message("play.raid.name", { wave })
-      : message("play.raid.nameOf", { wave, total: waveCount });
+      : message("play.raid.nameOf", { wave, total: snapshot.scenario_waves });
   const raiders = sequence(
     snapshot.announced_raiders.map((group) =>
       message("play.raider.group", {
@@ -745,6 +767,8 @@ export function describeEvent(event: RaidDefenseEvent | null): Message {
       return message("play.event.repairPriority", {
         priority: message(`play.repair.priority.${event.priority}`),
       });
+    case "endless_started":
+      return message("play.event.endlessStarted");
     case "wave_started":
       return message("play.event.waveStarted", {
         wave: event.wave,
@@ -788,6 +812,7 @@ const KNOWN_ERRORS = new Set([
   "game_over",
   "invalid_command_json",
   "scenario_complete",
+  "nothing_to_continue",
   "paused",
 ]);
 

@@ -312,5 +312,24 @@
       ]
     }
   },
-  "frontier": []
+  "frontier": [],
+  "map": {
+    "gates": [
+      "north",
+      "east",
+      "south",
+      "west"
+    ],
+    "landmarks": []
+  },
+  "objectives": [
+    {
+      "kind": "lose_at_most",
+      "target": 40
+    },
+    {
+      "kind": "keep_town_hall",
+      "target": 80
+    }
+  ]
 }

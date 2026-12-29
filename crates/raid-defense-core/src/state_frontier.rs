@@ -107,6 +107,7 @@ impl GameState {
     pub fn raid_entrances(&self) -> Vec<Entrance> {
         let mut entrances = Edge::ALL
             .into_iter()
+            .filter(|edge| self.rules.map.has_gate(*edge))
             .filter(|edge| {
                 (0..self.regions.len()).all(|region| {
                     !self.regions[region].opened || self.region_side(region).home_edge() != *edge

@@ -1,9 +1,10 @@
 use crate::rules::{
     ArmorClass, Buildable, BuildingRules, CycleRules, DamageEffectiveness, EconomyRules,
-    FrontierRegionRules, FrontierRules, FrontierSide, GameRules, GateRules, HouseRules,
-    OutpostRules, PopulationRules, RaidRules, RaiderArchetypeRules, RepairRules, RoadRules, Roster,
-    SawmillRules, StorageHouseRules, Targeting, TowerArchetypeRules, TowerLevelRules, TowerRules,
-    TownHallRules, WavePlanRules, WorkshopRules,
+    EndlessRules, FrontierRegionRules, FrontierRules, FrontierSide, GameRules, GateRules,
+    HouseRules, MapRules, ObjectiveSetRules, OutpostRules, PopulationRules, RaidRules,
+    RaiderArchetypeRules, RepairRules, RoadRules, Roster, SawmillRules, StorageHouseRules,
+    Targeting, TowerArchetypeRules, TowerLevelRules, TowerRules, TownHallRules, WavePlanRules,
+    WorkshopRules,
 };
 
 /// The standard Raid Defense balance profile.
@@ -259,6 +260,10 @@ pub const STANDARD_RULES: GameRules = GameRules {
             wood_steal: 500,
         },
         wave_plan: WavePlanRules::EMPTY,
+        endless: EndlessRules {
+            count_growth_percent: 20,
+            health_growth_percent: 10,
+        },
     },
     cycle: CycleRules {
         day_length_ticks: 600,
@@ -277,6 +282,8 @@ pub const STANDARD_RULES: GameRules = GameRules {
         Buildable::ArrowTower,
         Buildable::CannonTower,
     ]),
+    map: MapRules::OPEN,
+    objectives: ObjectiveSetRules::NONE,
     // No region is part of the standard map; scenarios add them.
     frontier: FrontierRules {
         regions: [

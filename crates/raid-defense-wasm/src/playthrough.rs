@@ -6,7 +6,7 @@
 
 use raid_defense_core::{
     Buildable, Cell, Command, EntityKind, EntitySnapshot, Event, GameRules, GameState,
-    RegionStatus, TowerArchetype, is_town_cell, town_center,
+    ObjectiveSnapshot, RegionStatus, TowerArchetype, is_town_cell, town_center,
 };
 
 #[derive(Debug)]
@@ -15,6 +15,7 @@ pub(crate) struct Outcome {
     pub(crate) town_health: u16,
     pub(crate) wood_stolen: u32,
     pub(crate) wood_gathered: u32,
+    pub(crate) objectives: Vec<ObjectiveSnapshot>,
 }
 
 fn distance(a: Cell, b: Cell) -> i32 {
@@ -141,6 +142,16 @@ fn explore_next_region(state: &mut GameState) {
 /// Play one game. Each entry of `plan` is built as soon as it can be paid;
 /// after that, spare wood goes into tower upgrades.
 pub(crate) fn play(rules: GameRules, seed: u64, plan: &[Buildable]) -> Outcome {
+    play_from_raid(rules, seed, plan, 0)
+}
+
+/// The same player, but idle until this many raids have looted the settlement.
+pub(crate) fn play_from_raid(
+    rules: GameRules,
+    seed: u64,
+    plan: &[Buildable],
+    first_raid: u32,
+) -> Outcome {
     let mut state = GameState::with_rules(seed, rules);
     let waves = u32::from(rules.raids.wave_plan.wave_count);
     let mut wood_stolen = 0;
@@ -149,7 +160,7 @@ pub(crate) fn play(rules: GameRules, seed: u64, plan: &[Buildable]) -> Outcome {
     while state.completed_waves() < waves && state.town_health() > 0 {
         assert!(state.tick() < 200_000, "the game must end");
         // Deciding every few ticks is plenty and keeps the test quick.
-        if state.tick() % 10 == 0 {
+        if state.completed_waves() >= first_raid && state.tick() % 10 == 0 {
             staff_siege_towers(&mut state);
             explore_next_region(&mut state);
             // Locked buildings keep their place in the plan until they unlock.
@@ -202,5 +213,6 @@ pub(crate) fn play(rules: GameRules, seed: u64, plan: &[Buildable]) -> Outcome {
         town_health: state.town_health(),
         wood_stolen,
         wood_gathered,
+        objectives: state.objectives(),
     }
 }

@@ -146,8 +146,8 @@ fn policy_change_preserves_baseline_simulation_outcome() {
     assert_eq!(checksum(&report, 41), DEFENSE_41_CHECKSUM);
 }
 
-const BALANCED_41_CHECKSUM: &str = "bdb67ceba04c3351";
-const DEFENSE_41_CHECKSUM: &str = "37c79d1fa64d5f7d";
+const BALANCED_41_CHECKSUM: &str = "476d206d2d312d08";
+const DEFENSE_41_CHECKSUM: &str = "3c5a0a586f0f5426";
 
 #[test]
 fn performance_contract_declares_every_reported_operation_counter() {

@@ -1,18 +1,19 @@
 #![forbid(unsafe_code)]
 
 use raid_defense_core::{
-    ArmorClass, Buildable, Command, DamageEffectiveness, DayLength, EntityKind, Event,
+    ArmorClass, Buildable, Cell, Command, DamageEffectiveness, DayLength, Edge, EntityKind, Event,
     ForestDensity, ForestRegrowth, FrontierSide, GameError, GameRules, GameState,
-    MAX_FRONTIER_REGIONS, MAX_SCENARIO_WAVES, MAX_WAVE_GROUPS, PersonState, RaidEconomy, RaidSize,
-    RaidTiming, RaiderArchetype, RaiderArchetypeRules, RaiderCatalogRules, RaiderStrength,
-    RegionSnapshot, RegionStatus, RepairPriority, ResourceKind, Roster, SawmillThroughput,
-    ScenarioOptions, StartingSupplies, Targeting, TowerArchetype, TowerArchetypeRules,
-    TowerLevelRules, TowerRules, WaveGroupRules, WavePlanRules, WaveRules,
+    MAX_FRONTIER_REGIONS, MAX_LANDMARKS, MAX_OBJECTIVES, MAX_SCENARIO_WAVES, MAX_WAVE_GROUPS,
+    MapRules, ObjectiveRules, ObjectiveStatus, PersonState, RaidEconomy, RaidSize, RaidTiming,
+    RaiderArchetype, RaiderArchetypeRules, RaiderCatalogRules, RaiderStrength, RegionSnapshot,
+    RegionStatus, RepairPriority, ResourceKind, Roster, SawmillThroughput, ScenarioOptions,
+    StartingSupplies, Targeting, TowerArchetype, TowerArchetypeRules, TowerLevelRules, TowerRules,
+    WaveGroupRules, WavePlanRules, WaveRules,
 };
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
-const CONTRACT_VERSION: u8 = 17;
+const CONTRACT_VERSION: u8 = 18;
 
 #[wasm_bindgen]
 pub struct RaidDefenseGame {
@@ -579,6 +580,98 @@ impl From<FrontierSide> for FrontierSideDto {
     }
 }
 
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum EdgeDto {
+    North,
+    East,
+    South,
+    West,
+}
+
+impl From<EdgeDto> for Edge {
+    fn from(value: EdgeDto) -> Self {
+        match value {
+            EdgeDto::North => Self::North,
+            EdgeDto::East => Self::East,
+            EdgeDto::South => Self::South,
+            EdgeDto::West => Self::West,
+        }
+    }
+}
+
+/// The shape of the home map: its gates, and rocks as `[x, z]` pairs.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MapDto {
+    gates: Vec<EdgeDto>,
+    landmarks: Vec<[i16; 2]>,
+}
+
+impl TryFrom<MapDto> for MapRules {
+    type Error = ();
+
+    fn try_from(value: MapDto) -> Result<Self, Self::Error> {
+        let mut map = Self {
+            gates: [false; 4],
+            ..Self::OPEN
+        };
+        for edge in value.gates {
+            map.gates[Edge::from(edge) as usize] = true;
+        }
+        if value.landmarks.len() > MAX_LANDMARKS {
+            return Err(());
+        }
+        map.landmark_count = u8::try_from(value.landmarks.len()).map_err(|_| ())?;
+        for (slot, [x, z]) in map.landmarks.iter_mut().zip(value.landmarks) {
+            *slot = Cell::new(x, z);
+        }
+        Ok(map)
+    }
+}
+
+/// An optional goal and its target, in both directions of the contract.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ObjectiveDto {
+    kind: ObjectiveKindDto,
+    target: u32,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum ObjectiveKindDto {
+    StoreWood,
+    LoseAtMost,
+    KeepTownHall,
+    HoldRegions,
+}
+
+impl From<ObjectiveDto> for ObjectiveRules {
+    fn from(value: ObjectiveDto) -> Self {
+        let target = value.target;
+        match value.kind {
+            ObjectiveKindDto::StoreWood => Self::StoreWood { amount: target },
+            ObjectiveKindDto::LoseAtMost => Self::LoseAtMost { amount: target },
+            ObjectiveKindDto::KeepTownHall => Self::KeepTownHall { percent: target },
+            ObjectiveKindDto::HoldRegions => Self::HoldRegions { count: target },
+        }
+    }
+}
+
+impl From<ObjectiveRules> for ObjectiveDto {
+    fn from(value: ObjectiveRules) -> Self {
+        let (_, target) = value.parts();
+        let kind = match value {
+            ObjectiveRules::StoreWood { .. } => ObjectiveKindDto::StoreWood,
+            ObjectiveRules::LoseAtMost { .. } => ObjectiveKindDto::LoseAtMost,
+            ObjectiveRules::KeepTownHall { .. } => ObjectiveKindDto::KeepTownHall,
+            ObjectiveRules::HoldRegions { .. } => ObjectiveKindDto::HoldRegions,
+        };
+        Self { kind, target }
+    }
+}
+
 /// A region beyond the home map that this scenario offers.
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -607,6 +700,8 @@ struct ScenarioOptionsDto {
     world: Option<ScenarioWorldRulesDto>,
     roster: Option<Vec<BuildableDto>>,
     frontier: Option<Vec<FrontierRegionDto>>,
+    map: Option<MapDto>,
+    objectives: Option<Vec<ObjectiveDto>>,
     raiders: Option<RaiderCatalogRulesDto>,
     waves: Option<Vec<WaveRulesDto>>,
     towers: Option<TowerRulesDto>,
@@ -631,6 +726,18 @@ impl TryFrom<ScenarioOptionsDto> for ScenarioOptions {
         if let Some(roster) = value.roster {
             let roster = roster.into_iter().map(Buildable::from).collect::<Vec<_>>();
             scenario.roster = Roster::of(&roster);
+        }
+        if let Some(map) = value.map {
+            scenario.map = map.try_into()?;
+        }
+        if let Some(objectives) = value.objectives {
+            if objectives.len() > MAX_OBJECTIVES {
+                return Err(());
+            }
+            scenario.objectives.objective_count = u8::try_from(objectives.len()).map_err(|_| ())?;
+            for (slot, objective) in scenario.objectives.objectives.iter_mut().zip(objectives) {
+                *slot = objective.into();
+            }
         }
         if let Some(regions) = value.frontier {
             if regions.len() > MAX_FRONTIER_REGIONS {
@@ -768,6 +875,7 @@ enum CommandDto {
         x: i16,
         z: i16,
     },
+    ContinueEndless,
     ExploreRegion {
         region: u8,
     },
@@ -805,6 +913,7 @@ impl From<CommandDto> for Command {
             CommandDto::PlaceWorkshop { x, z } => Self::PlaceWorkshop { x, z },
             CommandDto::SetGate { x, z, open } => Self::SetGate { x, z, open },
             CommandDto::UpgradeTower { x, z } => Self::UpgradeTower { x, z },
+            CommandDto::ContinueEndless => Self::ContinueEndless,
             CommandDto::ExploreRegion { region } => Self::ExploreRegion { region },
             CommandDto::PlaceOutpost { x, z } => Self::PlaceOutpost { x, z },
             CommandDto::SetTowerCrew { x, z, crew } => Self::SetTowerCrew { x, z, crew },
@@ -884,6 +993,9 @@ enum EventDto {
         archetype: &'static str,
         level: u8,
         wood_cost: u32,
+    },
+    EndlessStarted {
+        after_wave: u32,
     },
     ExpeditionStarted {
         region: u8,
@@ -1021,6 +1133,7 @@ impl From<Event> for EventDto {
                 level,
                 wood_cost,
             },
+            Event::EndlessStarted { after_wave } => Self::EndlessStarted { after_wave },
             Event::ExpeditionStarted { region, explorer } => {
                 Self::ExpeditionStarted { region, explorer }
             }
@@ -1118,6 +1231,14 @@ impl From<raid_defense_core::Cell> for CellDto {
 }
 
 #[derive(Serialize)]
+struct ObjectiveStateDto {
+    #[serde(flatten)]
+    objective: ObjectiveDto,
+    progress: u32,
+    status: &'static str,
+}
+
+#[derive(Serialize)]
 struct RegionDto {
     id: u8,
     side: FrontierSideDto,
@@ -1188,6 +1309,11 @@ struct SnapshotDto {
     /// Gates that raiders come through now.
     entrances: Vec<CellDto>,
     regions: Vec<RegionDto>,
+    /// Raids in the scenario; zero when the game has no last raid.
+    scenario_waves: u32,
+    won: bool,
+    endless: bool,
+    objectives: Vec<ObjectiveStateDto>,
     forest_tile_count: u16,
     forest_tile_wood: u32,
     forest_regrowth_amount: u16,
@@ -1252,6 +1378,22 @@ impl From<&GameState> for SnapshotDto {
                 .map(|entrance| CellDto::from(entrance.cell))
                 .collect(),
             regions: snapshot.regions.iter().map(RegionDto::from).collect(),
+            scenario_waves: snapshot.scenario_waves,
+            won: snapshot.won,
+            endless: snapshot.endless,
+            objectives: snapshot
+                .objectives
+                .iter()
+                .map(|objective| ObjectiveStateDto {
+                    objective: objective.kind.into(),
+                    progress: objective.progress,
+                    status: match objective.status {
+                        ObjectiveStatus::Open => "open",
+                        ObjectiveStatus::Achieved => "achieved",
+                        ObjectiveStatus::Failed => "failed",
+                    },
+                })
+                .collect(),
             forest_tile_count: rules.economy.forest_tile_count,
             forest_tile_wood: rules.economy.forest_tile_wood,
             forest_regrowth_amount: rules.economy.forest_regrowth_amount,
@@ -1373,6 +1515,7 @@ impl From<raid_defense_core::EntitySnapshot> for EntityDto {
                 EntityKind::Gate => "gate",
                 EntityKind::Workshop => "workshop",
                 EntityKind::Outpost => "outpost",
+                EntityKind::Rock => "rock",
             },
             x_milli: entity.x_milli,
             z_milli: entity.z_milli,
@@ -1548,6 +1691,7 @@ const fn error_code(error: GameError) -> &'static str {
         GameError::MaxTowerLevel => "max_tower_level",
         GameError::RaidersStillActive => "raiders_still_active",
         GameError::ScenarioComplete => "scenario_complete",
+        GameError::NothingToContinue => "nothing_to_continue",
         GameError::GameOver => "game_over",
     }
 }
@@ -1562,7 +1706,7 @@ mod playthrough;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use raid_defense_core::{Cell, STANDARD_RULES};
+    use raid_defense_core::STANDARD_RULES;
     use serde_json::Value;
 
     fn checksum_from_response(response: &str) -> String {
@@ -1683,11 +1827,12 @@ mod tests {
     }
 
     /// The scenarios the browser offers, as shipped.
-    const SCENARIO_FILES: [&str; 4] = [
+    const SCENARIO_FILES: [&str; 5] = [
         include_str!("../../../visualization/src/scenarios/first-settlement.json"),
         include_str!("../../../visualization/src/scenarios/iron-warband.json"),
         include_str!("../../../visualization/src/scenarios/the-horde.json"),
         include_str!("../../../visualization/src/scenarios/the-frontier.json"),
+        include_str!("../../../visualization/src/scenarios/the-pass.json"),
     ];
 
     fn rules_from_json(json: &str) -> GameRules {
@@ -1706,8 +1851,9 @@ mod tests {
     fn the_first_scenario_file_equals_the_standard_rules() {
         let mut rules = rules_from_json(SCENARIO_FILES[0]);
         assert!(rules.raids.wave_plan.is_explicit());
-        // The scenario writes its raids out; everything else is the standard.
+        // The scenario adds its raids and objectives; everything else is standard.
         rules.raids.wave_plan = STANDARD_RULES.raids.wave_plan;
+        rules.objectives = STANDARD_RULES.objectives;
         assert_eq!(rules, STANDARD_RULES);
     }
 
@@ -1723,7 +1869,7 @@ mod tests {
     }
 
     /// What a sensible player builds in each scenario file, in order.
-    const PLANS: [&[Buildable]; 4] = {
+    const PLANS: [&[Buildable]; 5] = {
         use Buildable::{
             ArrowTower, CannonTower, House, Outpost, PrecisionTower, Sawmill, SiegeTower,
             StorageHouse, Workshop,
@@ -1796,6 +1942,22 @@ mod tests {
                 ArrowTower,
                 CannonTower,
             ],
+            &[
+                Sawmill,
+                ArrowTower,
+                ArrowTower,
+                ArrowTower,
+                CannonTower,
+                Sawmill,
+                ArrowTower,
+                CannonTower,
+                House,
+                CannonTower,
+                ArrowTower,
+                House,
+                CannonTower,
+                CannonTower,
+            ],
         ]
     };
 
@@ -1823,6 +1985,8 @@ mod tests {
     fn every_scenario_file_can_be_won() {
         for (file, plan) in SCENARIO_FILES.into_iter().zip(PLANS) {
             let rules = rules_from_json(file);
+            let mut reached = vec![false; usize::from(rules.objectives.objective_count)];
+            assert!(!reached.is_empty(), "every scenario has optional goals");
             for seed in [1, 7] {
                 let outcome = playthrough::play(rules, seed, plan);
                 assert_eq!(
@@ -1831,7 +1995,27 @@ mod tests {
                     "seed {seed}: {outcome:?}"
                 );
                 assert!(outcome.town_health > 0, "seed {seed}: {outcome:?}");
+                for (reached, objective) in reached.iter_mut().zip(&outcome.objectives) {
+                    *reached |= objective.status == ObjectiveStatus::Achieved;
+                }
             }
+            assert_eq!(reached, vec![true; reached.len()], "a goal nobody reaches");
+        }
+    }
+
+    /// A lost raid is a setback and not the end (Decision 1.12): a player who lets
+    /// the first raids loot an undefended settlement can still win.
+    #[test]
+    fn a_bad_start_can_be_recovered() {
+        let rules = rules_from_json(SCENARIO_FILES[0]);
+        for seed in [1, 7] {
+            let careful = playthrough::play(rules, seed, PLANS[0]);
+            let late = playthrough::play_from_raid(rules, seed, PLANS[0], 2);
+            // The first goal counts the wood that left the map for good.
+            let lost = |outcome: &playthrough::Outcome| outcome.objectives[0].progress;
+            assert!(lost(&late) > 2 * lost(&careful), "{late:?} {careful:?}");
+            assert_eq!(late.completed_waves, 12, "seed {seed}: {late:?}");
+            assert!(late.town_health > 0, "seed {seed}: {late:?}");
         }
     }
 
