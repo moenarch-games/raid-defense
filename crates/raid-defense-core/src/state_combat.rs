@@ -438,7 +438,8 @@ impl GameState {
             Person {
                 state: PersonState::IdleAtTownHall,
                 target_entity: None,
-                cargo_wood: 0,
+                cargo_kind: CargoKind::Wood,
+                cargo: 0,
                 cargo_capacity: self.rules.population.carry_capacity,
             },
         );

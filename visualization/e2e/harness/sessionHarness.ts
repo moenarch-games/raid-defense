@@ -8,11 +8,12 @@
 
 import { createElement, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import type {
-  DispatchResponse,
-  RaidDefenseCommand,
-  RaidDefenseEvent,
-  SnapshotView,
+import {
+  CONTRACT_VERSION,
+  type DispatchResponse,
+  type RaidDefenseCommand,
+  type RaidDefenseEvent,
+  type SnapshotView,
 } from "../../src/simulationTypes";
 
 type TickEvent = Extract<RaidDefenseEvent, { type: "tick_advanced" }>;
@@ -48,7 +49,7 @@ export type HarnessState = {
 
 function makeSnapshot(tick: number, wood: number, townHealth: number): SnapshotView {
   return {
-    contract_version: 10,
+    contract_version: CONTRACT_VERSION,
     seed: "24301",
     tick,
     wood,
@@ -126,7 +127,7 @@ class FakeSimulationClient {
     this.tick += 1;
     const extra = this.queuedTickEvents.shift() ?? {};
     return {
-      contract_version: 10,
+      contract_version: CONTRACT_VERSION,
       ok: true,
       event: { ...quietTick(this.tick), ...extra, type: "tick_advanced", tick: this.tick },
       error: null,
@@ -141,7 +142,7 @@ class FakeSimulationClient {
       // prove the live clock does not route ticks through command dispatch.
       this.tick += 1;
       return {
-        contract_version: 10,
+        contract_version: CONTRACT_VERSION,
         ok: true,
         event: quietTick(this.tick),
         error: null,
@@ -149,14 +150,14 @@ class FakeSimulationClient {
       };
     }
     const reject = (code: string): DispatchResponse => ({
-      contract_version: 10,
+      contract_version: CONTRACT_VERSION,
       ok: false,
       event: null,
       error: { code },
       snapshot: makeSnapshot(this.tick, this.wood, this.townHealth),
     });
     const accept = (event: RaidDefenseEvent): DispatchResponse => ({
-      contract_version: 10,
+      contract_version: CONTRACT_VERSION,
       ok: true,
       event,
       error: null,

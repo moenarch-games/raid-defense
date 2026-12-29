@@ -173,6 +173,15 @@ const fn person_state_code(state: PersonState) -> u8 {
         PersonState::ToConstructionStorage => 6,
         PersonState::ToConstructionSite => 7,
         PersonState::ToTownHall => 8,
+        PersonState::ToShelter => 9,
+        PersonState::Sheltered => 10,
+    }
+}
+
+const fn cargo_kind_code(cargo: CargoKind) -> u8 {
+    match cargo {
+        CargoKind::RawWood => 0,
+        CargoKind::Wood => 1,
     }
 }
 

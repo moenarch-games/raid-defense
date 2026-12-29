@@ -56,7 +56,7 @@ test("cycle timer counts down through daytime, rally, and nighttime", async ({ p
   await expect(page.getByTestId("cycle-timer")).toContainText("Rally ·");
   await expect(page.getByTestId("wave-value")).toHaveText("0");
   await expect(page.getByTestId("raider-count")).toHaveText("0");
-  await expect(page.getByTestId("event-feedback")).toContainText("return to the Town Hall");
+  await expect(page.getByTestId("event-feedback")).toContainText("take shelter");
 
   await expect(page.getByTestId("cycle-timer")).toHaveText("Night · Wave 1", {
     timeout: 12_000,

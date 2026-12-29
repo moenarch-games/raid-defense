@@ -1,3 +1,6 @@
+/** Shape and behavior version of the WASM boundary; must equal `CONTRACT_VERSION` in the Rust adapter. */
+export const CONTRACT_VERSION = 11;
+
 export type CellView = {
   x: number;
   z: number;
@@ -15,7 +18,9 @@ export type PersonState =
   | "to_storage"
   | "to_construction_storage"
   | "to_construction_site"
-  | "to_town_hall";
+  | "to_town_hall"
+  | "to_shelter"
+  | "sheltered";
 export type EntityKind =
   | "town_hall"
   | "tower"
@@ -56,7 +61,7 @@ export type EntityView = {
 };
 
 export type SnapshotView = {
-  contract_version: 10;
+  contract_version: typeof CONTRACT_VERSION;
   seed: string;
   tick: number;
   wood: number;
@@ -160,7 +165,7 @@ export type RaidDefenseEvent =
     };
 
 export type DispatchResponse = {
-  contract_version: 10;
+  contract_version: typeof CONTRACT_VERSION;
   ok: boolean;
   event: RaidDefenseEvent | null;
   error: { code: string } | null;

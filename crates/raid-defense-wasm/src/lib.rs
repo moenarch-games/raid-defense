@@ -10,7 +10,7 @@ use raid_defense_core::{
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
-const CONTRACT_VERSION: u8 = 10;
+const CONTRACT_VERSION: u8 = 11;
 
 #[wasm_bindgen]
 pub struct RaidDefenseGame {
@@ -956,6 +956,8 @@ const fn person_state_label(state: PersonState) -> &'static str {
         PersonState::ToConstructionStorage => "to_construction_storage",
         PersonState::ToConstructionSite => "to_construction_site",
         PersonState::ToTownHall => "to_town_hall",
+        PersonState::ToShelter => "to_shelter",
+        PersonState::Sheltered => "sheltered",
     }
 }
 

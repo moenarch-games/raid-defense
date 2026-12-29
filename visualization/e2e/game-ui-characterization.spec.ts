@@ -186,7 +186,7 @@ test("wave control reflects rally countdown and is disabled until the raid compl
   await expect(page.getByTestId("start-wave")).toHaveText(/^Raid in 00:0\d$/);
   await expect(page.getByTestId("start-wave")).toBeDisabled();
   await expect(page.getByTestId("event-feedback")).toHaveText(
-    "Raid 1 called. Workers have 00:05 to finish carrying wood and return to the Town Hall before raiders enter.",
+    "Raid 1 called. Workers have 00:05 to finish carrying wood and take shelter before raiders enter.",
   );
   await expect(page.getByTestId("start-wave")).toHaveText("Raid under way", { timeout: 12_000 });
   await expect(page.getByTestId("cycle-timer")).toHaveText("Night · Wave 1");

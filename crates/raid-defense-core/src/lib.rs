@@ -242,13 +242,26 @@ pub enum PersonState {
     ToConstructionStorage,
     ToConstructionSite,
     ToTownHall,
+    /// Walking to the completed House in `target_entity` for the coming raid.
+    ToShelter,
+    /// Inside the building in `target_entity` until a job is available again.
+    Sheltered,
+}
+
+/// What a person carries. Raw wood must pass through a Sawmill before any
+/// settlement storage or construction site accepts it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CargoKind {
+    RawWood,
+    Wood,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Person {
     pub state: PersonState,
     pub target_entity: Option<EntityId>,
-    pub cargo_wood: u16,
+    pub cargo_kind: CargoKind,
+    pub cargo: u16,
     pub cargo_capacity: u16,
 }
 

@@ -332,6 +332,8 @@ function HouseModel({ entity, snapshot }: { entity: EntityView; snapshot: Snapsh
 
 function PersonModel({ entity, snapshot }: { entity: EntityView; snapshot: SnapshotView }) {
   const [x, z] = entityPosition(entity, snapshot);
+  // Sheltered people are inside a building; selecting the House says how many.
+  if (entity.person_state === "sheltered") return null;
   return (
     <group position={[x, 0, z]}>
       <mesh position={[0, 0.31, 0]} castShadow>
