@@ -1,158 +1,76 @@
 use super::*;
 
 impl GameState {
+    /// Project one entity from whichever components it has.
     pub(super) fn entity_snapshot(&self, entity: EntityId) -> Option<EntitySnapshot> {
         let key = entity_key(entity);
         let transform = *self.transforms.get(key)?;
-        let health = self.health.get(key).copied().unwrap_or(Health {
-            current: 0,
-            maximum: 0,
-        });
-        let attack = self.attacks.get(key).copied().unwrap_or(Attack {
-            damage: 0,
-            range_milli: 0,
-            cooldown_ticks: 0,
-            cooldown_remaining: 0,
-            projectile_speed_milli: 0,
-        });
-        let storage = self.storage.get(key).copied().unwrap_or(ResourceStorage {
-            wood: 0,
-            wood_capacity: 0,
-        });
-        let producer = self.producers.get(key).copied();
-        let housing = self.housing.get(key).copied();
+        let health = self.health.get(key);
+        let attack = self.attacks.get(key);
+        let storage = self.storage.get(key);
+        let producer = self.producers.get(key);
+        let building = self.buildings.get(key);
+        let tower = self.towers.get(key);
+        let person = self.people.get(key);
+        let raider = self.raiders.get(key);
+        let loot = self.loot.get(key);
+        let projectile = self.projectiles.get(key);
+        let kind = if let Some(building) = building {
+            building.kind.entity_kind()
+        } else if person.is_some() {
+            EntityKind::Person
+        } else if raider.is_some() {
+            EntityKind::Raider
+        } else if loot.is_some() {
+            EntityKind::Loot
+        } else {
+            projectile?;
+            EntityKind::Projectile
+        };
+        let cell = building
+            .map(|building| building.cell)
+            .or_else(|| self.movements.get(key).map(|movement| movement.from))
+            .unwrap_or_else(|| cell_for_transform(transform));
+        let cargo_wood = person
+            .map(|person| person.cargo)
+            .or_else(|| raider.map(|raider| saturating_u16(raider.cargo_wood)));
+        let cargo_capacity = person
+            .map(|person| person.cargo_capacity)
+            .or_else(|| raider.map(|_| saturating_u16(self.raider_wood_steal_amount(entity))));
 
-        if let Some(building) = self.buildings.get(key) {
-            let tower = self.towers.get(key).copied();
-            return Some(EntitySnapshot {
-                id: entity,
-                kind: match building.kind {
-                    BuildingKind::TownHall => EntityKind::TownHall,
-                    BuildingKind::Tower => EntityKind::Tower,
-                    BuildingKind::Sawmill => EntityKind::Sawmill,
-                    BuildingKind::StorageHouse => EntityKind::StorageHouse,
-                    BuildingKind::House => EntityKind::House,
-                    BuildingKind::Forest => EntityKind::Forest,
-                },
-                x_milli: transform.x_milli,
-                z_milli: transform.z_milli,
-                cell: building.cell,
-                health: health.current,
-                max_health: health.maximum,
-                attack_damage: attack.damage,
-                attack_range_milli: attack.range_milli,
-                tower_archetype: tower.map(|tower| tower.archetype),
-                tower_level: tower.map_or(0, |tower| tower.level),
-                upgrade_cost: tower
-                    .and_then(|tower| self.rules.tower_upgrade_cost(tower.archetype, tower.level)),
-                raider_archetype: None,
-                projectile_target: None,
-                stored_wood: storage.wood,
-                wood_capacity: storage.wood_capacity,
-                production_resource: producer.map(|producer| producer.resource),
-                production_amount: producer.map_or(0, |producer| producer.amount),
-                production_interval_ticks: producer.map_or(0, |producer| producer.interval_ticks),
-                production_progress_ticks: producer.map_or(0, |producer| producer.progress_ticks),
-                housing_capacity: housing.map_or(0, |housing| housing.capacity),
-                person_state: None,
-                person_target_entity: None,
-                cargo_wood: 0,
-                cargo_capacity: 0,
-            });
-        }
-
-        if let Some(person) = self.people.get(key).copied() {
-            let cell = self
-                .movements
-                .get(key)
-                .map_or_else(|| cell_for_transform(transform), |movement| movement.from);
-            return Some(EntitySnapshot {
-                id: entity,
-                kind: EntityKind::Person,
-                x_milli: transform.x_milli,
-                z_milli: transform.z_milli,
-                cell,
-                health: health.current,
-                max_health: health.maximum,
-                attack_damage: 0,
-                attack_range_milli: 0,
-                tower_archetype: None,
-                tower_level: 0,
-                upgrade_cost: None,
-                raider_archetype: None,
-                projectile_target: None,
-                stored_wood: 0,
-                wood_capacity: 0,
-                production_resource: None,
-                production_amount: 0,
-                production_interval_ticks: 0,
-                production_progress_ticks: 0,
-                housing_capacity: 0,
-                person_state: Some(person.state),
-                person_target_entity: person.target_entity,
-                cargo_wood: person.cargo,
-                cargo_capacity: person.cargo_capacity,
-            });
-        }
-
-        if let Some(raider) = self.raiders.get(key).copied() {
-            let movement = self.movements.get(key)?;
-            return Some(EntitySnapshot {
-                id: entity,
-                kind: EntityKind::Raider,
-                x_milli: transform.x_milli,
-                z_milli: transform.z_milli,
-                cell: movement.from,
-                health: health.current,
-                max_health: health.maximum,
-                attack_damage: attack.damage,
-                attack_range_milli: attack.range_milli,
-                tower_archetype: None,
-                tower_level: 0,
-                upgrade_cost: None,
-                raider_archetype: Some(raider.archetype),
-                projectile_target: None,
-                stored_wood: 0,
-                wood_capacity: 0,
-                production_resource: None,
-                production_amount: 0,
-                production_interval_ticks: 0,
-                production_progress_ticks: 0,
-                housing_capacity: 0,
-                person_state: None,
-                person_target_entity: None,
-                cargo_wood: 0,
-                cargo_capacity: 0,
-            });
-        }
-
-        let projectile = self.projectiles.get(key)?;
         Some(EntitySnapshot {
             id: entity,
-            kind: EntityKind::Projectile,
+            kind,
             x_milli: transform.x_milli,
             z_milli: transform.z_milli,
-            cell: cell_for_transform(transform),
-            health: 0,
-            max_health: 0,
-            attack_damage: projectile.damage,
-            attack_range_milli: 0,
-            tower_archetype: Some(projectile.archetype),
-            tower_level: 0,
-            upgrade_cost: None,
-            raider_archetype: None,
-            projectile_target: Some(projectile.target),
-            stored_wood: 0,
-            wood_capacity: 0,
-            production_resource: None,
-            production_amount: 0,
-            production_interval_ticks: 0,
-            production_progress_ticks: 0,
-            housing_capacity: 0,
-            person_state: None,
-            person_target_entity: None,
-            cargo_wood: 0,
-            cargo_capacity: 0,
+            cell,
+            health: health.map_or(0, |health| health.current),
+            max_health: health.map_or(0, |health| health.maximum),
+            attack_damage: attack
+                .map(|attack| attack.damage)
+                .or_else(|| projectile.map(|projectile| projectile.damage))
+                .unwrap_or(0),
+            attack_range_milli: attack.map_or(0, |attack| attack.range_milli),
+            tower_archetype: tower
+                .map(|tower| tower.archetype)
+                .or_else(|| projectile.map(|projectile| projectile.archetype)),
+            tower_level: tower.map_or(0, |tower| tower.level),
+            upgrade_cost: tower
+                .and_then(|tower| self.rules.tower_upgrade_cost(tower.archetype, tower.level)),
+            raider_archetype: raider.map(|raider| raider.archetype),
+            raider_escaping: raider.is_some_and(|raider| raider.escape.is_some()),
+            projectile_target: projectile.map(|projectile| projectile.target),
+            stored_wood: storage.map_or(0, |storage| storage.wood),
+            wood_capacity: storage.map_or(0, |storage| storage.wood_capacity),
+            production_resource: producer.map(|producer| producer.resource),
+            production_amount: producer.map_or(0, |producer| producer.amount),
+            production_interval_ticks: producer.map_or(0, |producer| producer.interval_ticks),
+            production_progress_ticks: producer.map_or(0, |producer| producer.progress_ticks),
+            housing_capacity: self.housing.get(key).map_or(0, |housing| housing.capacity),
+            person_state: person.map(|person| person.state),
+            person_target_entity: person.and_then(|person| person.target_entity),
+            cargo_wood: cargo_wood.unwrap_or(0),
+            cargo_capacity: cargo_capacity.unwrap_or(0),
         })
     }
 
@@ -273,6 +191,9 @@ impl GameState {
                         self.sawmill_pickup_cells(target, extra_block)
                     })
                 }
+                PersonState::ToLoot => person
+                    .target_entity
+                    .map_or_else(Vec::new, |drop| self.loot_goal_cells(drop, extra_block)),
                 PersonState::ToStorage => person.target_entity.map_or_else(Vec::new, |target| {
                     self.storage_goal_cells(target, extra_block)
                 }),

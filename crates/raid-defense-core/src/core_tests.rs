@@ -474,6 +474,8 @@ mod tests {
                     archetype: RaiderArchetype::Basic,
                     edge: Edge::North,
                     target_storage: TOWN_ENTITY,
+                    cargo_wood: 0,
+                    escape: None,
                 },
             );
             state.health.insert(

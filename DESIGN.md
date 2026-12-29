@@ -43,7 +43,8 @@ Wood is the first material resource.
 - Bounded worker cargo and Sawmill buffers make population and route layout real logistics throughput rather than a passive percentage bonus.
 - Towers, upgrades, Sawmills, Storage Houses, and Houses consume settlement wood.
 - Raider kills do not mint resources.
-- Raiders target reachable settlement storage containing wood, steal from it, and fall back toward Town Hall damage when appropriate.
+- Raiders target reachable settlement storage containing wood, fill their bags, and run for the nearest gate. They fall back toward Town Hall damage when there is nothing to steal.
+- Stolen wood stays in the world until its carrier leaves the map. A raider killed on the way out drops it, and workers carry it back into storage by day.
 
 The existing `sawmill_output` and `sawmill_interval_ticks` balance fields intentionally remain useful after removing passive production: they now describe how much a person can gather in one forestry work cycle and how long that work takes. This keeps scenario tuning stable while removing the hidden autonomous producer.
 

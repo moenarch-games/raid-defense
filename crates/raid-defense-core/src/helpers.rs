@@ -132,6 +132,10 @@ fn integer_sqrt(value: u64) -> u64 {
     x
 }
 
+fn saturating_u16(value: u32) -> u16 {
+    u16::try_from(value).unwrap_or(u16::MAX)
+}
+
 fn saturating_i64_to_i32(value: i64) -> i32 {
     i32::try_from(value).unwrap_or_else(|_| {
         if value.is_negative() {
@@ -156,6 +160,15 @@ const fn raider_archetype_code(archetype: RaiderArchetype) -> u8 {
     }
 }
 
+const fn edge_code(edge: Edge) -> u8 {
+    match edge {
+        Edge::North => 0,
+        Edge::East => 1,
+        Edge::South => 2,
+        Edge::West => 3,
+    }
+}
+
 const fn resource_kind_code(resource: ResourceKind) -> u8 {
     match resource {
         ResourceKind::Wood => 0,
@@ -175,6 +188,7 @@ const fn person_state_code(state: PersonState) -> u8 {
         PersonState::ToTownHall => 8,
         PersonState::ToShelter => 9,
         PersonState::Sheltered => 10,
+        PersonState::ToLoot => 11,
     }
 }
 

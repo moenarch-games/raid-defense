@@ -354,19 +354,38 @@ function PersonModel({ entity, snapshot }: { entity: EntityView; snapshot: Snaps
   );
 }
 
+const RAIDER_LOOKS = {
+  basic: { body: "#7a3030", armor: null },
+  advanced: { body: "#4c3a3a", armor: "#8d949c" },
+} as const;
+
 function RaiderModel({ entity, snapshot }: { entity: EntityView; snapshot: SnapshotView }) {
   const [x, z] = entityPosition(entity, snapshot);
   const healthRatio = entity.max_health > 0 ? entity.health / entity.max_health : 0;
+  const look = RAIDER_LOOKS[entity.raider_archetype ?? "basic"];
   return (
     <group position={[x, 0, z]}>
       <mesh position={[0, 0.38, 0]} castShadow>
         <capsuleGeometry args={[0.22, 0.4, 4, 8]} />
-        <meshStandardMaterial color="#7a3030" roughness={0.72} />
+        <meshStandardMaterial color={look.body} roughness={0.72} />
       </mesh>
       <mesh position={[0, 0.82, 0]} castShadow>
         <sphereGeometry args={[0.2, 10, 8]} />
         <meshStandardMaterial color="#b78463" roughness={0.82} />
       </mesh>
+      {look.armor ? (
+        <>
+          <mesh position={[0, 0.44, 0]} castShadow>
+            <cylinderGeometry args={[0.25, 0.27, 0.34, 8]} />
+            <meshStandardMaterial color={look.armor} metalness={0.4} roughness={0.5} />
+          </mesh>
+          <mesh position={[0, 0.92, 0]} castShadow>
+            <coneGeometry args={[0.22, 0.24, 8]} />
+            <meshStandardMaterial color={look.armor} metalness={0.4} roughness={0.5} />
+          </mesh>
+        </>
+      ) : null}
+      {entity.cargo_wood > 0 ? <CarriedWood height={0.56} /> : null}
       <mesh position={[0, 1.15, 0]}>
         <boxGeometry args={[0.58, 0.055, 0.07]} />
         <meshBasicMaterial color="#171b18" />
@@ -375,6 +394,39 @@ function RaiderModel({ entity, snapshot }: { entity: EntityView; snapshot: Snaps
         <boxGeometry args={[0.58 * healthRatio, 0.04, 0.04]} />
         <meshBasicMaterial color="#a9b75e" />
       </mesh>
+    </group>
+  );
+}
+
+/** A bundle of logs on the back of a raider. */
+function CarriedWood({ height }: { height: number }) {
+  return (
+    <group position={[0, height, -0.28]} rotation={[0, 0, 0.3]}>
+      {[-0.07, 0.07].map((offset) => (
+        <mesh key={offset} position={[0, offset, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.07, 0.07, 0.56, 7]} />
+          <meshStandardMaterial color="#9b6834" roughness={0.95} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** Stolen wood dropped by a killed raider; it lies there until a worker takes it. */
+function LootModel({ entity, snapshot }: { entity: EntityView; snapshot: SnapshotView }) {
+  const [x, z] = entityPosition(entity, snapshot);
+  return (
+    <group position={[x, 0, z]} rotation={[0, (entity.id % 8) * 0.4, 0]}>
+      {[
+        [-0.12, 0.08],
+        [0.12, 0.08],
+        [0, 0.24],
+      ].map(([side, height]) => (
+        <mesh key={`${side}:${height}`} position={[side, height, 0]} rotation={[Math.PI / 2, 0, 0]} raycast={() => undefined} castShadow>
+          <cylinderGeometry args={[0.1, 0.1, 0.62, 8]} />
+          <meshStandardMaterial color="#c08a4a" emissive="#5a3a12" roughness={0.9} />
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -525,6 +577,8 @@ export function GameWorld({
             return <RaiderModel key={entity.id} entity={entity} snapshot={snapshot} />;
           case "projectile":
             return <ProjectileModel key={entity.id} entity={entity} snapshot={snapshot} />;
+          case "loot":
+            return <LootModel key={entity.id} entity={entity} snapshot={snapshot} />;
         }
       })}
       <OrbitControls

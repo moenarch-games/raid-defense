@@ -125,10 +125,26 @@ export function findSelectedBuilding(
   cell: CellView | null,
 ): EntityView | undefined {
   if (!cell) return undefined;
-  return snapshot.entities.find(
-    (entity) =>
-      BUILDING_KINDS.has(entity.kind) && entity.cell.x === cell.x && entity.cell.z === cell.z,
+  const here = snapshot.entities.filter(
+    (entity) => entity.cell.x === cell.x && entity.cell.z === cell.z,
   );
+  return (
+    here.find((entity) => BUILDING_KINDS.has(entity.kind)) ??
+    here.find((entity) => entity.kind === "loot")
+  );
+}
+
+/** How well a tower type copes with each armor class, from the active rules. */
+function towerCounter(snapshot: SnapshotView, archetype: TowerArchetype) {
+  const rules = snapshot.tower_catalog.find((tower) => tower.archetype === archetype);
+  return rules
+    ? [
+        message("play.armor.counter", {
+          light: rules.effectiveness.light_percent,
+          armored: rules.effectiveness.armored_percent,
+        }),
+      ]
+    : [];
 }
 
 function countInside(snapshot: SnapshotView, building: EntityView) {
@@ -151,11 +167,14 @@ export function describeSelection(
         const tower = towerName(building.tower_archetype);
         return building.tower_level === 0
           ? message("play.tile.towerSite", { tower, ...stock })
-          : message("play.tile.tower", {
-              tower,
-              level: building.tower_level,
-              damage: building.attack_damage,
-            });
+          : sequence([
+              message("play.tile.tower", {
+                tower,
+                level: building.tower_level,
+                damage: building.attack_damage,
+              }),
+              ...towerCounter(snapshot, building.tower_archetype),
+            ]);
       }
       break;
     case "sawmill":
@@ -164,6 +183,8 @@ export function describeSelection(
       return message("play.tile.storageHouse", stock);
     case "forest":
       return message("play.tile.forest", stock);
+    case "loot":
+      return message("play.tile.loot", stock);
     case "house":
       return message("play.tile.house", {
         capacity: building.housing_capacity,
@@ -234,7 +255,13 @@ export function deriveBuildOptions(snapshot: SnapshotView): BuildOption[] {
     placement,
     name: placementName(placement),
     note: locked ?? priceNote(snapshot, cost),
-    purpose: placementPurpose(placement),
+    purpose: sequence(
+      [
+        placementPurpose(placement),
+        ...(placement.kind === "tower" ? towerCounter(snapshot, placement.archetype) : []),
+      ],
+      " ",
+    ),
     available: standing && locked === null && snapshot.wood >= cost,
     testId,
   });
@@ -298,21 +325,40 @@ export function deriveNotice(snapshot: SnapshotView, waveCount: number | null): 
     waveCount === null
       ? message("play.raid.name", { wave })
       : message("play.raid.nameOf", { wave, total: waveCount });
+  const raiders = sequence(
+    snapshot.announced_raiders.map((group) =>
+      message("play.raider.group", {
+        count: group.count,
+        raider: message(`play.raider.${group.archetype}`),
+        armor: message(`play.armor.${group.armor}`),
+      }),
+    ),
+    ", ",
+  );
+  const known = snapshot.announced_raiders.length > 0;
   const next = (key: string): GameNotice => ({ tone: "next", text: message(key), live: null });
   const warning = (key: string): GameNotice => ({ tone: "warning", text: message(key), live: null });
 
   if (snapshot.is_rallying) {
     return {
       tone: "raid",
-      text: message("play.notice.rally", { raid: raid(snapshot.wave + 1) }),
+      text: message(known ? "play.notice.rallyWith" : "play.notice.rally", {
+        raid: raid(snapshot.wave + 1),
+        raiders,
+      }),
       live: time(snapshot.raid_rally_ticks_remaining),
     };
   }
   if (snapshot.is_night) {
+    const thieves = count((entity) => entity.raider_escaping) > 0;
     return {
       tone: "raid",
       text: message(
-        snapshot.pause_economy_during_raids ? "play.notice.raidWorkStops" : "play.notice.raid",
+        thieves
+          ? "play.notice.thieves"
+          : snapshot.pause_economy_during_raids
+            ? "play.notice.raidWorkStops"
+            : "play.notice.raid",
         { raid: raid(snapshot.wave) },
       ),
       live: message("play.notice.raidersLeft", {
@@ -323,7 +369,10 @@ export function deriveNotice(snapshot: SnapshotView, waveCount: number | null): 
   if (snapshot.automatic_raids && snapshot.day_ticks_remaining <= RAID_WARNING_TICKS) {
     return {
       tone: "warning",
-      text: message("play.notice.raidSoon", { raid: raid(snapshot.wave + 1) }),
+      text: message(known ? "play.notice.raidSoonWith" : "play.notice.raidSoon", {
+        raid: raid(snapshot.wave + 1),
+        raiders,
+      }),
       live: time(snapshot.day_ticks_remaining),
     };
   }
@@ -359,6 +408,9 @@ function tickConsequences(event: Extract<RaidDefenseEvent, { type: "tick_advance
     ...amount("woodDelivered", event.wood_delivered),
     ...amount("towersCompleted", event.towers_completed),
     ...amount("woodStolen", event.wood_stolen),
+    ...amount("woodDropped", event.wood_dropped),
+    ...amount("woodEscaped", event.wood_escaped),
+    ...amount("woodRecovered", event.wood_recovered),
     ...amount("kills", event.kills),
     ...amount("townDamage", event.town_damage),
     ...(event.completed_wave === null

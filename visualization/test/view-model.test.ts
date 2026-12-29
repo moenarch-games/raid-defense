@@ -108,7 +108,9 @@ describe("describeSelection", () => {
     expect(inEnglish(describeSelection(world, { x: 2, z: 2 }, null))).toBe(
       "Arrow tower construction · 10/25 wood delivered",
     );
-    expect(inEnglish(describeSelection(world, { x: 7, z: 2 }, null))).toBe("Cannon tower · level 2 · 30 damage");
+    expect(inEnglish(describeSelection(world, { x: 7, z: 2 }, null))).toBe(
+      "Cannon tower · level 2 · 30 damage · 60% damage to light raiders, 130% to armored ones.",
+    );
     expect(inEnglish(describeSelection(world, { x: 4, z: 4 }, null))).toBe(
       "Sawmill · gathered wood waiting 4/24",
     );
@@ -225,6 +227,20 @@ describe("deriveNotice", () => {
       "00:04",
     ]);
     expect(inEnglish(notice({ is_night: true, wave: 1, entities: [raiderA] })?.live)).toBe("1 raider on the field");
+  });
+
+  test("names the coming raiders and warns of thieves", () => {
+    const announced_raiders = [
+      { archetype: "basic", armor: "light", count: 4 },
+      { archetype: "advanced", armor: "armored", count: 1 },
+    ] as const;
+    expect(
+      inEnglish(notice({ day_ticks_remaining: 90, announced_raiders: [...announced_raiders] })?.text),
+    ).toBe("Raid 1 of 12 comes soon: 4 × Basic raider (light), 1 × Advanced raider (armored).");
+    const thief = entity("raider", 3, 3, { raider_escaping: true, cargo_wood: 15 });
+    expect(inEnglish(notice({ is_night: true, wave: 1, entities: [thief] })?.text)).toContain(
+      "run off with your wood",
+    );
   });
 
   test("warns when storage is full or a tower gets no wood", () => {

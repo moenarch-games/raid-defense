@@ -23,7 +23,7 @@ fn grid_axis_cell(milli: i64, last: i16) -> i16 {
 }
 
 impl GameState {
-    pub(super) fn run_tower_attack_system(&mut self) -> u16 {
+    pub(super) fn run_tower_attack_system(&mut self, report: &mut TickReport) {
         let mut tower_ids = self
             .towers
             .iter()
@@ -31,7 +31,6 @@ impl GameState {
             .collect::<Vec<_>>();
         tower_ids.sort_unstable();
 
-        let mut shots = 0_u16;
         // Most ticks are peaceful; ready towers then have nothing to look for.
         let no_raiders = self.raiders.keys().next().is_none();
         let mut raider_index = None;
@@ -75,18 +74,15 @@ impl GameState {
                 },
             );
 
-            shots = shots.saturating_add(1);
+            report.shots = report.shots.saturating_add(1);
             attack.cooldown_remaining = attack.cooldown_ticks;
             self.attacks.insert(entity_key(tower), attack);
         }
-
-        shots
     }
 
-    pub(super) fn run_projectile_system(&mut self) -> (u16, Vec<EntityId>) {
+    pub(super) fn run_projectile_system(&mut self, report: &mut TickReport) -> Vec<EntityId> {
         let mut ids = self.projectiles.keys().map(key_entity).collect::<Vec<_>>();
         ids.sort_unstable();
-        let mut impacts = 0_u16;
         let mut killed = Vec::new();
         let mut despawn = Vec::new();
 
@@ -119,15 +115,9 @@ impl GameState {
             let speed = i64::from(projectile.speed_milli);
 
             if distance_sq <= speed * speed {
-                let target_died = {
-                    let health = self
-                        .health
-                        .get_mut(entity_key(projectile.target))
-                        .expect("target health was checked above");
-                    health.current = health.current.saturating_sub(projectile.damage);
-                    health.current == 0
-                };
-                impacts = impacts.saturating_add(1);
+                let target_died =
+                    self.hit_raider(projectile.target, projectile.damage, projectile.archetype);
+                report.impacts = report.impacts.saturating_add(1);
                 despawn.push(entity);
                 if target_died {
                     killed.push(projectile.target);
@@ -156,7 +146,29 @@ impl GameState {
         }
         killed.sort_unstable();
         killed.dedup();
-        (impacts, killed)
+        killed
+    }
+
+    /// Apply one hit, scaled by how well the tower copes with the raider's
+    /// armor. Returns whether the raider died of it.
+    fn hit_raider(&mut self, raider: EntityId, damage: u16, tower: TowerArchetype) -> bool {
+        let armor = self
+            .raiders
+            .get(entity_key(raider))
+            .map_or(ArmorClass::Light, |raider| {
+                self.rules.raider(raider.archetype).armor
+            });
+        let damage = self
+            .rules
+            .tower(tower)
+            .effectiveness
+            .damage_against(damage, armor);
+        let Some(health) = self.health.get_mut(entity_key(raider)) else {
+            return false;
+        };
+        let was_alive = health.current > 0;
+        health.current = health.current.saturating_sub(damage);
+        was_alive && health.current == 0
     }
 
     pub(super) fn raider_cell_index(&self) -> RaiderCellIndex {
@@ -228,10 +240,9 @@ impl GameState {
         best.map(|(_, entity)| entity)
     }
 
-    pub(super) fn run_raider_movement_system(&mut self) -> (u16, u16) {
+    pub(super) fn run_raider_movement_system(&mut self, report: &mut TickReport) {
         let mut raiders = self.raiders.keys().map(key_entity).collect::<Vec<_>>();
         raiders.sort_unstable();
-        let mut wood_stolen = 0_u16;
         let mut town_damage = 0_u16;
         let mut finished = Vec::new();
 
@@ -251,16 +262,39 @@ impl GameState {
                     .copied()
                     .expect("raider ids come from the raider store");
 
-                if self.storage_reached(raider.target_storage, movement.from) {
-                    let stolen = self
-                        .take_wood_at(raider.target_storage, self.raider_wood_steal_amount(entity));
-                    if stolen > 0 {
-                        wood_stolen =
-                            wood_stolen.saturating_add(u16::try_from(stolen).unwrap_or(u16::MAX));
-                        finished.push(entity);
-                        continue 'raiders;
-                    }
-                    if raider.target_storage == TOWN_ENTITY {
+                if raider
+                    .escape
+                    .is_some_and(|edge| edge.spawn_cell() == movement.from)
+                {
+                    report.wood_escaped = report
+                        .wood_escaped
+                        .saturating_add(saturating_u16(raider.cargo_wood));
+                    finished.push(entity);
+                    continue 'raiders;
+                }
+
+                if raider.escape.is_none()
+                    && self.storage_reached(raider.target_storage, movement.from)
+                {
+                    let capacity = self.raider_wood_steal_amount(entity);
+                    let stolen = self.take_wood_at(
+                        raider.target_storage,
+                        capacity.saturating_sub(raider.cargo_wood),
+                    );
+                    raider.cargo_wood = raider.cargo_wood.saturating_add(stolen);
+                    report.wood_stolen = report.wood_stolen.saturating_add(saturating_u16(stolen));
+
+                    let next_storage = if raider.cargo_wood >= capacity {
+                        None
+                    } else {
+                        self.nearest_stocked_storage_from_fields(movement.from)
+                    };
+                    if let Some(storage) = next_storage {
+                        raider.target_storage = storage;
+                    } else if raider.cargo_wood > 0 {
+                        // Bags full, or nothing left to take: run for a gate.
+                        raider.escape = Some(self.nearest_exit(movement.from));
+                    } else if raider.target_storage == TOWN_ENTITY {
                         let damage = self
                             .attacks
                             .get(entity_key(entity))
@@ -268,16 +302,18 @@ impl GameState {
                         town_damage = town_damage.saturating_add(damage);
                         finished.push(entity);
                         continue 'raiders;
+                    } else {
+                        raider.target_storage = TOWN_ENTITY;
                     }
-                    raider.target_storage = self.nearest_raider_storage_from_fields(movement.from);
                     self.raiders.insert(entity_key(entity), raider);
                 }
 
-                let mut next = self.raider_next_step(raider.target_storage, movement.from);
-                if next.is_none() && raider.target_storage != TOWN_ENTITY {
+                let mut next = self.raider_next_step(raider, movement.from);
+                if next.is_none() && raider.escape.is_none() && raider.target_storage != TOWN_ENTITY
+                {
                     raider.target_storage = TOWN_ENTITY;
                     self.raiders.insert(entity_key(entity), raider);
-                    next = self.raider_next_step(TOWN_ENTITY, movement.from);
+                    next = self.raider_next_step(raider, movement.from);
                 }
                 let Some(next) = next else {
                     movement.to = movement.from;
@@ -302,20 +338,22 @@ impl GameState {
         for entity in finished {
             self.despawn_raider(entity);
         }
-
-        (wood_stolen, town_damage)
+        report.town_damage = report.town_damage.saturating_add(town_damage);
     }
 
-    /// Next step toward a storage target along its retained distance field.
-    fn raider_next_step(&self, target_storage: EntityId, from: Cell) -> Option<Cell> {
+    /// Next step toward a raider's exit or storage target along its retained
+    /// distance field.
+    fn raider_next_step(&self, raider: Raider, from: Cell) -> Option<Cell> {
         self.count_work(|work| work.path_follow_steps += 1);
-        let goals = self.storage_goal_cells(target_storage, None);
+        let goals = raider.escape.map_or_else(
+            || self.storage_goal_cells(raider.target_storage, None),
+            |edge| vec![edge.spawn_cell()],
+        );
         self.with_distance_field(&goals, None, |field| field?.next_step(from))
     }
 
-    /// Nearest stocked settlement storage by retained distance field, falling
-    /// back to the Town Hall.
-    fn nearest_raider_storage_from_fields(&self, start: Cell) -> EntityId {
+    /// Nearest settlement storage with wood by retained distance field.
+    fn nearest_stocked_storage_from_fields(&self, start: Cell) -> Option<EntityId> {
         let mut candidates = self
             .settlement_storage_ids()
             .into_iter()
@@ -331,9 +369,7 @@ impl GameState {
             })
             .collect::<Vec<_>>();
         candidates.sort_unstable();
-        candidates
-            .first()
-            .map_or(TOWN_ENTITY, |(_, entity)| *entity)
+        candidates.first().map(|(_, entity)| *entity)
     }
 
     pub(super) fn raider_wood_steal_amount(&self, entity: EntityId) -> u32 {
@@ -409,6 +445,8 @@ impl GameState {
                 archetype,
                 edge,
                 target_storage,
+                cargo_wood: 0,
+                escape: None,
             },
         );
         self.movements.insert(
@@ -510,6 +548,13 @@ mod tests {
     fn raider_distance_field_matches_existing_bfs_routes() {
         let state = GameState::new(0x5eed);
         let goals = town_goal_cells();
+        let town_raider = Raider {
+            archetype: RaiderArchetype::Basic,
+            edge: Edge::North,
+            target_storage: TOWN_ENTITY,
+            cargo_wood: 0,
+            escape: None,
+        };
 
         for z in 0..GRID_HEIGHT {
             for x in 0..GRID_WIDTH {
@@ -518,7 +563,7 @@ mod tests {
                     continue;
                 }
                 assert_eq!(
-                    state.raider_next_step(TOWN_ENTITY, cell),
+                    state.raider_next_step(town_raider, cell),
                     state.next_path_step_to_any(cell, &goals, None),
                     "distance field must preserve deterministic BFS routing from {cell:?}"
                 );
@@ -532,7 +577,7 @@ mod tests {
         state.wave = 1;
         state.spawn_raider(Edge::North);
         let before = state.work_counters();
-        state.run_raider_movement_system();
+        state.run_raider_movement_system(&mut TickReport::default());
         let after = state.work_counters();
 
         assert_eq!(after.flow_field_rebuilds, before.flow_field_rebuilds);
@@ -546,11 +591,11 @@ mod tests {
         state.spawn_raider(Edge::North);
         state.spawn_raider(Edge::South);
         raiders_crossing_cells(&mut state);
-        state.run_raider_movement_system();
+        state.run_raider_movement_system(&mut TickReport::default());
         let warmed = state.work_counters();
 
         raiders_crossing_cells(&mut state);
-        state.run_raider_movement_system();
+        state.run_raider_movement_system(&mut TickReport::default());
         let after = state.work_counters();
         assert_eq!(after.flow_field_rebuilds, warmed.flow_field_rebuilds);
         assert_eq!(
@@ -596,7 +641,9 @@ mod tests {
                     continue;
                 }
                 assert_eq!(
-                    state.nearest_raider_storage_from_fields(cell),
+                    state
+                        .nearest_stocked_storage_from_fields(cell)
+                        .unwrap_or(TOWN_ENTITY),
                     state.nearest_raider_storage(cell),
                     "field retargeting must preserve BFS storage choice from {cell:?}"
                 );

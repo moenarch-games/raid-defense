@@ -21,6 +21,7 @@ const en = {
     world: "World",
   },
   tower: {
+    against: { armored: "Damage to armored (%)", light: "Damage to light (%)" },
     buildCost: "Build cost",
     cooldown: "Cooldown ticks",
     damage: "Damage",
@@ -38,6 +39,7 @@ const en = {
     upgradeCost: "Upgrade cost",
   },
   unit: {
+    armor: "Armor",
     damage: "Damage",
     description: "These values are used directly whenever this unit appears in a configured wave.",
     health: "Health",
@@ -142,6 +144,7 @@ const de: typeof en = {
     world: "Welt",
   },
   tower: {
+    against: { armored: "Schaden an Gepanzerten (%)", light: "Schaden an Leichten (%)" },
     buildCost: "Baukosten",
     cooldown: "Nachladezeit (Ticks)",
     damage: "Schaden",
@@ -158,6 +161,7 @@ const de: typeof en = {
     upgradeCost: "Ausbaukosten",
   },
   unit: {
+    armor: "Rüstung",
     damage: "Schaden",
     description: "Diese Werte gelten, sobald dieser Plünderer in einer Welle vorkommt.",
     health: "Gesundheit",

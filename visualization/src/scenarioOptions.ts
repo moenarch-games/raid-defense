@@ -1,6 +1,12 @@
 export type RaiderArchetype = "basic" | "advanced";
 
+export type ArmorClass = "light" | "armored";
+
+/** Percentage of a tower's damage that takes effect against each armor class. */
+export type DamageEffectiveness = { light_percent: number; armored_percent: number };
+
 export type RaiderRules = {
+  armor: ArmorClass;
   health: number;
   damage: number;
   speed_milli: number;
@@ -30,6 +36,7 @@ export type TowerLevelRules = {
 };
 
 export type TowerArchetypeRules = {
+  effectiveness: DamageEffectiveness;
   build_cost: number;
   levels: [TowerLevelRules, TowerLevelRules, TowerLevelRules];
 };
@@ -98,8 +105,8 @@ export const STANDARD_SCENARIO_OPTIONS: ScenarioOptions = {
   raid_timing: "standard",
   raid_economy: "standard",
   raiders: {
-    basic: { health: 30, damage: 10, speed_milli: 250, wood_steal: 15 },
-    advanced: { health: 60, damage: 18, speed_milli: 220, wood_steal: 25 },
+    basic: { armor: "light", health: 30, damage: 10, speed_milli: 250, wood_steal: 15 },
+    advanced: { armor: "armored", health: 60, damage: 18, speed_milli: 220, wood_steal: 25 },
   },
   waves: [
     { groups: [{ archetype: "basic", count: 2 }] },
@@ -120,10 +127,12 @@ export const STANDARD_SCENARIO_OPTIONS: ScenarioOptions = {
     max_health: 100,
     arrow: {
       build_cost: 25,
+      effectiveness: { light_percent: 100, armored_percent: 50 },
       levels: defaultTowerLevels.arrow.map((level) => ({ ...level })) as ScenarioTowerRules["arrow"]["levels"],
     },
     cannon: {
       build_cost: 45,
+      effectiveness: { light_percent: 60, armored_percent: 130 },
       levels: defaultTowerLevels.cannon.map((level) => ({ ...level })) as ScenarioTowerRules["cannon"]["levels"],
     },
   },
@@ -143,10 +152,12 @@ export function createStandardScenarioOptions(): ScenarioOptions {
       ...STANDARD_SCENARIO_OPTIONS.towers,
       arrow: {
         ...STANDARD_SCENARIO_OPTIONS.towers.arrow,
+        effectiveness: { ...STANDARD_SCENARIO_OPTIONS.towers.arrow.effectiveness },
         levels: STANDARD_SCENARIO_OPTIONS.towers.arrow.levels.map((level) => ({ ...level })) as ScenarioTowerRules["arrow"]["levels"],
       },
       cannon: {
         ...STANDARD_SCENARIO_OPTIONS.towers.cannon,
+        effectiveness: { ...STANDARD_SCENARIO_OPTIONS.towers.cannon.effectiveness },
         levels: STANDARD_SCENARIO_OPTIONS.towers.cannon.levels.map((level) => ({ ...level })) as ScenarioTowerRules["cannon"]["levels"],
       },
     },
@@ -168,6 +179,7 @@ function isInteger(value: unknown, min: number, max: number): value is number {
 function isRaiderRules(value: unknown): value is RaiderRules {
   if (!isObject(value)) return false;
   return (
+    isOneOf(value.armor, ["light", "armored"] as const) &&
     isInteger(value.health, 1, 0xffff) &&
     isInteger(value.damage, 1, 0xffff) &&
     isInteger(value.speed_milli, 1, 0xffff) &&
@@ -202,6 +214,9 @@ function isTowerArchetype(value: unknown): value is TowerArchetypeRules {
   return (
     isObject(value) &&
     isInteger(value.build_cost, 0, 0xffff_ffff) &&
+    isObject(value.effectiveness) &&
+    isInteger(value.effectiveness.light_percent, 1, 0xffff) &&
+    isInteger(value.effectiveness.armored_percent, 1, 0xffff) &&
     Array.isArray(value.levels) &&
     value.levels.length === 3 &&
     value.levels.every(isTowerLevel)
