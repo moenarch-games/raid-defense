@@ -17,7 +17,10 @@ impl GameState {
             let Some(mut person) = self.people.get(entity_key(entity)).copied() else {
                 continue;
             };
-            if person.state == PersonState::IdleAtTownHall {
+            if matches!(
+                person.state,
+                PersonState::IdleAtTownHall | PersonState::Sheltered
+            ) {
                 continue;
             }
 
@@ -50,7 +53,8 @@ impl GameState {
                     continue;
                 }
 
-                person.cargo_wood = gathered_u16;
+                person.cargo = gathered_u16;
+                person.cargo_kind = CargoKind::RawWood;
                 gathered_total = gathered_total.saturating_add(gathered_u16);
                 let start = self.person_cell(entity);
                 let sawmill = self
@@ -74,34 +78,20 @@ impl GameState {
                 continue;
             }
 
-            let Some(mut movement) = self.movements.get(entity_key(entity)).copied() else {
-                self.rebuild_person_movement(entity, person);
+            let Some(reached) = self.step_person(entity, person) else {
                 continue;
             };
 
-            movement.progress_milli = movement.progress_milli.saturating_add(movement.speed_milli);
-            if movement.progress_milli < CELL_SCALE as u16 {
-                self.movements.insert(entity_key(entity), movement);
-                self.transforms
-                    .insert(entity_key(entity), interpolate_transform(movement));
-                continue;
-            }
-
-            movement.progress_milli -= CELL_SCALE as u16;
-            movement.from = movement.to;
-            self.transforms
-                .insert(entity_key(entity), Transform::at_cell(movement.from));
-
             match person.state {
-                PersonState::IdleAtTownHall => {}
+                PersonState::IdleAtTownHall | PersonState::Sheltered => {}
                 PersonState::ToForest => {
                     let Some(target) = person.target_entity else {
-                        self.send_person_home(entity, &mut person, movement.from);
+                        self.send_person_home(entity, &mut person, reached);
                         self.people.insert(entity_key(entity), person);
                         continue;
                     };
                     let goals = self.forest_goal_cells(target, None);
-                    if goals.contains(&movement.from) {
+                    if goals.contains(&reached) {
                         person.state = PersonState::HarvestingForest;
                         self.movements.remove(entity_key(entity));
                         self.work_ticks.insert(
@@ -109,7 +99,7 @@ impl GameState {
                             self.rules.economy.sawmill_interval_ticks,
                         );
                     } else {
-                        self.route_person_to_goals(entity, movement.from, &goals);
+                        self.route_person_to_goals(entity, reached, &goals);
                     }
                 }
                 PersonState::HarvestingForest => {
@@ -122,20 +112,20 @@ impl GameState {
                         continue;
                     };
                     let goals = self.sawmill_pickup_cells(target, None);
-                    if goals.contains(&movement.from) {
-                        let delivered = self.store_wood_at(target, u32::from(person.cargo_wood));
+                    if goals.contains(&reached) {
+                        let delivered = self.store_wood_at(target, u32::from(person.cargo));
                         let delivered_u16 = u16::try_from(delivered).unwrap_or(u16::MAX);
-                        person.cargo_wood = person.cargo_wood.saturating_sub(delivered_u16);
+                        person.cargo = person.cargo.saturating_sub(delivered_u16);
                         delivered_total = delivered_total.saturating_add(delivered_u16);
-                        if person.cargo_wood == 0 {
-                            self.send_person_home(entity, &mut person, movement.from);
+                        if person.cargo == 0 {
+                            self.send_person_home(entity, &mut person, reached);
                         } else if let Some(next_sawmill) =
-                            self.nearest_sawmill_with_capacity(movement.from)
+                            self.nearest_sawmill_with_capacity(reached)
                         {
                             person.target_entity = Some(next_sawmill);
                             self.route_person_to_goals(
                                 entity,
-                                movement.from,
+                                reached,
                                 &self.sawmill_pickup_cells(next_sawmill, None),
                             );
                         } else {
@@ -143,149 +133,124 @@ impl GameState {
                             self.movements.remove(entity_key(entity));
                         }
                     } else {
-                        self.route_person_to_goals(entity, movement.from, &goals);
+                        self.route_person_to_goals(entity, reached, &goals);
                     }
                 }
                 PersonState::ToSawmillPickup => {
                     let Some(target) = person.target_entity else {
-                        self.send_person_home(entity, &mut person, movement.from);
+                        self.send_person_home(entity, &mut person, reached);
                         self.people.insert(entity_key(entity), person);
                         continue;
                     };
                     let goals = self.sawmill_pickup_cells(target, None);
-                    if goals.contains(&movement.from) {
+                    if goals.contains(&reached) {
                         let pickup = self.take_sawmill_wood(target, person.cargo_capacity);
-                        person.cargo_wood = pickup;
+                        person.cargo = pickup;
+                        person.cargo_kind = CargoKind::Wood;
                         picked_up_total = picked_up_total.saturating_add(pickup);
-                        if pickup == 0 {
-                            self.send_person_home(entity, &mut person, movement.from);
-                        } else if let Some(storage) =
-                            self.nearest_storage_with_capacity(movement.from, None)
-                        {
-                            person.state = PersonState::ToStorage;
-                            person.target_entity = Some(storage);
-                            self.route_person_to_goals(
-                                entity,
-                                movement.from,
-                                &self.storage_goal_cells(storage, None),
-                            );
-                        } else {
-                            self.send_person_home(entity, &mut person, movement.from);
+                        if pickup == 0 || !self.carry_wood_onward(entity, &mut person, reached) {
+                            self.send_person_home(entity, &mut person, reached);
                         }
                     } else {
-                        self.route_person_to_goals(entity, movement.from, &goals);
+                        self.route_person_to_goals(entity, reached, &goals);
                     }
                 }
                 PersonState::ToStorage => {
                     let Some(target) = person.target_entity else {
-                        self.send_person_home(entity, &mut person, movement.from);
+                        self.send_person_home(entity, &mut person, reached);
                         self.people.insert(entity_key(entity), person);
                         continue;
                     };
                     let goals = self.storage_goal_cells(target, None);
-                    if goals.contains(&movement.from) {
-                        let delivered = self.store_wood_at(target, u32::from(person.cargo_wood));
+                    if goals.contains(&reached) {
+                        let delivered = self.store_wood_at(target, u32::from(person.cargo));
                         let delivered_u16 = u16::try_from(delivered).unwrap_or(u16::MAX);
-                        person.cargo_wood = person.cargo_wood.saturating_sub(delivered_u16);
+                        person.cargo = person.cargo.saturating_sub(delivered_u16);
                         delivered_total = delivered_total.saturating_add(delivered_u16);
-                        if person.cargo_wood == 0 {
-                            self.send_person_home(entity, &mut person, movement.from);
-                        } else if let Some(next_storage) =
-                            self.nearest_storage_with_capacity(movement.from, None)
+                        if person.cargo == 0
+                            || !self.carry_wood_onward(entity, &mut person, reached)
                         {
-                            person.target_entity = Some(next_storage);
-                            self.route_person_to_goals(
-                                entity,
-                                movement.from,
-                                &self.storage_goal_cells(next_storage, None),
-                            );
-                        } else {
-                            self.send_person_home(entity, &mut person, movement.from);
+                            self.send_person_home(entity, &mut person, reached);
                         }
                     } else {
-                        self.route_person_to_goals(entity, movement.from, &goals);
+                        self.route_person_to_goals(entity, reached, &goals);
                     }
                 }
                 PersonState::ToConstructionStorage => {
                     let Some(site) = person.target_entity else {
-                        self.send_person_home(entity, &mut person, movement.from);
+                        self.send_person_home(entity, &mut person, reached);
                         self.people.insert(entity_key(entity), person);
                         continue;
                     };
-                    let Some(source) = self.nearest_storage_with_wood_for_site(site, movement.from)
+                    let Some(source) = self.nearest_storage_with_wood_for_site(site, reached)
                     else {
-                        self.send_person_home(entity, &mut person, movement.from);
+                        self.send_person_home(entity, &mut person, reached);
                         self.people.insert(entity_key(entity), person);
                         continue;
                     };
                     let source_goals = self.storage_goal_cells(source, None);
-                    if source_goals.contains(&movement.from) {
+                    if source_goals.contains(&reached) {
                         let remaining = self.construction_remaining(site);
                         let pickup_limit = u32::from(person.cargo_capacity).min(remaining);
                         let pickup = self.take_wood_at(source, pickup_limit);
                         let pickup_u16 = u16::try_from(pickup).unwrap_or(u16::MAX);
-                        person.cargo_wood = pickup_u16;
+                        person.cargo = pickup_u16;
+                        person.cargo_kind = CargoKind::Wood;
                         picked_up_total = picked_up_total.saturating_add(pickup_u16);
                         if pickup_u16 == 0 {
-                            self.send_person_home(entity, &mut person, movement.from);
+                            self.send_person_home(entity, &mut person, reached);
                         } else {
                             person.state = PersonState::ToConstructionSite;
                             person.target_entity = Some(site);
                             let goals = self.construction_goal_cells(site, None);
-                            self.route_person_to_goals(entity, movement.from, &goals);
+                            self.route_person_to_goals(entity, reached, &goals);
                         }
                     } else {
-                        self.route_person_to_goals(entity, movement.from, &source_goals);
+                        self.route_person_to_goals(entity, reached, &source_goals);
                     }
                 }
                 PersonState::ToConstructionSite => {
                     let Some(site) = person.target_entity else {
-                        self.send_person_home(entity, &mut person, movement.from);
+                        self.send_person_home(entity, &mut person, reached);
                         self.people.insert(entity_key(entity), person);
                         continue;
                     };
                     let goals = self.construction_goal_cells(site, None);
-                    if goals.contains(&movement.from) {
-                        let delivered = self.deliver_construction_wood(site, person.cargo_wood);
-                        person.cargo_wood = person.cargo_wood.saturating_sub(delivered);
+                    if goals.contains(&reached) {
+                        let delivered = self.deliver_construction_wood(site, person.cargo);
+                        person.cargo = person.cargo.saturating_sub(delivered);
                         if self.complete_construction_if_ready(site) {
                             towers_completed = towers_completed.saturating_add(1);
                         }
-                        self.send_person_home(entity, &mut person, movement.from);
+                        self.send_person_home(entity, &mut person, reached);
                     } else {
-                        self.route_person_to_goals(entity, movement.from, &goals);
+                        self.route_person_to_goals(entity, reached, &goals);
                     }
                 }
                 PersonState::ToTownHall => {
-                    if is_town_cell(movement.from) {
-                        if person.cargo_wood > 0 {
+                    if is_town_cell(reached) {
+                        if person.cargo > 0 && person.cargo_kind == CargoKind::Wood {
                             let delivered =
-                                self.store_wood_at(TOWN_ENTITY, u32::from(person.cargo_wood));
+                                self.store_wood_at(TOWN_ENTITY, u32::from(person.cargo));
                             let delivered_u16 = u16::try_from(delivered).unwrap_or(u16::MAX);
-                            person.cargo_wood = person.cargo_wood.saturating_sub(delivered_u16);
+                            person.cargo = person.cargo.saturating_sub(delivered_u16);
                             delivered_total = delivered_total.saturating_add(delivered_u16);
                         }
-                        if person.cargo_wood == 0 {
+                        if person.cargo == 0 {
                             person.state = PersonState::IdleAtTownHall;
                             person.target_entity = None;
                             self.movements.remove(entity_key(entity));
-                        } else if let Some(storage) =
-                            self.nearest_storage_with_capacity(movement.from, None)
-                        {
-                            person.state = PersonState::ToStorage;
-                            person.target_entity = Some(storage);
-                            self.route_person_to_goals(
-                                entity,
-                                movement.from,
-                                &self.storage_goal_cells(storage, None),
-                            );
-                        } else {
+                        } else if self.is_rallying() {
+                            self.enter_shelter(entity, &mut person, TOWN_ENTITY);
+                        } else if !self.carry_cargo_onward(entity, &mut person, reached) {
+                            // Nothing can take the cargo yet; ask again on arrival.
                             self.movements.remove(entity_key(entity));
                         }
                     } else {
-                        self.route_person_to_goals(entity, movement.from, &town_goal_cells());
+                        self.route_person_to_goals(entity, reached, &town_goal_cells());
                     }
                 }
+                PersonState::ToShelter => self.advance_retreat(entity, &mut person, reached),
             }
             self.people.insert(entity_key(entity), person);
         }
@@ -296,6 +261,214 @@ impl GameState {
             delivered_total,
             towers_completed,
         )
+    }
+
+    /// Move a person along their route. Returns the cell they just reached, or
+    /// `None` while they are between cells or have no route yet.
+    fn step_person(&mut self, entity: EntityId, person: Person) -> Option<Cell> {
+        let Some(mut movement) = self.movements.get(entity_key(entity)).copied() else {
+            self.rebuild_person_movement(entity, person);
+            return None;
+        };
+        movement.progress_milli = movement.progress_milli.saturating_add(movement.speed_milli);
+        if movement.progress_milli < CELL_SCALE as u16 {
+            self.movements.insert(entity_key(entity), movement);
+            self.transforms
+                .insert(entity_key(entity), interpolate_transform(movement));
+            return None;
+        }
+        self.transforms
+            .insert(entity_key(entity), Transform::at_cell(movement.to));
+        // Callers replace or remove the movement; keep it at the reached cell so
+        // that every position query in between sees where the person stands.
+        movement.progress_milli = 0;
+        movement.from = movement.to;
+        self.movements.insert(entity_key(entity), movement);
+        Some(movement.from)
+    }
+
+    /// Late arrivals keep walking to their shelter while a raid suspends work.
+    /// They neither deliver nor collect anything on the way.
+    pub(super) fn run_person_retreat_system(&mut self) {
+        let mut ids = self.people.keys().map(key_entity).collect::<Vec<_>>();
+        ids.sort_unstable();
+        for entity in ids {
+            let Some(mut person) = self.people.get(entity_key(entity)).copied() else {
+                continue;
+            };
+            if !matches!(
+                person.state,
+                PersonState::ToTownHall | PersonState::ToShelter
+            ) {
+                continue;
+            }
+            let Some(reached) = self.step_person(entity, person) else {
+                continue;
+            };
+            self.advance_retreat(entity, &mut person, reached);
+            self.people.insert(entity_key(entity), person);
+        }
+    }
+
+    /// Enter the refuge once it is reached, otherwise keep walking towards it.
+    fn advance_retreat(&mut self, entity: EntityId, person: &mut Person, reached: Cell) {
+        let refuge = match person.state {
+            PersonState::ToShelter => person.target_entity.unwrap_or(TOWN_ENTITY),
+            _ => TOWN_ENTITY,
+        };
+        let goals = self.storage_goal_cells(refuge, None);
+        if !goals.contains(&reached) {
+            self.route_person_to_goals(entity, reached, &goals);
+        } else if refuge == TOWN_ENTITY && person.cargo == 0 {
+            person.state = PersonState::IdleAtTownHall;
+            person.target_entity = None;
+            self.movements.remove(entity_key(entity));
+        } else {
+            self.enter_shelter(entity, person, refuge);
+        }
+    }
+
+    fn enter_shelter(&mut self, entity: EntityId, person: &mut Person, refuge: EntityId) {
+        person.state = PersonState::Sheltered;
+        person.target_entity = Some(refuge);
+        self.movements.remove(entity_key(entity));
+        if refuge != TOWN_ENTITY
+            && let Some(building) = self.buildings.get(entity_key(refuge))
+        {
+            let inside = Transform::at_cell(building.cell);
+            self.transforms.insert(entity_key(entity), inside);
+        }
+    }
+
+    /// Nearest reachable refuge: a completed House with a free place, or the
+    /// Town Hall, which has room for everyone and wins ties.
+    fn nearest_refuge(&self, start: Cell) -> EntityId {
+        let mut taken = BTreeMap::<EntityId, u16>::new();
+        for (_, person) in self.people.iter() {
+            if matches!(
+                person.state,
+                PersonState::ToShelter | PersonState::Sheltered
+            ) && let Some(house) = person.target_entity
+            {
+                *taken.entry(house).or_default() += 1;
+            }
+        }
+        self.housing
+            .iter()
+            .filter_map(|(key, housing)| {
+                let entity = key_entity(key);
+                self.examine_candidate();
+                if entity != TOWN_ENTITY
+                    && taken.get(&entity).copied().unwrap_or(0) >= housing.capacity
+                {
+                    return None;
+                }
+                let goals = self.storage_goal_cells(entity, None);
+                Some((self.path_distance_to_any(start, &goals, None)?, entity))
+            })
+            .min()
+            .map_or(TOWN_ENTITY, |(_, entity)| entity)
+    }
+
+    /// Put a person without a job on the way to rest: the Town Hall by day, the
+    /// nearest refuge once a raid is coming.
+    fn retreat_person(&mut self, entity: EntityId, person: &mut Person, start: Cell) {
+        let refuge = self.nearest_refuge(start);
+        self.work_ticks.remove(entity_key(entity));
+        if refuge == TOWN_ENTITY {
+            person.state = PersonState::ToTownHall;
+            person.target_entity = None;
+        } else {
+            person.state = PersonState::ToShelter;
+            person.target_entity = Some(refuge);
+        }
+        let goals = self.storage_goal_cells(refuge, None);
+        self.route_person_to_goals(entity, start, &goals);
+    }
+
+    /// Send everyone who is still out to a refuge, cargo and all, when the raid
+    /// itself suspends outdoor work.
+    pub(super) fn shelter_people_for_raid(&mut self) {
+        let mut ids = self.people.keys().map(key_entity).collect::<Vec<_>>();
+        ids.sort_unstable();
+        for entity in ids {
+            let Some(mut person) = self.people.get(entity_key(entity)).copied() else {
+                continue;
+            };
+            if matches!(
+                person.state,
+                PersonState::IdleAtTownHall
+                    | PersonState::Sheltered
+                    | PersonState::ToTownHall
+                    | PersonState::ToShelter
+            ) {
+                continue;
+            }
+            let start = self.person_cell(entity);
+            self.retreat_person(entity, &mut person, start);
+            self.people.insert(entity_key(entity), person);
+        }
+    }
+
+    /// Give a loaded person the next place that can take their cargo.
+    fn carry_cargo_onward(&mut self, entity: EntityId, person: &mut Person, start: Cell) -> bool {
+        match person.cargo_kind {
+            CargoKind::Wood => self.carry_wood_onward(entity, person, start),
+            CargoKind::RawWood => {
+                let Some(sawmill) = self.nearest_sawmill_with_capacity(start) else {
+                    return false;
+                };
+                person.state = PersonState::ToSawmill;
+                person.target_entity = Some(sawmill);
+                let goals = self.sawmill_pickup_cells(sawmill, None);
+                self.route_person_to_goals(entity, start, &goals);
+                true
+            }
+        }
+    }
+
+    /// Settlement storage takes wood first. When all of it is full, the wood goes
+    /// straight to an unfinished tower, so a full settlement still builds.
+    fn carry_wood_onward(&mut self, entity: EntityId, person: &mut Person, start: Cell) -> bool {
+        let (state, target, goals) =
+            if let Some(storage) = self.nearest_storage_with_capacity(start, None) {
+                let goals = self.storage_goal_cells(storage, None);
+                (PersonState::ToStorage, storage, goals)
+            } else if let Some(site) = self.open_site_for_carrier(entity, start) {
+                let goals = self.construction_goal_cells(site, None);
+                (PersonState::ToConstructionSite, site, goals)
+            } else {
+                return false;
+            };
+        person.state = state;
+        person.target_entity = Some(target);
+        self.route_person_to_goals(entity, start, &goals);
+        true
+    }
+
+    /// First reachable construction site, in placement order, that needs more
+    /// wood than other people already carry or fetch for it. No new trip to a
+    /// site begins while the settlement rallies.
+    fn open_site_for_carrier(&self, carrier: EntityId, start: Cell) -> Option<EntityId> {
+        if self.is_rallying() {
+            return None;
+        }
+        self.construction_sites().into_iter().find(|&site| {
+            self.examine_candidate();
+            let reserved = self
+                .people
+                .iter()
+                .filter(|(key, person)| {
+                    key_entity(*key) != carrier && person.target_entity == Some(site)
+                })
+                .fold(0_u32, |total, (_, person)| {
+                    total.saturating_add(construction_reservation(person))
+                });
+            self.construction_remaining(site) > reserved
+                && self
+                    .path_distance_to_any(start, &self.construction_goal_cells(site, None), None)
+                    .is_some()
+        })
     }
 
     pub(super) fn recall_people_for_raid(&mut self) {
@@ -309,10 +482,10 @@ impl GameState {
             let should_finish_delivery = matches!(
                 person.state,
                 PersonState::ToSawmill | PersonState::ToStorage | PersonState::ToConstructionSite
-            ) && person.cargo_wood > 0;
+            ) && person.cargo > 0;
             if matches!(
                 person.state,
-                PersonState::IdleAtTownHall | PersonState::ToTownHall
+                PersonState::IdleAtTownHall | PersonState::Sheltered
             ) || should_finish_delivery
             {
                 continue;
@@ -335,11 +508,7 @@ impl GameState {
                 PersonState::ToConstructionStorage | PersonState::ToConstructionSite => {
                     if let Some(target) = person.target_entity {
                         let entry = reserved_construction.entry(target).or_default();
-                        *entry = entry.saturating_add(if person.cargo_wood > 0 {
-                            u32::from(person.cargo_wood)
-                        } else {
-                            u32::from(person.cargo_capacity)
-                        });
+                        *entry = entry.saturating_add(construction_reservation(person));
                     }
                 }
                 PersonState::ToSawmillPickup => {
@@ -371,10 +540,31 @@ impl GameState {
             let Some(mut person) = self.people.get(entity_key(entity)).copied() else {
                 continue;
             };
-            if person.state != PersonState::IdleAtTownHall || person.cargo_wood != 0 {
+            if !matches!(
+                person.state,
+                PersonState::IdleAtTownHall | PersonState::Sheltered
+            ) {
                 continue;
             }
             let start = self.person_cell(entity);
+            if person.cargo > 0 {
+                // The raid interrupted this delivery. Take it up again, or wait
+                // at the Town Hall until something can take the cargo.
+                if !self.carry_cargo_onward(entity, &mut person, start) {
+                    self.send_person_home(entity, &mut person, start);
+                }
+                if person.state == PersonState::ToConstructionSite
+                    && let Some(site) = person.target_entity
+                {
+                    let entry = reserved_construction.entry(site).or_default();
+                    *entry = entry.saturating_add(construction_reservation(&person));
+                    if let Some(index) = index.as_mut() {
+                        index.prune(LogisticsPool::Sites, site, *entry);
+                    }
+                }
+                self.people.insert(entity_key(entity), person);
+                continue;
+            }
             let index = index.get_or_insert_with(|| {
                 self.logistics_index(
                     &reserved_construction,
@@ -634,6 +824,10 @@ impl GameState {
     }
 
     pub(super) fn send_person_home(&mut self, entity: EntityId, person: &mut Person, start: Cell) {
+        if self.is_rallying() {
+            self.retreat_person(entity, person, start);
+            return;
+        }
         person.state = PersonState::ToTownHall;
         person.target_entity = None;
         self.work_ticks.remove(entity_key(entity));
@@ -659,8 +853,13 @@ impl GameState {
     pub(super) fn rebuild_person_movement(&mut self, entity: EntityId, person: Person) {
         let start = self.person_cell(entity);
         let goals = match person.state {
-            PersonState::IdleAtTownHall | PersonState::HarvestingForest => return,
+            PersonState::IdleAtTownHall
+            | PersonState::Sheltered
+            | PersonState::HarvestingForest => return,
             PersonState::ToTownHall => town_goal_cells(),
+            PersonState::ToShelter => person
+                .target_entity
+                .map_or_else(Vec::new, |house| self.storage_goal_cells(house, None)),
             PersonState::ToForest => person
                 .target_entity
                 .map_or_else(Vec::new, |target| self.forest_goal_cells(target, None)),
@@ -692,6 +891,15 @@ impl GameState {
             return Vec::new();
         };
         self.adjacent_walkable_cells(building.cell, extra_block)
+    }
+}
+
+/// Wood a person on a construction job is expected to bring to the site.
+fn construction_reservation(person: &Person) -> u32 {
+    match person.state {
+        PersonState::ToConstructionStorage => u32::from(person.cargo_capacity),
+        PersonState::ToConstructionSite => u32::from(person.cargo),
+        _ => 0,
     }
 }
 

@@ -1,4 +1,4 @@
-import type { EntityKind, EntityView, SnapshotView } from "../src/simulationTypes";
+import { CONTRACT_VERSION, type EntityKind, type EntityView, type SnapshotView } from "../src/simulationTypes";
 
 let nextId = 1;
 
@@ -35,7 +35,7 @@ export function entity(kind: EntityKind, x: number, z: number, overrides: Partia
 
 export function snapshot(overrides: Partial<SnapshotView> = {}): SnapshotView {
   return {
-    contract_version: 10,
+    contract_version: CONTRACT_VERSION,
     seed: "24301",
     tick: 0,
     wood: 120,

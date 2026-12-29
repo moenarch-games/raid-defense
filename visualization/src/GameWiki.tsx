@@ -167,7 +167,8 @@ export function GameWiki({
                 <p>
                   Workers do their jobs on their own. A new tower is a building site until they have
                   carried enough wood to it, and it does not shoot before that. Other buildings are
-                  ready at once. During a raid all work stops, so finish towers by day.
+                  ready at once. During a raid all work stops, so finish towers by day. If storage is
+                  full, workers carry their wood straight to a building site.
                 </p>
               </section>
 
@@ -192,7 +193,8 @@ export function GameWiki({
               <section>
                 <h3>Houses</h3>
                 <p>
-                  Houses bring more workers. They unlock after you have held off a number of raids;
+                  Houses bring more workers, and workers shelter in the nearest one during raids. Houses
+                  unlock after you have held off a number of raids;
                   the House button shows how many.
                 </p>
               </section>

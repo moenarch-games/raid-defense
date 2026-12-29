@@ -134,7 +134,7 @@ test("player commands use one dispatch path and update snapshot and feedback", a
   await expect
     .poll(async () => (await state(page)).feedback)
     .toBe(
-      "Raid 1 called. Workers have 00:05 to finish carrying wood and return to the Town Hall before raiders enter.",
+      "Raid 1 called. Workers have 00:05 to finish carrying wood and take shelter before raiders enter.",
     );
 
   expect((await state(page)).dispatchedCommands).toEqual([

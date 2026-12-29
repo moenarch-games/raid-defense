@@ -38,7 +38,10 @@ const storage = entity("storage_house", 3, 2, { stored_wood: 12, wood_capacity: 
 const forest = entity("forest", 5, 10, { stored_wood: 60, wood_capacity: 80 });
 const house = entity("house", 6, 6, { housing_capacity: 2 });
 const carrier = entity("person", 8, 8, { cargo_wood: 4, cargo_capacity: 4 });
-const idlePerson = entity("person", 9, 9);
+const idlePerson = entity("person", 6, 6, {
+  person_state: "sheltered",
+  person_target_entity: house.id,
+});
 const raiderA = entity("raider", 0, 10);
 const raiderB = entity("raider", 1, 10);
 const projectile = entity("projectile", 7, 3, { tower_archetype: "cannon" });
@@ -106,7 +109,9 @@ describe("describeSelection", () => {
     expect(describeSelection(world, { x: 5, z: 10 }, null)).toBe(
       "Forest · 60/80 wood · grows back after it is used up",
     );
-    expect(describeSelection(world, { x: 6, z: 6 }, null)).toBe("House · +2 population capacity");
+    expect(describeSelection(world, { x: 6, z: 6 }, null)).toBe(
+      "House · +2 population capacity · 1 inside",
+    );
   });
 
   test("empty and missing selections", () => {
@@ -205,7 +210,7 @@ describe("deriveNotice", () => {
     expect(notice({ day_ticks_remaining: 120, automatic_raids: false })?.tone).toBe("next");
     expect(notice({ is_rallying: true, raid_rally_ticks_remaining: 40, wave: 2 })).toMatchObject({
       tone: "raid",
-      text: "Raid 3 of 12 is coming. Workers return to the Town Hall.",
+      text: "Raid 3 of 12 is coming. Workers take shelter.",
       live: "00:04",
     });
     expect(notice({ is_night: true, wave: 1, entities: [raiderA] })?.live).toBe("1 raider on the field");

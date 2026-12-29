@@ -90,7 +90,7 @@ impl GameState {
                 housing_capacity: 0,
                 person_state: Some(person.state),
                 person_target_entity: person.target_entity,
-                cargo_wood: person.cargo_wood,
+                cargo_wood: person.cargo,
                 cargo_capacity: person.cargo_capacity,
             });
         }
@@ -254,7 +254,11 @@ impl GameState {
             );
             let goals = match person.state {
                 PersonState::IdleAtTownHall => return true,
-                PersonState::ToTownHall => town_goal_cells(),
+                // A sheltered person must still be able to leave in the morning.
+                PersonState::ToTownHall | PersonState::Sheltered => town_goal_cells(),
+                PersonState::ToShelter => person.target_entity.map_or_else(Vec::new, |house| {
+                    self.storage_goal_cells(house, extra_block)
+                }),
                 PersonState::ToForest | PersonState::HarvestingForest => {
                     person.target_entity.map_or_else(Vec::new, |target| {
                         self.buildings

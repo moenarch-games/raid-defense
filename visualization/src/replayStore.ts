@@ -3,7 +3,7 @@ import {
   isScenarioOptions,
   type ScenarioOptions,
 } from "./scenarioOptions";
-import type { RaidDefenseCommand, SnapshotView } from "./simulationTypes";
+import { CONTRACT_VERSION, type RaidDefenseCommand, type SnapshotView } from "./simulationTypes";
 
 type JsonObject = Record<string, unknown>;
 type PlayerCommand = Exclude<RaidDefenseCommand, { type: "advance_tick" }>;
@@ -13,7 +13,7 @@ type LegacyReplayEntry =
 
 type LegacySavedGame = {
   version: 1 | 2;
-  contract_version: 10;
+  contract_version: typeof CONTRACT_VERSION;
   seed: number;
   entries: LegacyReplayEntry[];
   checksum: string;
@@ -27,7 +27,7 @@ type LegacySavedGame = {
 type ReplayIntegrityReceipt = {
   version: 1;
   replay_version: 3;
-  contract_version: 10;
+  contract_version: typeof CONTRACT_VERSION;
   seed: number;
   recorded_through_tick: number;
   action_count: number;
@@ -43,7 +43,7 @@ export type RecordedPlayerAction = {
 
 export type ReplayRecord = {
   version: 3;
-  contract_version: 10;
+  contract_version: typeof CONTRACT_VERSION;
   seed: number;
   scenario: ScenarioOptions;
   recorded_through_tick: number;
@@ -73,7 +73,6 @@ const INTEGRITY_KEY = "raid-defense.replay-integrity.v1";
 const SUMMARY_KEY = "raid-defense.save-summary.v1";
 const LEGACY_V2_KEY = "raid-defense.save.v2";
 const LEGACY_V1_KEY = "raid-defense.save.v1";
-const SAVE_CONTRACT_VERSION = 10;
 
 /** Whether this browser lets the site keep saves. Reading `localStorage` throws when it is blocked. */
 export function storageAvailable() {
@@ -121,7 +120,7 @@ function parseReplayRecord(raw: string): ReplayRecord | null {
   try {
     const value: unknown = JSON.parse(raw);
     if (!isObject(value)) return null;
-    if (value.version !== 3 || value.contract_version !== SAVE_CONTRACT_VERSION) return null;
+    if (value.version !== 3 || value.contract_version !== CONTRACT_VERSION) return null;
     if (!isSeed(value.seed) || !isScenarioOptions(value.scenario)) return null;
     if (!isNonNegativeInteger(value.recorded_through_tick) || !Array.isArray(value.actions)) {
       return null;
@@ -157,7 +156,7 @@ function parseIntegrityReceipt(raw: string): ReplayIntegrityReceipt | null {
     if (
       value.version !== 1 ||
       value.replay_version !== 3 ||
-      value.contract_version !== SAVE_CONTRACT_VERSION ||
+      value.contract_version !== CONTRACT_VERSION ||
       !isSeed(value.seed) ||
       !isNonNegativeInteger(value.recorded_through_tick) ||
       !isNonNegativeInteger(value.action_count) ||
@@ -208,7 +207,7 @@ function parseLegacySavedGame(raw: string): LegacySavedGame | null {
     if (!isObject(value)) return null;
     if (
       (value.version !== 1 && value.version !== 2) ||
-      value.contract_version !== SAVE_CONTRACT_VERSION ||
+      value.contract_version !== CONTRACT_VERSION ||
       !isSeed(value.seed) ||
       !Array.isArray(value.entries) ||
       !value.entries.every(isLegacyReplayEntry) ||
@@ -254,7 +253,7 @@ function migrateLegacySave(save: LegacySavedGame): LoadedReplay | null {
   return {
     replay: {
       version: 3,
-      contract_version: SAVE_CONTRACT_VERSION,
+      contract_version: CONTRACT_VERSION,
       seed: save.seed,
       scenario: JSON.parse(JSON.stringify(scenario)) as ScenarioOptions,
       recorded_through_tick: tick,
@@ -276,7 +275,7 @@ function migrateLegacySave(save: LegacySavedGame): LoadedReplay | null {
 export function createReplayRecord(seed: number, scenario: ScenarioOptions): ReplayRecord {
   return {
     version: 3,
-    contract_version: SAVE_CONTRACT_VERSION,
+    contract_version: CONTRACT_VERSION,
     seed: seed >>> 0,
     scenario: JSON.parse(JSON.stringify(scenario)) as ScenarioOptions,
     recorded_through_tick: 0,

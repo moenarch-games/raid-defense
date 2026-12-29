@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { CONTRACT_VERSION } from "../src/simulationTypes";
 
 test("does not offer Resume for incompatible replay contracts", async ({ page }) => {
   await page.goto("/");
@@ -58,7 +59,7 @@ test("persists replay authority as timed player actions and keeps derived state 
 
   expect(stored.replay).toMatchObject({
     version: 3,
-    contract_version: 10,
+    contract_version: CONTRACT_VERSION,
     recorded_through_tick: expect.any(Number),
     actions: [
       {
@@ -81,7 +82,7 @@ test("persists replay authority as timed player actions and keeps derived state 
   expect(stored.integrity).toMatchObject({
     version: 1,
     replay_version: 3,
-    contract_version: 10,
+    contract_version: CONTRACT_VERSION,
     seed: stored.replay.seed,
     recorded_through_tick: stored.replay.recorded_through_tick,
     action_count: 1,

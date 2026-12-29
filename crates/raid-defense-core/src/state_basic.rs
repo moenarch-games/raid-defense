@@ -389,7 +389,8 @@ impl GameState {
                 } else {
                     feed_byte(&mut hash, 0);
                 }
-                feed_u16(&mut hash, person.cargo_wood);
+                feed_byte(&mut hash, cargo_kind_code(person.cargo_kind));
+                feed_u16(&mut hash, person.cargo);
                 feed_u16(&mut hash, person.cargo_capacity);
                 if let Some(work_ticks) = self.work_ticks.get(entity_key(entity.id)) {
                     feed_byte(&mut hash, 1);

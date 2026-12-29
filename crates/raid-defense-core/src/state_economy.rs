@@ -385,6 +385,9 @@ impl GameState {
             group_index: 0,
             remaining_in_group,
         };
+        if self.rules.cycle.pause_economy_during_raids {
+            self.shelter_people_for_raid();
+        }
         self.spawn_next_scheduled_raider();
     }
 
@@ -463,6 +466,7 @@ impl GameState {
         let had_active_wave = self.is_night();
         let economy_paused = had_active_wave && self.rules.cycle.pause_economy_during_raids;
         let (wood_produced, wood_picked_up, wood_delivered, towers_completed) = if economy_paused {
+            self.run_person_retreat_system();
             (0, 0, 0, 0)
         } else {
             self.run_person_logistics_system()

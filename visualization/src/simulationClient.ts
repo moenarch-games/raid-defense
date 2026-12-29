@@ -1,7 +1,8 @@
-import type {
-  DispatchResponse,
-  RaidDefenseCommand,
-  SnapshotView,
+import {
+  CONTRACT_VERSION,
+  type DispatchResponse,
+  type RaidDefenseCommand,
+  type SnapshotView,
 } from "./simulationTypes";
 import {
   createStandardScenarioOptions,
@@ -29,7 +30,6 @@ type SessionIntent =
   | { kind: "new"; seed: number; scenario: ScenarioOptions }
   | { kind: "resume" };
 
-const WASM_CONTRACT_VERSION = 10;
 const TICKS_PER_PERSIST = 10;
 /** Ticks a resume reconstructs before it yields to the browser. */
 const REPLAY_TICKS_PER_BATCH = 1_000;
@@ -81,7 +81,7 @@ function parseSnapshotValue(value: unknown): SnapshotView {
   if (!isObject(value)) {
     throw new Error("snapshot must be an object");
   }
-  if (value.contract_version !== WASM_CONTRACT_VERSION) {
+  if (value.contract_version !== CONTRACT_VERSION) {
     throw new Error(`unsupported contract version: ${String(value.contract_version)}`);
   }
   if (!Array.isArray(value.entities)) {
@@ -155,7 +155,7 @@ export async function loadStandardScenarioWorld(): Promise<ScenarioWorldRules> {
 
 function parseResponse(json: string): DispatchResponse {
   const value = parseObject(json, "dispatch response");
-  if (value.contract_version !== WASM_CONTRACT_VERSION || typeof value.ok !== "boolean") {
+  if (value.contract_version !== CONTRACT_VERSION || typeof value.ok !== "boolean") {
     throw new Error("dispatch response has an invalid contract envelope");
   }
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { CONTRACT_VERSION } from "../src/simulationTypes";
 
 // Characterization acceptance for moritzbrantner/raid-defense#22.
 // These journeys pin the observable game-screen behavior that the building-block refactor must
@@ -32,7 +33,7 @@ test("session start shows the authoritative opening state and evidence footer", 
   const footer = page.locator("footer");
   await expect(footer).toContainText("Seed 24301");
   await expect(footer).toContainText("Map 21×21");
-  await expect(footer).toContainText("Contract v10");
+  await expect(footer).toContainText(`Contract v${CONTRACT_VERSION}`);
   await expect(page.getByTestId("projectile-count")).toHaveText("Projectiles 0");
   await expect(page.getByTestId("checksum")).toContainText("Checksum ");
 });
@@ -186,7 +187,7 @@ test("wave control reflects rally countdown and is disabled until the raid compl
   await expect(page.getByTestId("start-wave")).toHaveText(/^Raid in 00:0\d$/);
   await expect(page.getByTestId("start-wave")).toBeDisabled();
   await expect(page.getByTestId("event-feedback")).toHaveText(
-    "Raid 1 called. Workers have 00:05 to finish carrying wood and return to the Town Hall before raiders enter.",
+    "Raid 1 called. Workers have 00:05 to finish carrying wood and take shelter before raiders enter.",
   );
   await expect(page.getByTestId("start-wave")).toHaveText("Raid under way", { timeout: 12_000 });
   await expect(page.getByTestId("cycle-timer")).toHaveText("Night · Wave 1");

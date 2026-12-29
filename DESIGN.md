@@ -66,7 +66,7 @@ The exact cost, unlock threshold, capacity, and number of people are rules-profi
 
 Time pressure is authoritative simulation state. The standard profile has a 600-tick peaceful day (60 seconds at the current 100 ms browser tick cadence). When that countdown expires—or when the player manually starts a raid—Rust begins a **50-tick rally window**, equivalent to about 5 seconds at that cadence.
 
-Starting the rally does not spawn a raider. It recalls people toward the Town Hall, stops assigning new economic/construction jobs, and lets people already carrying material finish that delivery before returning. The rally continues to advance authoritative logistics so returning workers actually move through the world rather than being teleported home.
+Starting the rally does not spawn a raider. It sends people to the nearest reachable refuge (a completed House with a free place, or the Town Hall), stops assigning new economic/construction jobs, and lets people already carrying material finish that delivery before sheltering. People who are still out when the raid begins keep walking to their refuge with their cargo and take the delivery up again in the morning. The rally continues to advance authoritative logistics so retreating workers actually move through the world rather than being teleported.
 
 Only when the full rally expires does Rust increment the wave and spawn the first raider. The remaining raiders enter at the configured authoritative spawn interval in a deterministic seed-and-wave-derived edge order.
 

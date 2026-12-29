@@ -125,6 +125,12 @@ export function findSelectedBuilding(
   );
 }
 
+function countInside(snapshot: SnapshotView, building: EntityView) {
+  return snapshot.entities.filter(
+    (entity) => entity.person_state === "sheltered" && entity.person_target_entity === building.id,
+  ).length;
+}
+
 export function describeSelection(
   snapshot: SnapshotView,
   cell: CellView | null,
@@ -147,7 +153,7 @@ export function describeSelection(
     case "forest":
       return `Forest · ${building.stored_wood}/${building.wood_capacity} wood · grows back after it is used up`;
     case "house":
-      return `House · +${building.housing_capacity} population capacity`;
+      return `House · +${building.housing_capacity} population capacity · ${countInside(snapshot, building)} inside`;
   }
   return cell ? "Empty tile" : "No tile selected";
 }
@@ -255,7 +261,7 @@ export function deriveNotice(snapshot: SnapshotView, waveCount: number | null): 
   if (snapshot.is_rallying) {
     return {
       tone: "raid",
-      text: `${raidName(snapshot.wave + 1)} is coming. Workers return to the Town Hall.`,
+      text: `${raidName(snapshot.wave + 1)} is coming. Workers take shelter.`,
       live: formatCycleTimer(snapshot.raid_rally_ticks_remaining),
     };
   }
@@ -282,7 +288,7 @@ export function deriveNotice(snapshot: SnapshotView, waveCount: number | null): 
   if (snapshot.wood >= snapshot.wood_capacity) {
     return {
       tone: "warning",
-      text: "Storage is full, so workers cannot unload and new towers wait. Spend wood or build a Storage house.",
+      text: "Storage is full. Workers can only unload at towers under construction. Spend wood or build a Storage house.",
       live: null,
     };
   }
@@ -346,7 +352,7 @@ export function describeEvent(event: RaidDefenseEvent | null) {
     case "tower_upgraded":
       return `${towerName(event.archetype)} upgraded to level ${event.level} for ${event.wood_cost} wood.`;
     case "wave_started":
-      return `Raid ${event.wave} called. Workers have ${formatCycleTimer(event.rally_ticks)} to finish carrying wood and return to the Town Hall before raiders enter.`;
+      return `Raid ${event.wave} called. Workers have ${formatCycleTimer(event.rally_ticks)} to finish carrying wood and take shelter before raiders enter.`;
     case "tick_advanced": {
       const consequences = [
         event.wood_produced > 0 ? `${event.wood_produced} wood gathered from forests` : null,
