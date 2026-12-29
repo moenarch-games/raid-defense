@@ -76,6 +76,9 @@ impl GameState {
                 person.cargo = gathered_u16;
                 person.cargo_kind = CargoKind::RawWood;
                 report.wood_produced = report.wood_produced.saturating_add(gathered_u16);
+                if let Some(at) = self.transforms.get(entity_key(forest)).copied() {
+                    report.cues.push(TickCue::Harvest { at });
+                }
                 let start = self.person_cell(entity);
                 let sawmill = self
                     .nearest_sawmill_with_capacity(start)

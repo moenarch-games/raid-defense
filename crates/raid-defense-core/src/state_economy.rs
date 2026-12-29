@@ -522,6 +522,11 @@ impl GameState {
     /// This is intentionally not an application/CQRS operation. Callers that own the simulation
     /// clock should use this hot path rather than serializing a synthetic tick command.
     pub fn advance_tick(&mut self) -> Event {
+        self.advance_tick_with_cues().0
+    }
+
+    /// The same step, together with what there is to show for it.
+    pub fn advance_tick_with_cues(&mut self) -> (Event, Vec<TickCue>) {
         self.tick = self.tick.saturating_add(1);
         self.run_forest_regrowth_system();
         let was_rallying = self.is_rallying();
@@ -574,7 +579,7 @@ impl GameState {
 
         self.track_objectives(&report);
 
-        Event::TickAdvanced {
+        let event = Event::TickAdvanced {
             tick: self.tick,
             shots: report.shots,
             impacts: report.impacts,
@@ -599,6 +604,7 @@ impl GameState {
             regions_lost: report.regions_lost,
             town_damage: report.town_damage,
             completed_wave,
-        }
+        };
+        (event, report.cues)
     }
 }

@@ -30,6 +30,8 @@ import { openedBy, readScenarioProgress } from "./scenarioProgress";
 type AppProps = {
   /** Stops the clock while something covers the game. */
   paused: boolean;
+  /** Whether to show wood chips and impacts; off for players who want less motion. */
+  effects: boolean;
   /** Buttons that leave the game or open help; shown in the top bar. */
   actions: ReactNode;
   onNewGame: () => void;
@@ -37,12 +39,12 @@ type AppProps = {
 };
 
 /** The Raid Defense game screen: wires one simulation session to the game building blocks. */
-function App({ paused, actions, onNewGame, onMenu }: AppProps) {
+function App({ paused, effects, actions, onNewGame, onMenu }: AppProps) {
   const { t } = useTranslation();
   const [viewLost, setViewLost] = useState(false);
   const [viewFailed, setViewFailed] = useState(false);
   const [stopped, setStopped] = useState(false);
-  const { snapshot, feedback, refused, failure, scenarioId, issue, announce } = useRaidDefenseSession({
+  const { snapshot, feedback, refused, failure, scenarioId, issue, subscribeCues, announce } = useRaidDefenseSession({
     paused: paused || stopped || viewLost || viewFailed,
   });
   const selection = useBattlefieldSelection({
@@ -110,6 +112,7 @@ function App({ paused, actions, onNewGame, onMenu }: AppProps) {
             placement={placement}
             onSelectCell={selection.inspectCell}
             onPlace={selection.placeAt}
+            subscribeCues={effects ? subscribeCues : null}
             onViewLost={setViewLost}
           />
         </BattlefieldView>

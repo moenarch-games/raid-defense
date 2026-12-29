@@ -60,7 +60,8 @@ The roadmap is vertical: every milestone should leave GitHub Pages more playable
 ## F. 3D presentation
 
 - [ ] Replace primitive meshes with reproducible tower, town, raider, projectile, worker, storage, forest, and terrain assets.
-- [ ] Add animation and effects driven from authoritative events/state.
+- [ ] Add animation driven from authoritative events/state.
+- [x] Show forestry work and impacts as bounded bursts, from cues that only live steps hand out (#37).
 - [ ] Reuse pinned `3d-lab` procedural skeletal animation for worker/raider two-bone IK, foot placement/locking, pelvis correction, surface alignment, and later bounded motion warping instead of building browser-local IK.
 - [ ] Source physical contact point/normal evidence from `physics-engine` where terrain or obstacle presentation needs it; pose correction must not alter authoritative grid movement, combat, logistics, economy, or replay truth.
 - [ ] Add camera presets and mobile-friendly interaction without coupling camera state to simulation.

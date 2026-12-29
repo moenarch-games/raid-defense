@@ -7,13 +7,13 @@ use raid_defense_core::{
     MapRules, ObjectiveRules, ObjectiveStatus, PersonState, RaidEconomy, RaidSize, RaidTiming,
     RaiderArchetype, RaiderArchetypeRules, RaiderCatalogRules, RaiderStrength, RegionSnapshot,
     RegionStatus, RepairPriority, ResourceKind, Roster, SawmillThroughput, ScenarioOptions,
-    StartingSupplies, Targeting, TowerArchetype, TowerArchetypeRules, TowerLevelRules, TowerRules,
-    WaveGroupRules, WavePlanRules, WaveRules,
+    StartingSupplies, Targeting, TickCue, TowerArchetype, TowerArchetypeRules, TowerLevelRules,
+    TowerRules, WaveGroupRules, WavePlanRules, WaveRules,
 };
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
-const CONTRACT_VERSION: u8 = 18;
+const CONTRACT_VERSION: u8 = 19;
 
 #[wasm_bindgen]
 pub struct RaidDefenseGame {
@@ -934,7 +934,40 @@ struct DispatchResponseDto {
     ok: bool,
     event: Option<EventDto>,
     error: Option<ErrorDto>,
+    /// What to show for a live step. Commands, batches and replays have none, so
+    /// nothing that happened before a load is ever shown again.
+    cues: Vec<CueDto>,
     snapshot: SnapshotDto,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum CueDto {
+    Harvest {
+        x_milli: i32,
+        z_milli: i32,
+    },
+    Impact {
+        archetype: &'static str,
+        x_milli: i32,
+        z_milli: i32,
+    },
+}
+
+impl From<TickCue> for CueDto {
+    fn from(cue: TickCue) -> Self {
+        match cue {
+            TickCue::Harvest { at } => Self::Harvest {
+                x_milli: at.x_milli,
+                z_milli: at.z_milli,
+            },
+            TickCue::Impact { archetype, at } => Self::Impact {
+                archetype: tower_archetype_label(archetype),
+                x_milli: at.x_milli,
+                z_milli: at.z_milli,
+            },
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -1567,6 +1600,7 @@ fn dispatch_json(state: &mut GameState, command_json: &str) -> String {
                 error: Some(ErrorDto {
                     code: "invalid_command_json",
                 }),
+                cues: Vec::new(),
                 snapshot: SnapshotDto::from(&*state),
             });
         }
@@ -1578,6 +1612,7 @@ fn dispatch_json(state: &mut GameState, command_json: &str) -> String {
             ok: true,
             event: Some(EventDto::from(event)),
             error: None,
+            cues: Vec::new(),
             snapshot: SnapshotDto::from(&*state),
         }),
         Err(error) => serialize(&DispatchResponseDto {
@@ -1587,18 +1622,20 @@ fn dispatch_json(state: &mut GameState, command_json: &str) -> String {
             error: Some(ErrorDto {
                 code: error_code(error),
             }),
+            cues: Vec::new(),
             snapshot: SnapshotDto::from(&*state),
         }),
     }
 }
 
 fn advance_tick_json(state: &mut GameState) -> String {
-    let event = state.advance_tick();
+    let (event, cues) = state.advance_tick_with_cues();
     serialize(&DispatchResponseDto {
         contract_version: CONTRACT_VERSION,
         ok: true,
         event: Some(EventDto::from(event)),
         error: None,
+        cues: cues.into_iter().map(CueDto::from).collect(),
         snapshot: SnapshotDto::from(&*state),
     })
 }
@@ -1756,6 +1793,27 @@ mod tests {
             legacy.checksum().to_string()
         );
         assert_eq!(direct, legacy);
+    }
+
+    #[test]
+    fn only_live_steps_carry_cues() {
+        let mut game = RaidDefenseGame::new(7);
+        let placed = game.dispatch(r#"{"type":"place_sawmill","x":5,"z":10}"#);
+        assert!(placed.contains(r#""cues":[]"#));
+        let mut resumed = RaidDefenseGame::new(7);
+        resumed.dispatch(r#"{"type":"place_sawmill","x":5,"z":10}"#);
+
+        let steps = (0..400).map(|_| game.advance_tick()).collect::<Vec<_>>();
+        let shown = steps
+            .iter()
+            .filter(|step| step.contains(r#""cues":[{"type":"harvest","x_milli":"#))
+            .count();
+        assert!(shown > 1, "workers must have cut wood");
+        assert!(!game.snapshot().contains("cues"));
+
+        // A loaded game replays the same steps in one batch and shows nothing.
+        resumed.advance_ticks(400);
+        assert_eq!(resumed.checksum(), game.checksum());
     }
 
     #[test]

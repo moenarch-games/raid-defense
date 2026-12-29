@@ -20,7 +20,9 @@ describe("raid-forest stage mapping", () => {
   });
 
   test("the pinned kit provides every stage the game can pick", () => {
-    expect([...pin.stages].sort()).toEqual([...FOREST_STAGES].sort());
+    expect([...pin.files].sort()).toEqual(
+      FOREST_STAGES.map((stage) => `scenes/forest.mesh/${stage}.gltf`).sort(),
+    );
   });
 
   test("tile turn is a stable quarter turn of the cell", () => {

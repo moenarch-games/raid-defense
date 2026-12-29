@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GameFilesError, RaidDefenseSimulationClient, SavedGameError } from "../simulationClient";
-import type { DispatchResponse, RaidDefenseCommand, SnapshotView } from "../simulationTypes";
+import type { DispatchResponse, RaidDefenseCommand, SnapshotView, TickCue } from "../simulationTypes";
 import { message, type Message } from "./message";
 import { describeError, describeEvent, isConsequentialTick, TICK_INTERVAL_MS } from "./viewModel";
 
@@ -42,6 +42,8 @@ export type RaidDefenseSession = {
   scenarioId: string | null;
   /** The single player-command path. Returns null while no simulation is running or it is paused. */
   issue: (command: RaidDefenseCommand) => DispatchResponse | null;
+  /** Hands every cue of the live clock to the listener, once. Returns how to stop listening. */
+  subscribeCues: (listener: (cues: TickCue[]) => void) => () => void;
   /** Reports a presentation-only event (such as arming or cancelling placement) as feedback. */
   announce: (text: Message) => void;
 };
@@ -93,6 +95,14 @@ export function useRaidDefenseSession(options: RaidDefenseSessionOptions = {}): 
     };
   }, []);
 
+  const cueListeners = useRef(new Set<(cues: TickCue[]) => void>());
+  const subscribeCues = useCallback((listener: (cues: TickCue[]) => void) => {
+    cueListeners.current.add(listener);
+    return () => {
+      cueListeners.current.delete(listener);
+    };
+  }, []);
+
   const townHealth = snapshot?.town_health;
 
   // Fixed-step live clock: each callback advances every tick that is due by wall-clock time (up to
@@ -114,16 +124,19 @@ export function useRaidDefenseSession(options: RaidDefenseSessionOptions = {}): 
       due += tickIntervalMs;
       let latest: DispatchResponse | null = null;
       let event: Message | null = null;
+      const cues: TickCue[] = [];
       for (let step = 0; step < steps; step += 1) {
         latest = client.advanceTick();
         if (!latest.ok) {
           event = describeError(latest.error?.code ?? "unknown_error");
           break;
         }
+        cues.push(...latest.cues);
         if (isConsequentialTick(latest.event)) event = describeEvent(latest.event);
         if (latest.snapshot.town_health === 0) break;
       }
       if (latest) setSnapshot(latest.snapshot);
+      if (cues.length > 0) for (const listener of cueListeners.current) listener(cues);
       if (event !== null) {
         setFeedback(event);
         setRefused(false);
@@ -166,6 +179,7 @@ export function useRaidDefenseSession(options: RaidDefenseSessionOptions = {}): 
     failure,
     scenarioId: client?.scenarioId?.() ?? null,
     issue,
+    subscribeCues,
     announce,
   };
 }

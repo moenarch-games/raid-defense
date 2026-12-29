@@ -1,51 +1,37 @@
-import { useLayoutEffect, useRef } from "react";
-import { Color, Euler, type InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
+import rocks from "../../assets/zoo-scenery.pin.json" with { type: "json" };
+import { KitLayer, type KitTile } from "./KitLayer";
+import { kitUrl } from "./kitUrl";
 
-// The rocks that give an authored map its shape. A ridge has dozens of them, so they share one
-// InstancedMesh, and like the forests they cast no shadow.
+// The rocks that give an authored map its shape, from the scenery kit whose trees set the style
+// of the forests. Which rock stands on a tile follows from the tile alone, so it never changes.
 
-const SHADES = ["#6d6f66", "#7a7a6e", "#5f625c"];
+const URLS = rocks.files.map((file) => kitUrl(rocks.release, file));
 
-export type RockTile = { id: number; position: [number, number] };
+export type RockTile = { id: number; cell: { x: number; z: number }; position: [number, number] };
 
-export function Rocks({ tiles }: { tiles: RockTile[] }) {
-  const mesh = useRef<InstancedMesh>(null);
-  const signature = tiles.map(({ position }) => position.join(":")).join(" ");
+export function rockTile({ id, cell, position: [x, z] }: RockTile): KitTile {
+  const variety = cell.x * 7 + cell.z * 13;
+  return {
+    id,
+    url: URLS[variety % URLS.length],
+    position: [x, 0, z],
+    turn: variety * 0.9,
+    scale: 1.3 + (variety % 4) * 0.08,
+  };
+}
 
-  useLayoutEffect(() => {
-    const rocks = mesh.current;
-    if (!rocks) return;
-    const matrix = new Matrix4();
-    const color = new Color();
-    tiles.forEach(({ position: [x, z] }, index) => {
-      // Size and turn differ from tile to tile, but are the same in every run.
-      const variety = Math.abs(Math.round(x * 7 + z * 13));
-      const height = 0.55 + (variety % 5) * 0.09;
-      matrix.compose(
-        new Vector3(x, height * 0.55, z),
-        new Quaternion().setFromEuler(new Euler(0.2 * (variety % 3), variety * 0.9, 0)),
-        new Vector3(0.52, height, 0.52),
-      );
-      rocks.setMatrixAt(index, matrix);
-      rocks.setColorAt(index, color.set(SHADES[variety % SHADES.length]));
-    });
-    rocks.instanceMatrix.needsUpdate = true;
-    if (rocks.instanceColor) rocks.instanceColor.needsUpdate = true;
-    rocks.computeBoundingSphere();
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- rocks never move within a game
-  }, [signature]);
-
+export function Rocks({ rocks: tiles }: { rocks: RockTile[] }) {
   if (tiles.length === 0) return null;
   return (
-    <instancedMesh
-      key={tiles.length}
-      ref={mesh}
-      args={[undefined, undefined, tiles.length]}
-      raycast={() => undefined}
-      receiveShadow
-    >
-      <dodecahedronGeometry args={[1, 0]} />
-      <meshStandardMaterial roughness={0.95} flatShading />
-    </instancedMesh>
+    <KitLayer
+      urls={URLS}
+      tiles={tiles.map(rockTile)}
+      fallback={tiles.map(({ id, position: [x, z] }) => (
+        <mesh key={id} position={[x, 0.3, z]} raycast={() => undefined}>
+          <dodecahedronGeometry args={[0.5, 0]} />
+          <meshStandardMaterial color="#6d6f66" roughness={0.95} flatShading />
+        </mesh>
+      ))}
+    />
   );
 }

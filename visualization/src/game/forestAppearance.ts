@@ -2,6 +2,8 @@
 // the stage and tile turn are derived from snapshot values only, never from the simulation RNG,
 // and picking a stage cannot change stock, regrowth, routes or the forest's tile.
 
+import { kitUrl } from "./kitUrl";
+
 export const FOREST_STAGES = ["stocked", "thinned", "depleted", "regrowing"] as const;
 export type ForestStage = (typeof FOREST_STAGES)[number];
 
@@ -24,9 +26,6 @@ export function forestTileTurn(cell: { x: number; z: number }): number {
   return quarter * (Math.PI / 2);
 }
 
-export function forestStageUrl(
-  stage: ForestStage,
-  base: string = import.meta.env.BASE_URL,
-): string {
-  return `${base}kits/raid-forest/scenes/forest.mesh/${stage}.gltf`;
+export function forestStageUrl(stage: ForestStage, base?: string): string {
+  return kitUrl("raid-forest", `scenes/forest.mesh/${stage}.gltf`, base);
 }

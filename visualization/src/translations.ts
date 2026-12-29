@@ -117,7 +117,7 @@ export const translations = {
       },
       presentation: "Display",
       reduceMotion: {
-        description: "Turn off moving menus and bars. The game runs at the same speed.",
+        description: "Turn off moving menus and bars, and the wood chips and impacts on the battlefield. The game runs at the same speed.",
         title: "Reduce motion",
       },
       scenarioEditor: "Scenario editor",
@@ -240,7 +240,7 @@ export const translations = {
       },
       presentation: "Anzeige",
       reduceMotion: {
-        description: "Schalte bewegte Menüs und Balken ab. Das Spiel läuft gleich schnell.",
+        description: "Schalte bewegte Menüs und Balken ab, und auf dem Spielfeld Holzspäne und Einschläge. Das Spiel läuft gleich schnell.",
         title: "Bewegung reduzieren",
       },
       scenarioEditor: "Szenarioeditor",
