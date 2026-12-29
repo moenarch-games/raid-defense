@@ -67,6 +67,8 @@ impl GameState {
             production_interval_ticks: producer.map_or(0, |producer| producer.interval_ticks),
             production_progress_ticks: producer.map_or(0, |producer| producer.progress_ticks),
             repair_wood_needed: building.map_or(0, |_| self.repair_wood_needed(entity)),
+            under_construction: self.is_under_construction(entity),
+            gate_open: self.gates.get(key).map(|gate| gate.open),
             repair_priority: (building.is_some() && health.is_some())
                 .then(|| self.repair_priority(entity)),
             housing_capacity: self.housing.get(key).map_or(0, |housing| housing.capacity),
@@ -92,7 +94,7 @@ impl GameState {
     pub(super) fn cell_has_building(&self, cell: Cell) -> bool {
         self.buildings
             .iter()
-            .any(|(_, building)| building.kind != BuildingKind::TownHall && building.cell == cell)
+            .any(|(_, building)| building.cell == cell && building.kind != BuildingKind::TownHall)
     }
 
     pub(super) fn unit_uses_cell(&self, cell: Cell) -> bool {
@@ -243,9 +245,5 @@ impl GameState {
         extra_block: Option<Cell>,
     ) -> Vec<Cell> {
         self.adjacent_walkable_cells(sawmill_cell, extra_block)
-    }
-
-    pub(super) fn path_cell_blocked(&self, cell: Cell, extra_block: Option<Cell>) -> bool {
-        !is_town_cell(cell) && (extra_block == Some(cell) || self.cell_has_building(cell))
     }
 }

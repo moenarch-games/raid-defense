@@ -70,6 +70,13 @@ const en: GuideTexts = {
       ],
     },
     {
+      title: "Roads and gates",
+      paragraphs: [
+        "Everyone walks faster on a road: workers with their wood, but also raiders on their way in and out. All of them choose the quickest way, not the shortest.",
+        "A finished gate is open. Close it by day or while workers take shelter, and the coming raid has to go around. During a raid gates stay as they are. A gate does not close if that would leave raiders or workers without any way.",
+      ],
+    },
+    {
       title: "Raiders",
       paragraphs: [
         "Raiders go to the nearest Storage house or Town Hall that holds wood, fill their bags and run for a gate. Stop them on the way and they drop the wood; workers bring it back by day. What leaves through a gate is lost. When there is no stored wood left, they attack the Town Hall. The game is lost when its health reaches zero.",
@@ -150,6 +157,13 @@ const de: GuideTexts = {
       title: "Verteidigung",
       paragraphs: [
         "Bogentürme schießen schnell auf Plünderer in der Nähe und sind gut gegen leichte. Kanonentürme schießen langsam, reichen weiter und sind gut gegen gepanzerte. Die Zeile über dem Spielfeld sagt, wer als Nächstes kommt. Gebäude versperren den Weg, so kannst du Plünderer an deinen Türmen entlangführen. Ein Weg muss aber für Plünderer und Arbeiter offen bleiben.",
+      ],
+    },
+    {
+      title: "Straßen und Tore",
+      paragraphs: [
+        "Auf Straßen laufen alle schneller: Arbeiter mit ihrem Holz, aber auch Plünderer auf dem Hin- und Rückweg. Alle nehmen den schnellsten Weg, nicht den kürzesten.",
+        "Ein fertiges Tor ist offen. Schließe es am Tag oder während die Arbeiter in Deckung gehen, dann muss der nächste Überfall außen herum. Während eines Überfalls bleiben Tore, wie sie sind. Ein Tor schließt nicht, wenn danach kein Weg für Plünderer oder Arbeiter übrig wäre.",
       ],
     },
     {

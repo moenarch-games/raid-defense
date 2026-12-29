@@ -42,7 +42,7 @@ export async function resumeOpening(
         case "day":
           return !now.is_night && !now.is_rallying;
         case "built":
-          return !now.entities.some((entity) => entity.kind === "tower" && entity.tower_level === 0);
+          return !now.entities.some((entity) => entity.under_construction);
         case "completed_waves":
           return now.completed_waves >= step.value;
         case "wood":

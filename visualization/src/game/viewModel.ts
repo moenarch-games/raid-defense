@@ -21,6 +21,8 @@ export type PlacementChoice =
   | { kind: "sawmill" }
   | { kind: "storage_house" }
   | { kind: "house" }
+  | { kind: "road" }
+  | { kind: "gate" }
   | { kind: "tower"; archetype: TowerArchetype };
 
 export type SettlementStatusView = {
@@ -79,7 +81,15 @@ export type GameNotice = {
 
 export type GameOutcome = "defeat" | "victory";
 
-const BUILDING_KINDS = new Set(["tower", "sawmill", "storage_house", "house", "forest"]);
+const BUILDING_KINDS = new Set([
+  "tower",
+  "sawmill",
+  "storage_house",
+  "house",
+  "forest",
+  "road",
+  "gate",
+]);
 
 export function towerName(archetype: TowerArchetype) {
   return message(`play.building.${archetype}.name`);
@@ -217,6 +227,12 @@ function describeBuilding(snapshot: SnapshotView, building: EntityView): Message
       return message("play.tile.storageHouse", stock);
     case "forest":
       return message("play.tile.forest", stock);
+    case "road":
+      return message("play.tile.road", { percent: snapshot.road_speed_percent });
+    case "gate":
+      return building.under_construction
+        ? message("play.tile.gateSite", stock)
+        : message(building.gate_open ? "play.tile.gateOpen" : "play.tile.gateClosed");
     case "loot":
       return message("play.tile.loot", stock);
     case "house":
@@ -252,7 +268,7 @@ export function deriveSettlementStatus(snapshot: SnapshotView): SettlementStatus
     forests: count((entity) => entity.kind === "forest"),
     storageHouses: count((entity) => entity.kind === "storage_house"),
     sawmills: count((entity) => entity.kind === "sawmill"),
-    constructionSites: count((entity) => entity.kind === "tower" && entity.tower_level === 0),
+    constructionSites: count((entity) => entity.under_construction),
     towers: count((entity) => entity.kind === "tower" && entity.tower_level > 0),
     projectiles: count((entity) => entity.kind === "projectile"),
     townHealth: snapshot.town_health,
@@ -310,6 +326,8 @@ export function deriveBuildOptions(snapshot: SnapshotView): BuildOption[] {
         ? null
         : message("play.price.unlocksAfter", { count: snapshot.house_unlock_completed_waves }),
     ),
+    option({ kind: "road" }, snapshot.road_cost, "build-road"),
+    option({ kind: "gate" }, snapshot.gate_cost, "build-gate"),
     option({ kind: "tower", archetype: "arrow" }, snapshot.arrow_tower_cost, "build-arrow-tower"),
     option({ kind: "tower", archetype: "cannon" }, snapshot.cannon_tower_cost, "build-cannon-tower"),
   ];
@@ -359,9 +377,30 @@ function deriveRepairPriority(snapshot: SnapshotView, cell: CellView | null): Ti
   ];
 }
 
+/** Opening or closing the selected gate; the core refuses it while a raid runs. */
+function deriveGate(snapshot: SnapshotView, cell: CellView | null): TileAction[] {
+  const building = findSelectedBuilding(snapshot, cell);
+  if (!cell || building?.kind !== "gate" || building.under_construction) return [];
+  const open = building.gate_open === true;
+  return [
+    {
+      id: "gate",
+      label: message(open ? "play.gate.close" : "play.gate.open"),
+      note: message(snapshot.is_night ? "play.gate.locked" : open ? "play.gate.isOpen" : "play.gate.isClosed"),
+      available: snapshot.town_health > 0 && !snapshot.is_night,
+      command: { type: "set_gate", x: cell.x, z: cell.z, open: !open },
+      testId: "toggle-gate",
+    },
+  ];
+}
+
 /** What can be done with the selected tile. Upgrading is always listed, so players learn of it. */
 export function deriveTileActions(snapshot: SnapshotView, cell: CellView | null): TileAction[] {
-  return [deriveTowerUpgrade(snapshot, cell), ...deriveRepairPriority(snapshot, cell)];
+  return [
+    ...deriveGate(snapshot, cell),
+    deriveTowerUpgrade(snapshot, cell),
+    ...deriveRepairPriority(snapshot, cell),
+  ];
 }
 
 /** How the run ended, or null while it is still going. */
@@ -438,7 +477,7 @@ export function deriveNotice(snapshot: SnapshotView, waveCount: number | null): 
     };
   }
 
-  const sites = count((entity) => entity.kind === "tower" && entity.tower_level === 0);
+  const sites = count((entity) => entity.under_construction);
   const towers = count((entity) => entity.kind === "tower" && entity.tower_level > 0);
   if (snapshot.wood >= snapshot.wood_capacity) return warning("play.notice.storageFull");
   if (sites > 0 && snapshot.wood === 0) return warning("play.notice.siteWithoutWood");
@@ -472,6 +511,7 @@ function tickConsequences(event: Extract<RaidDefenseEvent, { type: "tick_advance
     ...amount("woodGathered", event.wood_produced),
     ...amount("woodDelivered", event.wood_delivered),
     ...amount("towersCompleted", event.towers_completed),
+    ...amount("buildingsCompleted", event.buildings_completed),
     ...amount("woodStolen", event.wood_stolen),
     ...amount("woodDropped", event.wood_dropped),
     ...amount("woodEscaped", event.wood_escaped),
@@ -516,6 +556,12 @@ export function describeEvent(event: RaidDefenseEvent | null): Message {
         level: event.level,
         wood: event.wood_cost,
       });
+    case "road_built":
+      return message("play.event.roadBuilt", { ...event.cell });
+    case "gate_construction_started":
+      return message("play.event.gateStarted", { ...event.cell, wood: event.wood_required });
+    case "gate_set":
+      return message(event.open ? "play.event.gateOpened" : "play.event.gateClosed");
     case "repair_priority_set":
       return message("play.event.repairPriority", {
         priority: message(`play.repair.priority.${event.priority}`),
@@ -543,6 +589,9 @@ const KNOWN_ERRORS = new Set([
   "no_forest_in_range",
   "house_locked",
   "no_building",
+  "no_gate",
+  "gate_locked",
+  "gate_seals_route",
   "no_tower",
   "max_tower_level",
   "raiders_still_active",

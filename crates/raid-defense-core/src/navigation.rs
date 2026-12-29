@@ -1,25 +1,30 @@
 //! Retained grid navigation and deterministic work counters.
 //!
-//! Navigation is a pure function of the grid topology (building occupancy plus
-//! an optional hypothetical blocked cell) and a goal-cell set. Distance fields
-//! are therefore retained per goal set and only rebuilt after a topology change
-//! (any building insertion) or for a goal set that has not been requested since
+//! Navigation is a pure function of the terrain (which cells block movement and
+//! which are roads, plus an optional hypothetical blocked cell) and a goal-cell
+//! set. Distance fields are therefore retained per goal set and only rebuilt
+//! after a terrain change or for a goal set that has not been requested since
 //! the last change. Agents follow the retained fields with constant-time
 //! next-step lookups instead of running one grid search per agent.
 //!
+//! Distances are travel times: entering a road cell costs less than entering
+//! open ground, in the exact ratio of the two speeds. Without roads every step
+//! costs one, so distances are step counts.
+//!
 //! The cache and the counters are not authoritative state: they never feed the
-//! checksum, snapshots or equality, and every answer is identical to the
-//! from-scratch breadth-first search the simulation used before (same neighbor
-//! order, same tie-breaking).
+//! checksum, snapshots or equality, and every answer is identical to a
+//! from-scratch search with the same neighbor order and tie-breaking.
 
 use std::{
     cell::{Cell as CounterCell, RefCell},
+    cmp::Reverse,
+    collections::BinaryHeap,
     rc::Rc,
 };
 
 use super::*;
 
-const UNREACHABLE_DISTANCE: u16 = u16::MAX;
+const UNREACHABLE_DISTANCE: u32 = u32::MAX;
 
 /// Deterministic operation counts accumulated since the state was created.
 ///
@@ -42,17 +47,76 @@ pub struct WorkCounters {
 
 type FieldMap = BTreeMap<Vec<Cell>, Option<DistanceField>>;
 
+/// What each cell means for movement under the current buildings.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Terrain {
+    blocked: Vec<bool>,
+    road: Vec<bool>,
+    /// Cost of entering open ground and of entering a road, in lowest terms.
+    open_cost: u32,
+    road_cost: u32,
+}
+
+impl Terrain {
+    fn build(state: &GameState) -> Self {
+        let cell_count = grid_cell_count();
+        let mut blocked = vec![false; cell_count];
+        let mut road = vec![false; cell_count];
+        for (key, building) in state.buildings.iter() {
+            let Some(index) = cell_index(building.cell) else {
+                continue;
+            };
+            if building.kind == BuildingKind::Road {
+                road[index] = true;
+            } else if state.building_blocks_movement(key, building) {
+                blocked[index] = true;
+            }
+        }
+        let (open_cost, road_cost) = if road.contains(&true) {
+            // Time per cell is the inverse of speed: 1/100 against 1/percent.
+            let percent = u32::from(state.rules.buildings.road.speed_percent);
+            let divisor = greatest_common_divisor(percent, 100);
+            (percent / divisor, 100 / divisor)
+        } else {
+            (1, 1)
+        };
+        Self {
+            blocked,
+            road,
+            open_cost,
+            road_cost,
+        }
+    }
+
+    fn cost_of_entering(&self, index: usize) -> u32 {
+        if self.road[index] {
+            self.road_cost
+        } else {
+            self.open_cost
+        }
+    }
+}
+
+const fn greatest_common_divisor(mut a: u32, mut b: u32) -> u32 {
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a
+}
+
 #[derive(Clone, Debug, Default)]
 struct NavigationCache {
-    /// Fields for the real topology, keyed by sorted goal-cell set.
+    /// Blocked and road cells, shared by every field until buildings change.
+    terrain: Option<Rc<Terrain>>,
+    /// Fields for the real terrain, keyed by sorted goal-cell set.
     fields: FieldMap,
-    /// Fields for the real topology plus one hypothetical blocked cell (used by
+    /// Fields for the real terrain plus one hypothetical blocked cell (used by
     /// placement validation), keyed by that cell and the goal-cell set.
     probe: Option<(Cell, FieldMap)>,
     /// Construction site -> settlement storage nodes that can reach the site,
     /// ordered by (storage-to-site distance, entity id). Settlement storage
-    /// only appears through building insertion, so the ranking is a pure
-    /// function of the topology and is retained with the fields.
+    /// only appears or disappears with a building, so the ranking is a pure
+    /// function of the terrain and is retained with the fields.
     site_sources: BTreeMap<EntityId, Rc<[EntityId]>>,
 }
 
@@ -77,46 +141,32 @@ impl Eq for Instrumentation {}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct DistanceField {
-    distances: Vec<u16>,
+    distances: Vec<u32>,
+    terrain: Rc<Terrain>,
 }
 
 impl DistanceField {
-    /// Multi-source breadth-first distances from `goals` over unblocked cells.
+    /// Multi-source travel times to `goals` over unblocked cells.
     fn build(
-        state: &GameState,
+        terrain: Rc<Terrain>,
         goals: &[Cell],
         extra_block: Option<Cell>,
         counters: &mut WorkCounters,
     ) -> Option<Self> {
-        if goals.is_empty() {
-            return None;
-        }
-
-        let cell_count = usize::try_from(GRID_WIDTH).ok()? * usize::try_from(GRID_HEIGHT).ok()?;
-        let mut distances = vec![UNREACHABLE_DISTANCE; cell_count];
-        // One occupancy pass per build: asking `path_cell_blocked` for every
-        // visited edge would scan all buildings each time.
-        let mut blocked = vec![false; cell_count];
-        for cell in state
-            .buildings
-            .iter()
-            .map(|(_, building)| building.cell)
-            .chain(extra_block)
+        let extra_block = extra_block
             .filter(|cell| !is_town_cell(*cell))
-        {
-            if let Some(index) = cell_index(cell) {
-                blocked[index] = true;
-            }
-        }
-        let mut queue = VecDeque::new();
+            .and_then(cell_index);
+        let is_blocked = |index: usize| terrain.blocked[index] || extra_block == Some(index);
+        let mut distances = vec![UNREACHABLE_DISTANCE; grid_cell_count()];
+        let mut queue = BinaryHeap::new();
 
         for goal in goals {
             let index = cell_index(*goal)?;
-            if blocked[index] || distances[index] == 0 {
+            if is_blocked(index) || distances[index] == 0 {
                 continue;
             }
             distances[index] = 0;
-            queue.push_back(*goal);
+            queue.push(Reverse((0_u32, *goal)));
         }
 
         if queue.is_empty() {
@@ -124,41 +174,46 @@ impl DistanceField {
         }
 
         counters.flow_field_rebuilds += 1;
-        while let Some(cell) = queue.pop_front() {
+        while let Some(Reverse((distance, cell))) = queue.pop() {
+            let index = cell_index(cell)?;
+            if distance > distances[index] {
+                continue;
+            }
             counters.navigation_cells_visited += 1;
-            let next_distance = distances[cell_index(cell)?].saturating_add(1);
+            // Fields run from the goals outwards, so a neighbor pays for
+            // entering this cell.
+            let next_distance = distance.saturating_add(terrain.cost_of_entering(index));
             for neighbor in neighbors(cell) {
                 let index = cell_index(neighbor)?;
-                if blocked[index] || distances[index] <= next_distance {
+                if is_blocked(index) || distances[index] <= next_distance {
                     continue;
                 }
                 distances[index] = next_distance;
-                queue.push_back(neighbor);
+                queue.push(Reverse((next_distance, neighbor)));
             }
         }
 
-        Some(Self { distances })
+        Some(Self { distances, terrain })
     }
 
-    pub(crate) fn distance(&self, cell: Cell) -> Option<u16> {
+    pub(crate) fn distance(&self, cell: Cell) -> Option<u32> {
         let distance = *self.distances.get(cell_index(cell)?)?;
         (distance != UNREACHABLE_DISTANCE).then_some(distance)
     }
 
-    /// Neighbor (north, east, south, west order) with the smallest distance
-    /// strictly below `bound`. The first such neighbor wins ties, which matches
-    /// the parent chain of a forward breadth-first search in the same order.
-    fn best_neighbor_below(&self, start: Cell, bound: Option<u16>) -> Option<(u16, Cell)> {
-        let mut best: Option<(u16, Cell)> = None;
+    /// Neighbor (north, east, south, west order) that leads to the goal soonest,
+    /// with the travel time through it. The first such neighbor wins ties,
+    /// which matches the parent chain of a forward search in the same order.
+    fn best_neighbor(&self, start: Cell) -> Option<(u32, Cell)> {
+        let mut best: Option<(u32, Cell)> = None;
         for neighbor in neighbors(start) {
             let Some(distance) = self.distance(neighbor) else {
                 continue;
             };
-            if bound.is_some_and(|bound| distance >= bound) {
-                continue;
-            }
-            if best.is_none_or(|(best_distance, _)| distance < best_distance) {
-                best = Some((distance, neighbor));
+            let through =
+                distance.saturating_add(self.terrain.cost_of_entering(cell_index(neighbor)?));
+            if best.is_none_or(|(best_distance, _)| through < best_distance) {
+                best = Some((through, neighbor));
             }
         }
         best
@@ -166,12 +221,10 @@ impl DistanceField {
 
     /// Next step from an unblocked cell that lies on the field.
     pub(crate) fn next_step(&self, start: Cell) -> Option<Cell> {
-        let current_distance = self.distance(start)?;
-        if current_distance == 0 {
+        if self.distance(start)? == 0 {
             return Some(start);
         }
-        self.best_neighbor_below(start, Some(current_distance))
-            .map(|(_, cell)| cell)
+        self.best_neighbor(start).map(|(_, cell)| cell)
     }
 }
 
@@ -195,12 +248,39 @@ impl GameState {
         self.instrumentation.counters.set(counters);
     }
 
-    /// Discard retained navigation after the grid topology changed.
+    /// Discard retained navigation after buildings changed.
     pub(super) fn invalidate_navigation(&mut self) {
         let navigation = self.instrumentation.navigation.get_mut();
+        navigation.terrain = None;
         navigation.fields.clear();
         navigation.probe = None;
         navigation.site_sources.clear();
+    }
+
+    /// Terrain under the current buildings, building it on first use.
+    pub(super) fn terrain(&self) -> Rc<Terrain> {
+        if let Some(terrain) = &self.instrumentation.navigation.borrow().terrain {
+            return Rc::clone(terrain);
+        }
+        let terrain = Rc::new(Terrain::build(self));
+        self.instrumentation.navigation.borrow_mut().terrain = Some(Rc::clone(&terrain));
+        terrain
+    }
+
+    pub(super) fn path_cell_blocked(&self, cell: Cell, extra_block: Option<Cell>) -> bool {
+        !is_town_cell(cell)
+            && (extra_block == Some(cell)
+                || cell_index(cell).is_some_and(|index| self.terrain().blocked[index]))
+    }
+
+    /// Speed of someone with `base_speed` while they enter `cell`. Roads help
+    /// workers and raiders alike.
+    pub(super) fn speed_into(&self, cell: Cell, base_speed: u16) -> u16 {
+        if !cell_index(cell).is_some_and(|index| self.terrain().road[index]) {
+            return base_speed;
+        }
+        let percent = u32::from(self.rules.buildings.road.speed_percent);
+        saturating_u16(u32::from(base_speed) * percent / 100)
     }
 
     /// Settlement storage nodes ranked as construction sources for `site`
@@ -263,8 +343,9 @@ impl GameState {
             }
         };
         if !cached {
+            let terrain = self.terrain();
             let mut counters = self.instrumentation.counters.get();
-            let field = DistanceField::build(self, &key, extra_block, &mut counters);
+            let field = DistanceField::build(terrain, &key, extra_block, &mut counters);
             self.instrumentation.counters.set(counters);
             let mut navigation = self.instrumentation.navigation.borrow_mut();
             let fields = match extra_block {
@@ -319,24 +400,20 @@ impl GameState {
         let start_blocked = self.path_cell_blocked(start, extra_block);
         self.with_distance_field(goals, extra_block, |field| {
             let field = field?;
-            let bound = if start_blocked {
-                None
-            } else {
-                Some(field.distance(start)?)
-            };
-            field
-                .best_neighbor_below(start, bound)
-                .map(|(_, cell)| cell)
+            if !start_blocked {
+                field.distance(start)?;
+            }
+            field.best_neighbor(start).map(|(_, cell)| cell)
         })
     }
 
-    /// Shortest path length from `start` to any of `goals`.
+    /// Shortest travel time from `start` to any of `goals`.
     pub(super) fn path_distance_to_any(
         &self,
         start: Cell,
         goals: &[Cell],
         extra_block: Option<Cell>,
-    ) -> Option<u16> {
+    ) -> Option<u32> {
         if goals.contains(&start) {
             return Some(0);
         }
@@ -347,9 +424,7 @@ impl GameState {
         self.with_distance_field(goals, extra_block, |field| {
             let field = field?;
             if start_blocked {
-                field
-                    .best_neighbor_below(start, None)
-                    .map(|(distance, _)| distance.saturating_add(1))
+                field.best_neighbor(start).map(|(distance, _)| distance)
             } else {
                 field.distance(start)
             }
@@ -360,6 +435,7 @@ impl GameState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::VecDeque;
 
     /// The original from-scratch forward search, kept as an oracle.
     fn reference_next_step(
@@ -411,7 +487,7 @@ mod tests {
         start: Cell,
         goals: &[Cell],
         extra_block: Option<Cell>,
-    ) -> Option<u16> {
+    ) -> Option<u32> {
         if goals.contains(&start) {
             return Some(0);
         }
@@ -422,7 +498,7 @@ mod tests {
         let mut visited = vec![false; cell_count];
         let mut queue = VecDeque::new();
         visited[cell_index(start)?] = true;
-        queue.push_back((start, 0_u16));
+        queue.push_back((start, 0_u32));
         while let Some((cell, distance)) = queue.pop_front() {
             for neighbor in neighbors(cell) {
                 let index = cell_index(neighbor)?;
@@ -481,6 +557,97 @@ mod tests {
                             reference_distance(&state, start, goals, extra_block),
                             "seed {seed} distance from {start:?} to {goals:?} block {extra_block:?}"
                         );
+                    }
+                }
+            }
+        }
+    }
+
+    /// Travel times by plain repeated relaxation, independent of the queue and
+    /// the retained fields.
+    fn relaxed_times(state: &GameState, goals: &[Cell], road_percent: u32) -> Vec<Option<u32>> {
+        let roads = state
+            .buildings
+            .iter()
+            .filter(|(_, building)| building.kind == BuildingKind::Road)
+            .map(|(_, building)| building.cell)
+            .collect::<Vec<_>>();
+        // Percent units: open ground costs `road_percent`, a road costs 100.
+        let entering = |cell: Cell| {
+            if roads.contains(&cell) {
+                100
+            } else {
+                road_percent
+            }
+        };
+        let mut times = vec![None; grid_cell_count()];
+        for goal in goals {
+            if !state.path_cell_blocked(*goal, None) {
+                times[cell_index(*goal).unwrap()] = Some(0_u32);
+            }
+        }
+        loop {
+            let mut changed = false;
+            for cell in all_cells().into_iter().filter(|cell| in_bounds(*cell)) {
+                if state.path_cell_blocked(cell, None) {
+                    continue;
+                }
+                let index = cell_index(cell).unwrap();
+                for neighbor in neighbors(cell) {
+                    let Some(time) = times[cell_index(neighbor).unwrap()] else {
+                        continue;
+                    };
+                    let through = time + entering(neighbor);
+                    if times[index].is_none_or(|current| through < current) {
+                        times[index] = Some(through);
+                        changed = true;
+                    }
+                }
+            }
+            if !changed {
+                return times;
+            }
+        }
+    }
+
+    #[test]
+    fn roads_make_routes_follow_travel_time() {
+        let mut rules = STANDARD_RULES;
+        rules.economy.starting_wood = 500;
+        for seed in [3_u64, 0x5eed, 41] {
+            for percent in [100_u16, 160, 250] {
+                rules.buildings.road.speed_percent = percent;
+                let mut state = GameState::with_rules(seed, rules);
+                for step in 0..40_u64 {
+                    let pick = mix64(seed ^ (step * 7_919));
+                    let x = i16::try_from(pick % 21).unwrap();
+                    let z = i16::try_from((pick >> 16) % 21).unwrap();
+                    // Occupied and protected tiles are simply skipped.
+                    let _ = state.apply(Command::PlaceRoad { x, z });
+                }
+                for goals in [town_goal_cells(), vec![Edge::North.spawn_cell()]] {
+                    let expected = relaxed_times(&state, &goals, u32::from(percent));
+                    let unit = greatest_common_divisor(u32::from(percent), 100);
+                    for start in all_cells().into_iter().filter(|cell| in_bounds(*cell)) {
+                        if state.path_cell_blocked(start, None) {
+                            continue;
+                        }
+                        let time = expected[cell_index(start).unwrap()];
+                        assert_eq!(
+                            state
+                                .path_distance_to_any(start, &goals, None)
+                                .map(|time| time * unit),
+                            time,
+                            "seed {seed} percent {percent} from {start:?}"
+                        );
+                        if let Some(next) = state.next_path_step_to_any(start, &goals, None)
+                            && next != start
+                        {
+                            assert!(
+                                expected[cell_index(next).unwrap()] < time,
+                                "every step must lead closer to the goal"
+                            );
+                        }
                     }
                 }
             }

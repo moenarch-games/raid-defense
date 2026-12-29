@@ -1,6 +1,50 @@
 use super::*;
 
 impl GameState {
+    /// Create a building entity on `cell`, taking up a road that lies there.
+    pub(super) fn found_building(
+        &mut self,
+        kind: BuildingKind,
+        cell: Cell,
+        max_health: Option<u16>,
+    ) -> EntityId {
+        let road = self.buildings.iter().find_map(|(key, building)| {
+            (building.cell == cell && building.kind == BuildingKind::Road).then_some(key)
+        });
+        if let Some(key) = road {
+            self.buildings.remove(key);
+            self.transforms.remove(key);
+            self.alive.remove(key);
+        }
+        let entity = self.allocate_entity();
+        let key = entity_key(entity);
+        self.transforms.insert(key, Transform::at_cell(cell));
+        if let Some(maximum) = max_health {
+            self.health.insert(
+                key,
+                Health {
+                    current: maximum,
+                    maximum,
+                },
+            );
+        }
+        self.buildings.insert(key, Building { kind, cell });
+        self.invalidate_navigation();
+        entity
+    }
+
+    /// Turn a fresh building into a site that waits for `wood_required`.
+    pub(super) fn start_construction(&mut self, entity: EntityId, wood_required: u32) {
+        self.under_construction.insert(entity_key(entity), ());
+        self.storage.insert(
+            entity_key(entity),
+            ResourceStorage {
+                wood: 0,
+                wood_capacity: wood_required,
+            },
+        );
+    }
+
     pub(super) fn place_tower(
         &mut self,
         cell: Cell,
@@ -8,24 +52,11 @@ impl GameState {
     ) -> Result<Event, GameError> {
         let cost = self.check_place_tower(cell, archetype)?;
 
-        let entity = self.allocate_entity();
-        self.transforms
-            .insert(entity_key(entity), Transform::at_cell(cell));
-        self.health.insert(
-            entity_key(entity),
-            Health {
-                current: self.rules.towers.max_health,
-                maximum: self.rules.towers.max_health,
-            },
+        let entity = self.found_building(
+            BuildingKind::Tower,
+            cell,
+            Some(self.rules.towers.max_health),
         );
-        self.buildings.insert(
-            entity_key(entity),
-            Building {
-                kind: BuildingKind::Tower,
-                cell,
-            },
-        );
-        self.invalidate_navigation();
         self.towers.insert(
             entity_key(entity),
             Tower {
@@ -33,13 +64,7 @@ impl GameState {
                 level: 0,
             },
         );
-        self.storage.insert(
-            entity_key(entity),
-            ResourceStorage {
-                wood: 0,
-                wood_capacity: cost,
-            },
-        );
+        self.start_construction(entity, cost);
 
         Ok(Event::TowerConstructionStarted {
             entity,
@@ -53,24 +78,8 @@ impl GameState {
         let cost = self.check_place_sawmill(cell)?;
         let building_rules = self.rules.buildings.sawmill;
 
-        let entity = self.allocate_entity();
-        self.transforms
-            .insert(entity_key(entity), Transform::at_cell(cell));
-        self.health.insert(
-            entity_key(entity),
-            Health {
-                current: building_rules.max_health,
-                maximum: building_rules.max_health,
-            },
-        );
-        self.buildings.insert(
-            entity_key(entity),
-            Building {
-                kind: BuildingKind::Sawmill,
-                cell,
-            },
-        );
-        self.invalidate_navigation();
+        let entity =
+            self.found_building(BuildingKind::Sawmill, cell, Some(building_rules.max_health));
         // This component is the sawmill's forestry work profile. It no longer
         // advances autonomously: people perform the actual forest harvest.
         self.producers.insert(
@@ -102,24 +111,11 @@ impl GameState {
         let cost = self.check_place_storage_house(cell)?;
         let building_rules = self.rules.buildings.storage_house;
 
-        let entity = self.allocate_entity();
-        self.transforms
-            .insert(entity_key(entity), Transform::at_cell(cell));
-        self.health.insert(
-            entity_key(entity),
-            Health {
-                current: building_rules.max_health,
-                maximum: building_rules.max_health,
-            },
+        let entity = self.found_building(
+            BuildingKind::StorageHouse,
+            cell,
+            Some(building_rules.max_health),
         );
-        self.buildings.insert(
-            entity_key(entity),
-            Building {
-                kind: BuildingKind::StorageHouse,
-                cell,
-            },
-        );
-        self.invalidate_navigation();
         self.storage.insert(
             entity_key(entity),
             ResourceStorage {
@@ -141,24 +137,7 @@ impl GameState {
         let cost = self.check_place_house(cell)?;
         let house_rules = self.rules.buildings.house;
 
-        let entity = self.allocate_entity();
-        self.transforms
-            .insert(entity_key(entity), Transform::at_cell(cell));
-        self.health.insert(
-            entity_key(entity),
-            Health {
-                current: house_rules.max_health,
-                maximum: house_rules.max_health,
-            },
-        );
-        self.buildings.insert(
-            entity_key(entity),
-            Building {
-                kind: BuildingKind::House,
-                cell,
-            },
-        );
-        self.invalidate_navigation();
+        let entity = self.found_building(BuildingKind::House, cell, Some(house_rules.max_health));
         self.housing.insert(
             entity_key(entity),
             Housing {
@@ -222,6 +201,11 @@ impl GameState {
                 self.check_place_storage_house(Cell::new(x, z)).map(|_| ())
             }
             Command::PlaceHouse { x, z } => self.check_place_house(Cell::new(x, z)).map(|_| ()),
+            Command::PlaceRoad { x, z } => self.check_place_road(Cell::new(x, z)).map(|_| ()),
+            Command::PlaceGate { x, z } => self.check_place_gate(Cell::new(x, z)).map(|_| ()),
+            Command::SetGate { x, z, open } => {
+                self.check_set_gate(Cell::new(x, z), open).map(|_| ())
+            }
             Command::UpgradeTower { x, z } => self.check_upgrade_tower(Cell::new(x, z)).map(|_| ()),
             Command::SetRepairPriority { x, z, .. } => {
                 self.check_set_repair_priority(Cell::new(x, z)).map(|_| ())
@@ -302,7 +286,8 @@ impl GameState {
         Ok((next_wave, raiders))
     }
 
-    pub(super) fn validate_build_cell(&self, cell: Cell) -> Result<(), GameError> {
+    /// Whether something may be put on `cell` at all.
+    pub(super) fn validate_open_cell(&self, cell: Cell) -> Result<(), GameError> {
         if self.town_health() == 0 {
             return Err(GameError::GameOver);
         }
@@ -312,7 +297,17 @@ impl GameState {
         if is_town_cell(cell) || Edge::ALL.into_iter().any(|edge| edge.spawn_cell() == cell) {
             return Err(GameError::ProtectedCell);
         }
-        if self.cell_has_building(cell) || self.unit_uses_cell(cell) {
+        Ok(())
+    }
+
+    /// Whether a building may stand on `cell`. It may replace a road.
+    pub(super) fn validate_build_cell(&self, cell: Cell) -> Result<(), GameError> {
+        self.validate_open_cell(cell)?;
+        let occupied = self
+            .buildings
+            .iter()
+            .any(|(_, building)| building.cell == cell && building.kind != BuildingKind::Road);
+        if occupied || self.unit_uses_cell(cell) {
             return Err(GameError::CellOccupied);
         }
         Ok(())
@@ -541,6 +536,7 @@ impl GameState {
             wood_picked_up: report.wood_picked_up,
             wood_delivered: report.wood_delivered,
             towers_completed: report.towers_completed,
+            buildings_completed: report.buildings_completed,
             wood_stolen: report.wood_stolen,
             wood_escaped: report.wood_escaped,
             wood_dropped: report.wood_dropped,

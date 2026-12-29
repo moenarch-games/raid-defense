@@ -35,6 +35,8 @@ impl GameState {
             producers: SparseMap::new(),
             loot: SparseMap::new(),
             housing: SparseMap::new(),
+            under_construction: SparseMap::new(),
+            gates: SparseMap::new(),
             repair_priorities: SparseMap::new(),
             people: SparseMap::new(),
             work_ticks: SparseMap::new(),
@@ -220,6 +222,9 @@ impl GameState {
             Command::PlaceSawmill { x, z } => self.place_sawmill(Cell::new(x, z)),
             Command::PlaceStorageHouse { x, z } => self.place_storage_house(Cell::new(x, z)),
             Command::PlaceHouse { x, z } => self.place_house(Cell::new(x, z)),
+            Command::PlaceRoad { x, z } => self.place_road(Cell::new(x, z)),
+            Command::PlaceGate { x, z } => self.place_gate(Cell::new(x, z)),
+            Command::SetGate { x, z, open } => self.set_gate(Cell::new(x, z), open),
             Command::UpgradeTower { x, z } => self.upgrade_tower(Cell::new(x, z)),
             Command::SetRepairPriority { x, z, priority } => {
                 self.set_repair_priority(Cell::new(x, z), priority)
@@ -287,6 +292,8 @@ impl GameState {
                     EntityKind::Raider => 7,
                     EntityKind::Projectile => 8,
                     EntityKind::Loot => 9,
+                    EntityKind::Road => 10,
+                    EntityKind::Gate => 11,
                 },
             );
             feed_i32(&mut hash, entity.x_milli);
@@ -380,6 +387,8 @@ impl GameState {
                 feed_byte(&mut hash, 0);
             }
 
+            feed_byte(&mut hash, u8::from(self.is_under_construction(entity.id)));
+            feed_byte(&mut hash, entity.gate_open.map_or(2, u8::from));
             feed_byte(
                 &mut hash,
                 repair_priority_code(self.repair_priority(entity.id)),

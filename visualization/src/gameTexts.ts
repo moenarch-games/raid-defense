@@ -10,7 +10,15 @@ const en = {
   building: {
     arrow: { name: "Arrow tower", purpose: "Shoots fast at raiders close by. Best against light raiders." },
     cannon: { name: "Cannon tower", purpose: "Shoots slowly and reaches farther. Best against armored raiders." },
+    gate: {
+      name: "Gate",
+      purpose: "Open it for your workers, close it to send raiders another way. It cannot be moved during a raid.",
+    },
     house: { name: "House", purpose: "Brings more workers." },
+    road: {
+      name: "Road",
+      purpose: "Everyone walks faster on it, raiders too. Place as many tiles as you like, then cancel.",
+    },
     sawmill: {
       name: "Sawmill",
       purpose: "Workers bring wood here from the forests, then carry it into storage.",
@@ -49,12 +57,15 @@ const en = {
   error: {
     cell_occupied: "That tile is taken by a forest, a building or someone walking on it.",
     game_over: "The Town Hall has fallen.",
+    gate_locked: "Gates cannot be moved while a raid is running.",
+    gate_seals_route: "Closing this gate would leave raiders or workers without a way. It stays open.",
     house_locked: "Houses are still locked. They unlock after more raids.",
     insufficient_wood: "There is not enough stored wood for that.",
     invalid_command_json: "That did not work.",
     max_tower_level: "That tower already has the highest level.",
     no_building: "There is no building on that tile that could be repaired.",
     no_forest_in_range: "Workers cannot reach a forest with wood from there.",
+    no_gate: "There is no finished gate on that tile.",
     no_tower: "There is no finished tower on that tile.",
     out_of_bounds: "That tile is outside the map.",
     path_blocked:
@@ -67,10 +78,14 @@ const en = {
   },
   event: {
     done: "Done.",
+    gateClosed: "Gate closed. Everyone takes another way now.",
+    gateOpened: "Gate opened.",
+    gateStarted: "Gate started at {{x}}, {{z}}. Workers must haul {{wood}} wood to the site.",
     houseBuilt:
       "House built at {{x}}, {{z}}. {{people}} people arrived; capacity is now {{capacity}}.",
     nothing: "Nothing new.",
     repairPriority: "Repairs of this building: {{priority}}.",
+    roadBuilt: "Road built at {{x}}, {{z}}. Choose the next tile, or cancel.",
     sawmillBuilt:
       "Sawmill built at {{x}}, {{z}}. People now gather wood from forests, carry it to the sawmill, then haul the mill stock into settlement storage.",
     storageHouseBuilt: "Storage house built at {{x}}, {{z}} with capacity for {{capacity}} wood.",
@@ -95,6 +110,13 @@ const en = {
     ready:
       "Choose a building below, then the tile to put it on. Drag turns the view; scroll or pinch zooms.",
     startFailed: "{{detail}}",
+  },
+  gate: {
+    close: "Close gate",
+    isClosed: "closed",
+    isOpen: "open",
+    locked: "locked during the raid",
+    open: "Open gate",
   },
   houses: {
     locked: "Houses unlock after {{needed}} completed waves ({{completed}}/{{needed}})",
@@ -152,7 +174,7 @@ const en = {
   },
   status: {
     building: "Building",
-    buildingHint: "Towers still waiting for wood",
+    buildingHint: "Towers and gates still waiting for wood",
     cleared: "Cleared",
     clearedHint: "Raids you have held off",
     cycle: "Cycle",
@@ -179,6 +201,8 @@ const en = {
   },
   tick: {
     buildingDamage: "{{count}} damage to buildings",
+    buildingsCompleted_one: "{{count}} building completed",
+    buildingsCompleted_other: "{{count}} buildings completed",
     buildingsDestroyed_one: "{{count}} building destroyed",
     buildingsDestroyed_other: "{{count}} buildings destroyed",
     healthRepaired: "{{count}} health repaired",
@@ -198,10 +222,14 @@ const en = {
   tile: {
     empty: "Empty tile",
     forest: "Forest · {{stored}}/{{capacity}} wood · grows back after it is used up",
+    gateClosed: "Gate · closed, nobody gets through",
+    gateOpen: "Gate · open, everyone gets through",
+    gateSite: "Gate construction · {{stored}}/{{capacity}} wood delivered",
     house: "House · +{{capacity}} population capacity · {{inside}} inside",
     loot: "Dropped loot · {{stored}} wood · workers fetch it by day",
     none: "No tile selected",
     placing: "Placing {{building}} · choose a tile on the battlefield",
+    road: "Road · everyone walks at {{percent}}% speed",
     sawmill: "Sawmill · gathered wood waiting {{stored}}/{{capacity}}",
     storageHouse: "Storage house · {{stored}}/{{capacity}} wood",
     tower: "{{tower}} · level {{level}} · {{damage}} damage",
@@ -234,7 +262,15 @@ const de: typeof en = {
       name: "Kanonenturm",
       purpose: "Schießt langsam und reicht weiter. Gut gegen gepanzerte Plünderer.",
     },
+    gate: {
+      name: "Tor",
+      purpose: "Öffne es für deine Arbeiter, schließe es, um Plünderer umzuleiten. Während eines Überfalls lässt es sich nicht bewegen.",
+    },
     house: { name: "Wohnhaus", purpose: "Bringt mehr Arbeiter." },
+    road: {
+      name: "Straße",
+      purpose: "Darauf laufen alle schneller, auch Plünderer. Setze so viele Felder, wie du willst, und brich dann ab.",
+    },
     sawmill: {
       name: "Sägewerk",
       purpose: "Arbeiter bringen Holz aus den Wäldern hierher und tragen es dann ins Lager.",
@@ -274,12 +310,15 @@ const de: typeof en = {
   error: {
     cell_occupied: "Auf diesem Feld steht ein Wald oder Gebäude, oder jemand läuft gerade darüber.",
     game_over: "Das Rathaus ist gefallen.",
+    gate_locked: "Während eines Überfalls lassen sich Tore nicht bewegen.",
+    gate_seals_route: "Mit diesem Tor wäre der letzte Weg für Plünderer oder Arbeiter zu. Es bleibt offen.",
     house_locked: "Wohnhäuser sind noch gesperrt. Du bekommst sie nach weiteren Überfällen.",
     insufficient_wood: "Dafür ist nicht genug Holz im Lager.",
     invalid_command_json: "Das hat nicht geklappt.",
     max_tower_level: "Dieser Turm hat schon die höchste Stufe.",
     no_building: "Auf diesem Feld steht kein Gebäude, das man reparieren könnte.",
     no_forest_in_range: "Von dort erreichen Arbeiter keinen Wald mit Holz.",
+    no_gate: "Auf diesem Feld steht kein fertiges Tor.",
     no_tower: "Auf diesem Feld steht kein fertiger Turm.",
     out_of_bounds: "Dieses Feld liegt außerhalb der Karte.",
     path_blocked:
@@ -292,10 +331,14 @@ const de: typeof en = {
   },
   event: {
     done: "Erledigt.",
+    gateClosed: "Tor geschlossen. Alle nehmen jetzt einen anderen Weg.",
+    gateOpened: "Tor geöffnet.",
+    gateStarted: "Baustelle für ein Tor auf {{x}}, {{z}}. Arbeiter müssen {{wood}} Holz dorthin tragen.",
     houseBuilt:
       "Wohnhaus auf {{x}}, {{z}} gebaut. {{people}} Leute sind eingezogen, jetzt ist Platz für {{capacity}}.",
     nothing: "Nichts Neues.",
     repairPriority: "Reparatur dieses Gebäudes: {{priority}}.",
+    roadBuilt: "Straße auf {{x}}, {{z}} gebaut. Wähle das nächste Feld oder brich ab.",
     sawmillBuilt:
       "Sägewerk auf {{x}}, {{z}} gebaut. Arbeiter holen jetzt Holz aus den Wäldern, bringen es zum Sägewerk und tragen es dann ins Lager.",
     storageHouseBuilt: "Lagerhaus auf {{x}}, {{z}} gebaut, mit Platz für {{capacity}} Holz.",
@@ -320,6 +363,13 @@ const de: typeof en = {
     ready:
       "Wähle unten ein Gebäude und dann das Feld dafür. Ziehen dreht die Ansicht, Mausrad oder zwei Finger zoomen.",
     startFailed: "{{detail}}",
+  },
+  gate: {
+    close: "Tor schließen",
+    isClosed: "geschlossen",
+    isOpen: "offen",
+    locked: "gesperrt bis nach dem Überfall",
+    open: "Tor öffnen",
   },
   houses: {
     locked: "Wohnhäuser nach {{needed}} abgewehrten Wellen ({{completed}}/{{needed}})",
@@ -377,7 +427,7 @@ const de: typeof en = {
   },
   status: {
     building: "Im Bau",
-    buildingHint: "Türme, die noch auf Holz warten",
+    buildingHint: "Türme und Tore, die noch auf Holz warten",
     cleared: "Abgewehrt",
     clearedHint: "Überfälle, die du abgewehrt hast",
     cycle: "Ablauf",
@@ -404,6 +454,8 @@ const de: typeof en = {
   },
   tick: {
     buildingDamage: "{{count}} Schaden an Gebäuden",
+    buildingsCompleted_one: "{{count}} Gebäude fertig",
+    buildingsCompleted_other: "{{count}} Gebäude fertig",
     buildingsDestroyed_one: "{{count}} Gebäude zerstört",
     buildingsDestroyed_other: "{{count}} Gebäude zerstört",
     healthRepaired: "{{count}} Gesundheit repariert",
@@ -423,10 +475,14 @@ const de: typeof en = {
   tile: {
     empty: "Leeres Feld",
     forest: "Wald · {{stored}}/{{capacity}} Holz · wächst nach, wenn er leer ist",
+    gateClosed: "Tor · geschlossen, niemand kommt durch",
+    gateOpen: "Tor · offen, alle kommen durch",
+    gateSite: "Baustelle: Tor · {{stored}}/{{capacity}} Holz angeliefert",
     house: "Wohnhaus · Platz für {{capacity}} weitere Leute · {{inside}} darin",
     loot: "Fallen gelassene Beute · {{stored}} Holz · Arbeiter holen sie am Tag",
     none: "Kein Feld ausgewählt",
     placing: "{{building}} bauen · wähle ein Feld auf dem Spielfeld",
+    road: "Straße · alle laufen mit {{percent}} % Tempo",
     sawmill: "Sägewerk · {{stored}}/{{capacity}} Holz liegt bereit",
     storageHouse: "Lagerhaus · {{stored}}/{{capacity}} Holz",
     tower: "{{tower}} · Stufe {{level}} · {{damage}} Schaden",

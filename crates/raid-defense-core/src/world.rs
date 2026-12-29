@@ -359,14 +359,19 @@ impl GameState {
         self.storage_goal_cells(entity, None).contains(&cell)
     }
 
+    /// Unfinished buildings in placement order.
     pub(super) fn construction_sites(&self) -> Vec<EntityId> {
         let mut sites = self
-            .towers
-            .iter()
-            .filter_map(|(key, tower)| (tower.level == 0).then_some(key_entity(key)))
+            .under_construction
+            .keys()
+            .map(key_entity)
             .collect::<Vec<_>>();
         sites.sort_unstable();
         sites
+    }
+
+    pub(super) fn is_under_construction(&self, entity: EntityId) -> bool {
+        self.under_construction.get(entity_key(entity)).is_some()
     }
 
     pub(super) fn construction_remaining(&self, site: EntityId) -> u32 {
@@ -380,28 +385,27 @@ impl GameState {
         u16::try_from(stored).unwrap_or(u16::MAX)
     }
 
-    pub(super) fn complete_construction_if_ready(&mut self, site: EntityId) -> bool {
-        let ready = self
-            .storage
-            .get(entity_key(site))
-            .is_some_and(|storage| storage.wood >= storage.wood_capacity);
-        if !ready {
-            return false;
+    /// Put a building to work once all its wood has arrived.
+    pub(super) fn complete_construction_if_ready(
+        &mut self,
+        site: EntityId,
+        report: &mut TickReport,
+    ) {
+        let key = entity_key(site);
+        if !self.is_under_construction(site) || self.construction_remaining(site) > 0 {
+            return;
         }
-        let Some(mut tower) = self.towers.get(entity_key(site)).copied() else {
-            return false;
-        };
-        if tower.level != 0 {
-            return false;
+        self.under_construction.remove(key);
+        self.storage.remove(key);
+        if let Some(mut tower) = self.towers.get(key).copied() {
+            tower.level = 1;
+            self.towers.insert(key, tower);
+            self.attacks
+                .insert(key, attack_for(self.rules, tower.archetype, 1, 0));
+            report.towers_completed = report.towers_completed.saturating_add(1);
+        } else {
+            report.buildings_completed = report.buildings_completed.saturating_add(1);
         }
-        tower.level = 1;
-        self.towers.insert(entity_key(site), tower);
-        self.storage.remove(entity_key(site));
-        self.attacks.insert(
-            entity_key(site),
-            attack_for(self.rules, tower.archetype, 1, 0),
-        );
-        true
     }
 
     pub(super) fn adjacent_walkable_cells(
@@ -418,7 +422,7 @@ impl GameState {
         &self,
         starts: &[Cell],
         goals: &[Cell],
-    ) -> Option<u16> {
+    ) -> Option<u32> {
         starts
             .iter()
             .filter_map(|start| self.path_distance_to_any(*start, goals, None))

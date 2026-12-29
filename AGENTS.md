@@ -97,6 +97,9 @@
 
 - Building placement happens on the authoritative grid.
 - Buildings may shape routes but must not remove all valid routes from any active spawn or moving raider to the Town Hall.
+- Roads (`BuildingKind::Road`) speed up workers and raiders alike and block nobody. Routes minimize travel time, not steps; the speed ratio comes from `GameRules`. A building may replace a road.
+- Gates are built like towers and start open. The player moves them by day and during the rally; from the first scheduled raider until the raid is over they are frozen, including gaps without live raiders. Nothing moves a gate automatically. Closing one is rejected when it would leave an entrance, an active raider, or required worker logistics without a way.
+- Which cells block and which are roads is decided once per building change in the retained `Terrain`. Ask it instead of scanning buildings.
 - Spawn gates and Town Hall cells are protected from ordinary building placement.
 - Browser path previews, range displays, logistics displays, economy projections, and help/wiki text are advisory presentation; Rust remains authoritative for legality, production, transfer, spending, theft, movement, construction, and combat.
 

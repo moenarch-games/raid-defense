@@ -1,8 +1,8 @@
 use crate::rules::{
-    ArmorClass, BuildingRules, CycleRules, DamageEffectiveness, EconomyRules, GameRules,
-    HouseRules, PopulationRules, RaidRules, RaiderArchetypeRules, RepairRules, SawmillRules,
-    StorageHouseRules, TowerArchetypeRules, TowerLevelRules, TowerRules, TownHallRules,
-    WavePlanRules,
+    ArmorClass, BuildingRules, CycleRules, DamageEffectiveness, EconomyRules, GameRules, GateRules,
+    HouseRules, PopulationRules, RaidRules, RaiderArchetypeRules, RepairRules, RoadRules,
+    SawmillRules, StorageHouseRules, TowerArchetypeRules, TowerLevelRules, TowerRules,
+    TownHallRules, WavePlanRules,
 };
 
 /// The standard Raid Defense balance profile.
@@ -45,6 +45,14 @@ pub const STANDARD_RULES: GameRules = GameRules {
             unlock_completed_waves: 10,
             population_capacity: 2,
             people_added: 2,
+        },
+        road: RoadRules {
+            wood_cost: 2,
+            speed_percent: 160,
+        },
+        gate: GateRules {
+            wood_cost: 20,
+            max_health: 120,
         },
     },
     towers: TowerRules {

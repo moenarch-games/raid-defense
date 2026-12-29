@@ -291,8 +291,8 @@ fn logistics_fixture_preserves_baseline_gameplay() {
     );
 }
 
-const LOGISTICS_SMALL_BASELINE: (u64, u64) = (0xa365_bd9f_771a_f86a, 0x724a_a97d_0545_c2e6);
-const LOGISTICS_LARGE_BASELINE: (u64, u64) = (0x281b_5424_9552_93fa, 0x747d_4e4f_e4c5_e4cb);
+const LOGISTICS_SMALL_BASELINE: (u64, u64) = (0xca48_f513_606b_23fd, 0xdea3_279b_d364_7cf7);
+const LOGISTICS_LARGE_BASELINE: (u64, u64) = (0x6672_b157_e10b_202d, 0x98e4_d05b_c339_bec8);
 const LOGISTICS_BASELINE_ASSIGNMENTS: (u64, u64) = (320, 288);
 
 #[test]
@@ -319,7 +319,7 @@ fn standard_profile_worker_trace_preserves_baseline_gameplay() {
     assert_eq!((state.checksum(), digest), STANDARD_CREW_BASELINE);
 }
 
-const STANDARD_CREW_BASELINE: (u64, u64) = (0xdeda_b3a8_aac6_c544, 0x8ee0_861a_e8e9_37d6);
+const STANDARD_CREW_BASELINE: (u64, u64) = (0x1a2d_4fcd_0501_86d0, 0x66f1_250c_b11e_e1e6);
 
 // ---------------------------------------------------------------------------
 // Tower targeting: fixed NON-EMPTY local candidate set, growing distant raiders
@@ -574,5 +574,5 @@ fn in_range_targeting_fixture_preserves_baseline_gameplay() {
     );
 }
 
-const TARGETING_SMALL_BASELINE_CHECKSUM: u64 = 0x854c_6900_4658_6de3;
-const TARGETING_LARGE_BASELINE_CHECKSUM: u64 = 0x33b9_cfde_f0b6_7ea3;
+const TARGETING_SMALL_BASELINE_CHECKSUM: u64 = 0x03c1_f4c0_9845_efe7;
+const TARGETING_LARGE_BASELINE_CHECKSUM: u64 = 0x7aba_53c6_b3b3_8712;

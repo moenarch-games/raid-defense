@@ -11,7 +11,7 @@ use raid_defense_core::{
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
-const CONTRACT_VERSION: u8 = 13;
+const CONTRACT_VERSION: u8 = 14;
 
 #[wasm_bindgen]
 pub struct RaidDefenseGame {
@@ -584,6 +584,19 @@ enum CommandDto {
         x: i16,
         z: i16,
     },
+    PlaceRoad {
+        x: i16,
+        z: i16,
+    },
+    PlaceGate {
+        x: i16,
+        z: i16,
+    },
+    SetGate {
+        x: i16,
+        z: i16,
+        open: bool,
+    },
     UpgradeTower {
         x: i16,
         z: i16,
@@ -608,6 +621,9 @@ impl From<CommandDto> for Command {
             CommandDto::PlaceSawmill { x, z } => Self::PlaceSawmill { x, z },
             CommandDto::PlaceStorageHouse { x, z } => Self::PlaceStorageHouse { x, z },
             CommandDto::PlaceHouse { x, z } => Self::PlaceHouse { x, z },
+            CommandDto::PlaceRoad { x, z } => Self::PlaceRoad { x, z },
+            CommandDto::PlaceGate { x, z } => Self::PlaceGate { x, z },
+            CommandDto::SetGate { x, z, open } => Self::SetGate { x, z, open },
             CommandDto::UpgradeTower { x, z } => Self::UpgradeTower { x, z },
             CommandDto::SetRepairPriority { x, z, priority } => Self::SetRepairPriority {
                 x,
@@ -661,6 +677,20 @@ enum EventDto {
         people_added: u16,
         population_capacity: u16,
     },
+    RoadBuilt {
+        entity: u32,
+        cell: CellDto,
+        wood_cost: u32,
+    },
+    GateConstructionStarted {
+        entity: u32,
+        cell: CellDto,
+        wood_required: u32,
+    },
+    GateSet {
+        entity: u32,
+        open: bool,
+    },
     TowerUpgraded {
         entity: u32,
         archetype: &'static str,
@@ -685,6 +715,7 @@ enum EventDto {
         wood_picked_up: u16,
         wood_delivered: u16,
         towers_completed: u16,
+        buildings_completed: u16,
         wood_stolen: u16,
         wood_escaped: u16,
         wood_dropped: u16,
@@ -745,6 +776,25 @@ impl From<Event> for EventDto {
                 people_added,
                 population_capacity,
             },
+            Event::RoadBuilt {
+                entity,
+                cell,
+                wood_cost,
+            } => Self::RoadBuilt {
+                entity,
+                cell: CellDto::from(cell),
+                wood_cost,
+            },
+            Event::GateConstructionStarted {
+                entity,
+                cell,
+                wood_required,
+            } => Self::GateConstructionStarted {
+                entity,
+                cell: CellDto::from(cell),
+                wood_required,
+            },
+            Event::GateSet { entity, open } => Self::GateSet { entity, open },
             Event::TowerUpgraded {
                 entity,
                 archetype,
@@ -778,6 +828,7 @@ impl From<Event> for EventDto {
                 wood_picked_up,
                 wood_delivered,
                 towers_completed,
+                buildings_completed,
                 wood_stolen,
                 wood_escaped,
                 wood_dropped,
@@ -797,6 +848,7 @@ impl From<Event> for EventDto {
                 wood_picked_up,
                 wood_delivered,
                 towers_completed,
+                buildings_completed,
                 wood_stolen,
                 wood_escaped,
                 wood_dropped,
@@ -874,6 +926,9 @@ struct SnapshotDto {
     house_cost: u32,
     house_unlock_completed_waves: u32,
     house_population_capacity: u16,
+    road_cost: u32,
+    road_speed_percent: u16,
+    gate_cost: u32,
     person_carry_capacity: u16,
     raid_rally_ticks: u16,
     automatic_raids: bool,
@@ -925,6 +980,9 @@ impl From<&GameState> for SnapshotDto {
             house_cost: rules.buildings.house.wood_cost,
             house_unlock_completed_waves: rules.buildings.house.unlock_completed_waves,
             house_population_capacity: rules.buildings.house.population_capacity,
+            road_cost: rules.buildings.road.wood_cost,
+            road_speed_percent: rules.buildings.road.speed_percent,
+            gate_cost: rules.buildings.gate.wood_cost,
             person_carry_capacity: rules.population.carry_capacity,
             raid_rally_ticks: rules.cycle.raid_rally_ticks,
             automatic_raids: rules.cycle.automatic_raids,
@@ -982,6 +1040,8 @@ struct EntityDto {
     production_interval_ticks: u16,
     production_progress_ticks: u16,
     housing_capacity: u16,
+    under_construction: bool,
+    gate_open: Option<bool>,
     repair_priority: Option<RepairPriorityDto>,
     /// Wood that still has to be worked in until the building is whole.
     repair_wood_needed: u32,
@@ -1006,6 +1066,8 @@ impl From<raid_defense_core::EntitySnapshot> for EntityDto {
                 EntityKind::Raider => "raider",
                 EntityKind::Projectile => "projectile",
                 EntityKind::Loot => "loot",
+                EntityKind::Road => "road",
+                EntityKind::Gate => "gate",
             },
             x_milli: entity.x_milli,
             z_milli: entity.z_milli,
@@ -1027,6 +1089,8 @@ impl From<raid_defense_core::EntitySnapshot> for EntityDto {
             production_interval_ticks: entity.production_interval_ticks,
             production_progress_ticks: entity.production_progress_ticks,
             housing_capacity: entity.housing_capacity,
+            under_construction: entity.under_construction,
+            gate_open: entity.gate_open,
             repair_priority: entity.repair_priority.map(Into::into),
             repair_wood_needed: entity.repair_wood_needed,
             person_state: entity.person_state.map(person_state_label),
@@ -1142,6 +1206,9 @@ const fn error_code(error: GameError) -> &'static str {
         GameError::HouseLocked => "house_locked",
         GameError::NoTower => "no_tower",
         GameError::NoBuilding => "no_building",
+        GameError::NoGate => "no_gate",
+        GameError::GateLocked => "gate_locked",
+        GameError::GateSealsRoute => "gate_seals_route",
         GameError::MaxTowerLevel => "max_tower_level",
         GameError::RaidersStillActive => "raiders_still_active",
         GameError::ScenarioComplete => "scenario_complete",
