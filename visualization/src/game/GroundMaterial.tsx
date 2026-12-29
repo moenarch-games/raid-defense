@@ -8,15 +8,34 @@ import { kitUrl } from "./kitUrl";
 
 // The ground of the battlefield: soil relief from asset-tooling's pinned `surface-detail` kit over
 // the plain tile colors, which keep saying what a tile is. The relief runs on across tiles, so the
-// grid does not look stamped. Without the kit the tiles stay smooth.
+// ground does not look stamped; a fine line keeps the tiles apart for building. Without the kit
+// the tiles stay smooth.
 
 const URL = kitUrl(ground.release, ground.files[0]);
 /** Tiles that one repeat of the relief covers. It is far larger than life, for the far camera. */
 const REPEAT_TILES = 3;
-const STRENGTH = new Vector2(1.1, 1.1);
+const STRENGTH = new Vector2(0.42, 0.42);
 
-/** Take the place in the relief from the world instead of from each tile's own corners. */
-const continueAcrossTiles: MeshStandardMaterial["onBeforeCompile"] = (shader) => {
+/** Draws the line between tiles, wider on screen the nearer the camera is but never coarse. */
+const withTileLines: MeshStandardMaterial["onBeforeCompile"] = (shader) => {
+  shader.vertexShader = shader.vertexShader
+    .replace("#include <common>", "#include <common>\nvarying vec2 vTile;")
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\nvTile = position.xz;");
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <common>", "#include <common>\nvarying vec2 vTile;")
+    .replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+      vec2 fromEdge = 0.5 - abs(vTile);
+      float edge = min(fromEdge.x, fromEdge.y);
+      float soft = fwidth(edge) + 0.004;
+      diffuseColor.rgb *= 1.0 - 0.17 * (1.0 - smoothstep(0.012, 0.012 + soft, edge));`,
+    );
+};
+
+/** Also takes the place in the relief from the world instead of from each tile's own corners. */
+const withRelief: MeshStandardMaterial["onBeforeCompile"] = (shader, renderer) => {
+  withTileLines(shader, renderer);
   shader.vertexShader = shader.vertexShader.replace(
     "#include <uv_vertex>",
     `#include <uv_vertex>
@@ -33,16 +52,16 @@ function SoilMaterial() {
   relief.wrapT = RepeatWrapping;
   return (
     <meshStandardMaterial
-      roughness={0.92}
+      roughness={0.95}
       normalMap={relief}
       normalScale={STRENGTH}
-      onBeforeCompile={continueAcrossTiles}
+      onBeforeCompile={withRelief}
     />
   );
 }
 
 export function GroundMaterial() {
-  const smooth = <meshStandardMaterial roughness={0.92} />;
+  const smooth = <meshStandardMaterial roughness={0.95} onBeforeCompile={withTileLines} />;
   return (
     <KitBoundary fallback={smooth}>
       <Suspense fallback={smooth}>

@@ -158,8 +158,11 @@ button:disabled {
 
 .town-health {
   position: absolute;
-  left: 20px;
-  top: 18px;
+  left: 12px;
+  top: 12px;
+  border-radius: 4px;
+  padding: 10px 12px;
+  background: rgb(13 18 13 / 76%);
   min-width: 205px;
   display: grid;
   gap: 6px;
@@ -182,8 +185,11 @@ button:disabled {
 
 .scenario-objectives {
   position: absolute;
-  left: 20px;
+  left: 12px;
   top: 146px;
+  border-radius: 4px;
+  padding: 9px 12px;
+  background: rgb(13 18 13 / 76%);
   max-width: 235px;
   color: #ddd7c7;
   pointer-events: none;

@@ -46,7 +46,7 @@ crates/raid-defense-wasm
                  |
                  v
 visualization/
-        3D rendering + player input only
+        3D rendering + player input only; `src/game/world/` draws the living battlefield
 ```
 
 `raid-defense-core` is the sole game authority. The browser and headless simulator never recompute production, carrier assignments, cargo transfers, construction completion, housing unlocks, day/night transitions, path legality, combat, or theft. They only submit normal commands and observe authoritative state/events.

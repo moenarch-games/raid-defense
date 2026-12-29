@@ -9,13 +9,13 @@ import { isTownCell, regionAt, townHall } from "./viewModel";
 // say what a tile is: protected, occupied, selected, or part of land that is not secured.
 
 const COLORS = {
-  open: "#263129",
-  occupied: "#3f372e",
-  protected: "#384238",
-  selected: "#d1af63",
-  unknown: "#0f1411",
-  discovered: "#22303a",
-  lost: "#3a2424",
+  open: "#7f9f52",
+  occupied: "#9a8a5c",
+  protected: "#a9a873",
+  selected: "#ffd257",
+  unknown: "#2c4433",
+  discovered: "#7d938c",
+  lost: "#8f5f50",
 } as const;
 
 /** Pointer travel in pixels up to which a press counts as a tap and not as turning the view. */
@@ -66,6 +66,37 @@ function useTileColor({ snapshot, occupied, selected }: GroundProps) {
   };
 }
 
+/** Grass is not one green: patches of a few tiles are a little lighter or drier. */
+function patch({ x, z }: CellView) {
+  const wide = Math.sin(x * 0.55 + z * 0.31) * Math.sin(z * 0.47 - x * 0.19 + 1.7);
+  const fine = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+  return 1 + wide * 0.07 + (fine - Math.floor(fine) - 0.5) * 0.045;
+}
+
+/** A frame around the selected tile, or around the whole Town Hall: the building hides its tile. */
+function Selection({ snapshot, position, selected }: GroundProps) {
+  if (!selected) return null;
+  const town = townHall(snapshot)?.cell;
+  const hall = town !== undefined && isTownCell(selected, town);
+  const cell = hall ? town : selected;
+  const half = hall ? 1.5 : 0.5;
+  const [x, z] = position({ x: cell.x + 0.5, z: cell.z + 0.5 });
+  return (
+    <group position={[x, 0.05, z]}>
+      {[-half, half].flatMap((side) => [
+        <mesh key={`x${side}`} position={[side, 0, 0]} raycast={() => undefined}>
+          <boxGeometry args={[0.07, 0.05, half * 2 + 0.07]} />
+          <meshBasicMaterial color={COLORS.selected} />
+        </mesh>,
+        <mesh key={`z${side}`} position={[0, 0, side]} raycast={() => undefined}>
+          <boxGeometry args={[half * 2 + 0.07, 0.05, 0.07]} />
+          <meshBasicMaterial color={COLORS.selected} />
+        </mesh>,
+      ])}
+    </group>
+  );
+}
+
 export function Ground(props: GroundProps) {
   const { snapshot, position, onHoverCell, onActivateCell } = props;
   const mesh = useRef<InstancedMesh>(null);
@@ -91,7 +122,9 @@ export function Ground(props: GroundProps) {
     const tiles = mesh.current;
     if (!tiles) return;
     const color = new Color();
-    colors.forEach((name, index) => tiles.setColorAt(index, color.set(COLORS[name])));
+    colors.forEach((name, index) => {
+      tiles.setColorAt(index, color.set(COLORS[name]).multiplyScalar(patch(cells[index])));
+    });
     if (tiles.instanceColor) tiles.instanceColor.needsUpdate = true;
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- the signature captures every color
   }, [cells, signature]);
@@ -102,22 +135,30 @@ export function Ground(props: GroundProps) {
   };
 
   return (
-    <instancedMesh
-      key={cells.length}
-      ref={mesh}
-      args={[undefined, undefined, cells.length]}
-      onPointerMove={(event) => {
-        const cell = cellOf(event);
-        if (cell) onHoverCell(cell);
-      }}
-      onClick={(event) => {
-        const cell = cellOf(event);
-        if (cell && event.delta <= TAP_DISTANCE) onActivateCell(cell);
-      }}
-      receiveShadow
-    >
-      <boxGeometry args={[0.94, 0.12, 0.94]} />
-      <GroundMaterial />
-    </instancedMesh>
+    <>
+      <instancedMesh
+        key={cells.length}
+        ref={mesh}
+        args={[undefined, undefined, cells.length]}
+        onPointerMove={(event) => {
+          const cell = cellOf(event);
+          if (cell) onHoverCell(cell);
+        }}
+        onClick={(event) => {
+          const cell = cellOf(event);
+          if (cell && event.delta <= TAP_DISTANCE) onActivateCell(cell);
+        }}
+        receiveShadow
+      >
+        <boxGeometry args={[1, 0.12, 1]} />
+        <GroundMaterial />
+      </instancedMesh>
+      <Selection {...props} />
+      {/* The wood around the map stands on ground of its own, which nobody can select. */}
+      <mesh position={[0, -0.1, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => undefined}>
+        <planeGeometry args={[160, 160]} />
+        <meshLambertMaterial color="#6d8f47" />
+      </mesh>
+    </>
   );
 }

@@ -1,12 +1,13 @@
 import { useGLTF } from "@react-three/drei";
 import { Component, Suspense, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { useThree } from "@react-three/fiber";
 import { type InstancedMesh, Matrix4, type Mesh, type Object3D } from "three";
 
 // Draws scenery tiles from asset-tooling's pinned kits (#37), such as forests and rocks. Each
 // primitive of a model is one InstancedMesh shared by all tiles that show the model, so the draw
 // count is bounded by the kit, not by the number of tiles: the simulation clock runs on the main
-// thread, and per-tile draws slowed it on software-GL runners. Tiles cast no shadow for the same
-// reason (the shadow pass doubled their cost). While a kit loads, or when it was not staged
+// thread, and per-tile draws slowed it on software-GL runners. The shadow map is drawn only when a
+// tile or a building changes, not in every frame. While a kit loads, or when it was not staged
 // (`bun run assets`), the caller's fallback is shown.
 
 export type KitTile = {
@@ -55,6 +56,7 @@ function PartInstances({
   capacity: number;
 }) {
   const ref = useRef<InstancedMesh>(null);
+  const gl = useThree((state) => state.gl);
   useLayoutEffect(() => {
     const instances = ref.current;
     if (!instances) return;
@@ -71,12 +73,14 @@ function PartInstances({
     instances.count = tiles.length;
     instances.instanceMatrix.needsUpdate = true;
     instances.computeBoundingSphere();
-  }, [part, tiles]);
+    gl.shadowMap.needsUpdate = true;
+  }, [gl, part, tiles]);
   return (
     <instancedMesh
       ref={ref}
       args={[part.mesh.geometry, part.mesh.material, capacity]}
       frustumCulled={false}
+      castShadow
     />
   );
 }
@@ -89,7 +93,12 @@ function KitInstances({ urls, tiles }: { urls: string[]; tiles: KitTile[] }) {
     const shown = tiles.filter((tile) => tile.url === url);
     if (shown.length === 0) return null;
     return models[index].map((part, partIndex) => (
-      <PartInstances key={`${url}:${partIndex}:${capacity}`} part={part} tiles={shown} capacity={capacity} />
+      <PartInstances
+        key={`${url}:${partIndex}:${capacity}`}
+        part={part}
+        tiles={shown}
+        capacity={capacity}
+      />
     ));
   });
 }

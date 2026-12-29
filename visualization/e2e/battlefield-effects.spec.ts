@@ -98,6 +98,9 @@ test("the running game reuses its artwork and shaders", async ({ page }) => {
   });
   await openBusySettlement(page);
   await expect.poll(() => started(page), { timeout: 60_000 }).toBeGreaterThan(1);
+  // The kits come one after the other; only then the game has everything it draws.
+  await expect(canvas(page)).toHaveAttribute("data-people", "ready", { timeout: 60_000 });
+  await page.waitForTimeout(1_000);
   const work = () => page.evaluate(() => (window as unknown as { graphicsWork: number }).graphicsWork);
   const [before, tick] = [await work(), await started(page)];
   await expect.poll(() => started(page), { timeout: 60_000 }).toBeGreaterThan(tick + 1);
