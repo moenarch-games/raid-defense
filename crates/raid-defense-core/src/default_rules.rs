@@ -1,7 +1,7 @@
 use crate::rules::{
-    BuildingRules, CycleRules, EconomyRules, GameRules, HouseRules, PopulationRules, RaidRules,
-    RaiderArchetypeRules, SawmillRules, StorageHouseRules, TowerArchetypeRules, TowerLevelRules,
-    TowerRules, TownHallRules, WavePlanRules,
+    ArmorClass, BuildingRules, CycleRules, DamageEffectiveness, EconomyRules, GameRules,
+    HouseRules, PopulationRules, RaidRules, RaiderArchetypeRules, SawmillRules, StorageHouseRules,
+    TowerArchetypeRules, TowerLevelRules, TowerRules, TownHallRules, WavePlanRules,
 };
 
 /// The standard Raid Defense balance profile.
@@ -51,6 +51,10 @@ pub const STANDARD_RULES: GameRules = GameRules {
         max_health: 100,
         arrow: TowerArchetypeRules {
             build_cost: 25,
+            effectiveness: DamageEffectiveness {
+                light_percent: 100,
+                armored_percent: 50,
+            },
             levels: [
                 TowerLevelRules {
                     damage: 8,
@@ -77,6 +81,10 @@ pub const STANDARD_RULES: GameRules = GameRules {
         },
         cannon: TowerArchetypeRules {
             build_cost: 45,
+            effectiveness: DamageEffectiveness {
+                light_percent: 60,
+                armored_percent: 130,
+            },
             levels: [
                 TowerLevelRules {
                     damage: 18,
@@ -115,12 +123,14 @@ pub const STANDARD_RULES: GameRules = GameRules {
         wood_steal_per_wave: 2,
         basic: RaiderArchetypeRules {
             health: 30,
+            armor: ArmorClass::Light,
             damage: 10,
             speed_milli: 250,
             wood_steal: 15,
         },
         advanced: RaiderArchetypeRules {
             health: 60,
+            armor: ArmorClass::Armored,
             damage: 18,
             speed_milli: 220,
             wood_steal: 25,

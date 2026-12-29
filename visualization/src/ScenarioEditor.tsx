@@ -1,6 +1,7 @@
 import { useTranslation } from "@moritzbrantner/i18n/react";
 import { useState } from "react";
 import type {
+  ArmorClass,
   RaiderArchetype,
   RaiderRules,
   ScenarioOptions,
@@ -89,6 +90,16 @@ function UnitEditor({
         <p>{t("editor.unit.description")}</p>
       </header>
       <div className="scenario-field-grid">
+        <label className="scenario-number-field">
+          <span>{t("editor.unit.armor")}</span>
+          <select
+            value={value.armor}
+            onChange={(event) => update("armor", event.target.value as ArmorClass)}
+          >
+            <option value="light">{t("play.armor.light")}</option>
+            <option value="armored">{t("play.armor.armored")}</option>
+          </select>
+        </label>
         <NumberField label={t("editor.unit.health")} value={value.health} min={1} onChange={(next) => update("health", next)} />
         <NumberField label={t("editor.unit.damage")} value={value.damage} min={1} onChange={(next) => update("damage", next)} />
         <NumberField
@@ -192,12 +203,28 @@ function TowerEditor({
         <h3>{name}</h3>
         <p>{t("editor.tower.description")}</p>
       </header>
-      <NumberField
-        label={t("editor.tower.buildCost")}
-        value={value.build_cost}
-        max={0xffff_ffff}
-        onChange={(build_cost) => onChange({ ...value, build_cost })}
-      />
+      <div className="scenario-field-grid">
+        <NumberField
+          label={t("editor.tower.buildCost")}
+          value={value.build_cost}
+          max={0xffff_ffff}
+          onChange={(build_cost) => onChange({ ...value, build_cost })}
+        />
+        {(["light", "armored"] as const).map((armor) => (
+          <NumberField
+            key={armor}
+            label={t(`editor.tower.against.${armor}`)}
+            value={value.effectiveness[`${armor}_percent`]}
+            min={1}
+            onChange={(percent) =>
+              onChange({
+                ...value,
+                effectiveness: { ...value.effectiveness, [`${armor}_percent`]: percent },
+              })
+            }
+          />
+        ))}
+      </div>
       <div className="tower-levels">
         {value.levels.map((level, index) => (
           <TowerLevelEditor key={index} level={index + 1} value={level} onChange={(next) => updateLevel(index, next)} />

@@ -96,6 +96,11 @@ function makeSnapshot(tick: number, wood: number, townHealth: number): SnapshotV
     pause_economy_during_raids: true,
     arrow_tower_cost: 25,
     cannon_tower_cost: 45,
+    tower_catalog: [
+      { archetype: "arrow", build_cost: 25, effectiveness: { light_percent: 100, armored_percent: 50 } },
+      { archetype: "cannon", build_cost: 45, effectiveness: { light_percent: 60, armored_percent: 130 } },
+    ],
+    announced_raiders: [],
     max_tower_level: 3,
     checksum: `fake-${tick}-${wood}-${townHealth}`,
     entities: [],
@@ -114,6 +119,9 @@ function quietTick(tick: number): TickEvent {
     wood_delivered: 0,
     towers_completed: 0,
     wood_stolen: 0,
+    wood_escaped: 0,
+    wood_dropped: 0,
+    wood_recovered: 0,
     town_damage: 0,
     completed_wave: null,
   };

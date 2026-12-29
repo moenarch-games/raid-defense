@@ -1,16 +1,17 @@
 #![forbid(unsafe_code)]
 
 use raid_defense_core::{
-    Command, DayLength, EntityKind, Event, ForestDensity, ForestRegrowth, GameError, GameRules,
-    GameState, MAX_SCENARIO_WAVES, MAX_WAVE_GROUPS, PersonState, RaidEconomy, RaidSize, RaidTiming,
-    RaiderArchetype, RaiderArchetypeRules, RaiderCatalogRules, RaiderStrength, ResourceKind,
-    SawmillThroughput, ScenarioOptions, StartingSupplies, TowerArchetype, TowerArchetypeRules,
-    TowerLevelRules, TowerRules, WaveGroupRules, WavePlanRules, WaveRules,
+    ArmorClass, Command, DamageEffectiveness, DayLength, EntityKind, Event, ForestDensity,
+    ForestRegrowth, GameError, GameRules, GameState, MAX_SCENARIO_WAVES, MAX_WAVE_GROUPS,
+    PersonState, RaidEconomy, RaidSize, RaidTiming, RaiderArchetype, RaiderArchetypeRules,
+    RaiderCatalogRules, RaiderStrength, ResourceKind, SawmillThroughput, ScenarioOptions,
+    StartingSupplies, TowerArchetype, TowerArchetypeRules, TowerLevelRules, TowerRules,
+    WaveGroupRules, WavePlanRules, WaveRules,
 };
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
-const CONTRACT_VERSION: u8 = 11;
+const CONTRACT_VERSION: u8 = 12;
 
 #[wasm_bindgen]
 pub struct RaidDefenseGame {
@@ -249,9 +250,51 @@ impl From<RaiderArchetypeDto> for RaiderArchetype {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ArmorClassDto {
+    Light,
+    Armored,
+}
+
+impl From<ArmorClassDto> for ArmorClass {
+    fn from(value: ArmorClassDto) -> Self {
+        match value {
+            ArmorClassDto::Light => Self::Light,
+            ArmorClassDto::Armored => Self::Armored,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct DamageEffectivenessDto {
+    light_percent: u16,
+    armored_percent: u16,
+}
+
+impl From<DamageEffectivenessDto> for DamageEffectiveness {
+    fn from(value: DamageEffectivenessDto) -> Self {
+        Self {
+            light_percent: value.light_percent,
+            armored_percent: value.armored_percent,
+        }
+    }
+}
+
+impl From<DamageEffectiveness> for DamageEffectivenessDto {
+    fn from(value: DamageEffectiveness) -> Self {
+        Self {
+            light_percent: value.light_percent,
+            armored_percent: value.armored_percent,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RaiderArchetypeRulesDto {
     health: u16,
+    armor: ArmorClassDto,
     damage: u16,
     speed_milli: u16,
     wood_steal: u32,
@@ -261,6 +304,7 @@ impl From<RaiderArchetypeRulesDto> for RaiderArchetypeRules {
     fn from(value: RaiderArchetypeRulesDto) -> Self {
         Self {
             health: value.health,
+            armor: value.armor.into(),
             damage: value.damage,
             speed_milli: value.speed_milli,
             wood_steal: value.wood_steal,
@@ -323,6 +367,7 @@ impl From<TowerLevelRulesDto> for TowerLevelRules {
 #[serde(deny_unknown_fields)]
 struct TowerArchetypeRulesDto {
     build_cost: u32,
+    effectiveness: DamageEffectivenessDto,
     levels: [TowerLevelRulesDto; 3],
 }
 
@@ -330,6 +375,7 @@ impl From<TowerArchetypeRulesDto> for TowerArchetypeRules {
     fn from(value: TowerArchetypeRulesDto) -> Self {
         Self {
             build_cost: value.build_cost,
+            effectiveness: value.effectiveness.into(),
             levels: value.levels.map(Into::into),
         }
     }
@@ -598,6 +644,9 @@ enum EventDto {
         wood_delivered: u16,
         towers_completed: u16,
         wood_stolen: u16,
+        wood_escaped: u16,
+        wood_dropped: u16,
+        wood_recovered: u16,
         town_damage: u16,
         completed_wave: Option<u32>,
     },
@@ -680,6 +729,9 @@ impl From<Event> for EventDto {
                 wood_delivered,
                 towers_completed,
                 wood_stolen,
+                wood_escaped,
+                wood_dropped,
+                wood_recovered,
                 town_damage,
                 completed_wave,
             } => Self::TickAdvanced {
@@ -692,6 +744,9 @@ impl From<Event> for EventDto {
                 wood_delivered,
                 towers_completed,
                 wood_stolen,
+                wood_escaped,
+                wood_dropped,
+                wood_recovered,
                 town_damage,
                 completed_wave,
             },
@@ -712,6 +767,20 @@ impl From<raid_defense_core::Cell> for CellDto {
             z: value.z,
         }
     }
+}
+
+#[derive(Serialize)]
+struct TowerCatalogDto {
+    archetype: &'static str,
+    build_cost: u32,
+    effectiveness: DamageEffectivenessDto,
+}
+
+#[derive(Serialize)]
+struct AnnouncedRaidersDto {
+    archetype: &'static str,
+    armor: &'static str,
+    count: u16,
 }
 
 #[derive(Serialize)]
@@ -753,6 +822,10 @@ struct SnapshotDto {
     pause_economy_during_raids: bool,
     arrow_tower_cost: u32,
     cannon_tower_cost: u32,
+    /// What each tower type costs and is good against.
+    tower_catalog: Vec<TowerCatalogDto>,
+    /// Raider groups of the running raid or, by day, of the next one.
+    announced_raiders: Vec<AnnouncedRaidersDto>,
     max_tower_level: u8,
     checksum: String,
     entities: Vec<EntityDto>,
@@ -800,6 +873,26 @@ impl From<&GameState> for SnapshotDto {
             pause_economy_during_raids: rules.cycle.pause_economy_during_raids,
             arrow_tower_cost: rules.towers.arrow.build_cost,
             cannon_tower_cost: rules.towers.cannon.build_cost,
+            tower_catalog: [TowerArchetype::Arrow, TowerArchetype::Cannon]
+                .into_iter()
+                .map(|archetype| {
+                    let tower = rules.tower(archetype);
+                    TowerCatalogDto {
+                        archetype: tower_archetype_label(archetype),
+                        build_cost: tower.build_cost,
+                        effectiveness: tower.effectiveness.into(),
+                    }
+                })
+                .collect(),
+            announced_raiders: state
+                .announced_raiders()
+                .into_iter()
+                .map(|group| AnnouncedRaidersDto {
+                    archetype: raider_archetype_label(group.archetype),
+                    armor: armor_label(rules.raider(group.archetype).armor),
+                    count: group.count,
+                })
+                .collect(),
             max_tower_level: rules.towers.max_level,
             checksum: state.checksum().to_string(),
             entities: snapshot.entities.into_iter().map(EntityDto::from).collect(),
@@ -822,6 +915,7 @@ struct EntityDto {
     tower_level: u8,
     upgrade_cost: Option<u32>,
     raider_archetype: Option<&'static str>,
+    raider_escaping: bool,
     projectile_target: Option<u32>,
     stored_wood: u32,
     wood_capacity: u32,
@@ -850,6 +944,7 @@ impl From<raid_defense_core::EntitySnapshot> for EntityDto {
                 EntityKind::Person => "person",
                 EntityKind::Raider => "raider",
                 EntityKind::Projectile => "projectile",
+                EntityKind::Loot => "loot",
             },
             x_milli: entity.x_milli,
             z_milli: entity.z_milli,
@@ -862,6 +957,7 @@ impl From<raid_defense_core::EntitySnapshot> for EntityDto {
             tower_level: entity.tower_level,
             upgrade_cost: entity.upgrade_cost,
             raider_archetype: entity.raider_archetype.map(raider_archetype_label),
+            raider_escaping: entity.raider_escaping,
             projectile_target: entity.projectile_target,
             stored_wood: entity.stored_wood,
             wood_capacity: entity.wood_capacity,
@@ -939,6 +1035,13 @@ const fn raider_archetype_label(archetype: RaiderArchetype) -> &'static str {
     }
 }
 
+const fn armor_label(armor: ArmorClass) -> &'static str {
+    match armor {
+        ArmorClass::Light => "light",
+        ArmorClass::Armored => "armored",
+    }
+}
+
 const fn resource_kind_label(resource: ResourceKind) -> &'static str {
     match resource {
         ResourceKind::Wood => "wood",
@@ -958,6 +1061,7 @@ const fn person_state_label(state: PersonState) -> &'static str {
         PersonState::ToTownHall => "to_town_hall",
         PersonState::ToShelter => "to_shelter",
         PersonState::Sheltered => "sheltered",
+        PersonState::ToLoot => "to_loot",
     }
 }
 
@@ -1170,8 +1274,8 @@ mod tests {
                 "raid_timing":"manual",
                 "raid_economy":"standard",
                 "raiders":{
-                    "basic":{"health":30,"damage":10,"speed_milli":250,"wood_steal":15},
-                    "advanced":{"health":75,"damage":22,"speed_milli":210,"wood_steal":30}
+                    "basic":{"health":30,"armor":"light","damage":10,"speed_milli":250,"wood_steal":15},
+                    "advanced":{"health":75,"armor":"armored","damage":22,"speed_milli":210,"wood_steal":30}
                 },
                 "waves":[
                     {"groups":[{"archetype":"basic","count":2},{"archetype":"advanced","count":1}]}
@@ -1179,12 +1283,12 @@ mod tests {
                 "towers":{
                     "max_level":3,
                     "max_health":100,
-                    "arrow":{"build_cost":25,"levels":[
+                    "arrow":{"build_cost":25,"effectiveness":{"light_percent":100,"armored_percent":50},"levels":[
                         {"damage":8,"range_milli":3200,"cooldown_ticks":3,"projectile_speed_milli":900,"upgrade_cost":20},
                         {"damage":12,"range_milli":3500,"cooldown_ticks":3,"projectile_speed_milli":1000,"upgrade_cost":30},
                         {"damage":17,"range_milli":3800,"cooldown_ticks":2,"projectile_speed_milli":1100,"upgrade_cost":null}
                     ]},
-                    "cannon":{"build_cost":45,"levels":[
+                    "cannon":{"build_cost":45,"effectiveness":{"light_percent":60,"armored_percent":130},"levels":[
                         {"damage":18,"range_milli":4200,"cooldown_ticks":7,"projectile_speed_milli":500,"upgrade_cost":30},
                         {"damage":27,"range_milli":4500,"cooldown_ticks":6,"projectile_speed_milli":550,"upgrade_cost":45},
                         {"damage":40,"range_milli":4800,"cooldown_ticks":5,"projectile_speed_milli":600,"upgrade_cost":null}

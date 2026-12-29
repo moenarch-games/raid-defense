@@ -1,12 +1,7 @@
 use super::*;
 
 impl GameState {
-    pub(super) fn run_person_logistics_system(&mut self) -> (u16, u16, u16, u16) {
-        let mut gathered_total = 0_u16;
-        let mut picked_up_total = 0_u16;
-        let mut delivered_total = 0_u16;
-        let mut towers_completed = 0_u16;
-
+    pub(super) fn run_person_logistics_system(&mut self, report: &mut TickReport) {
         if !self.is_rallying() {
             self.assign_idle_people();
         }
@@ -17,6 +12,9 @@ impl GameState {
             let Some(mut person) = self.people.get(entity_key(entity)).copied() else {
                 continue;
             };
+            if self.release_from_missing_target(entity, person) {
+                continue;
+            }
             if matches!(
                 person.state,
                 PersonState::IdleAtTownHall | PersonState::Sheltered
@@ -55,7 +53,7 @@ impl GameState {
 
                 person.cargo = gathered_u16;
                 person.cargo_kind = CargoKind::RawWood;
-                gathered_total = gathered_total.saturating_add(gathered_u16);
+                report.wood_produced = report.wood_produced.saturating_add(gathered_u16);
                 let start = self.person_cell(entity);
                 let sawmill = self
                     .nearest_sawmill_with_capacity(start)
@@ -116,7 +114,7 @@ impl GameState {
                         let delivered = self.store_wood_at(target, u32::from(person.cargo));
                         let delivered_u16 = u16::try_from(delivered).unwrap_or(u16::MAX);
                         person.cargo = person.cargo.saturating_sub(delivered_u16);
-                        delivered_total = delivered_total.saturating_add(delivered_u16);
+                        report.wood_delivered = report.wood_delivered.saturating_add(delivered_u16);
                         if person.cargo == 0 {
                             self.send_person_home(entity, &mut person, reached);
                         } else if let Some(next_sawmill) =
@@ -147,7 +145,7 @@ impl GameState {
                         let pickup = self.take_sawmill_wood(target, person.cargo_capacity);
                         person.cargo = pickup;
                         person.cargo_kind = CargoKind::Wood;
-                        picked_up_total = picked_up_total.saturating_add(pickup);
+                        report.wood_picked_up = report.wood_picked_up.saturating_add(pickup);
                         if pickup == 0 || !self.carry_wood_onward(entity, &mut person, reached) {
                             self.send_person_home(entity, &mut person, reached);
                         }
@@ -166,7 +164,7 @@ impl GameState {
                         let delivered = self.store_wood_at(target, u32::from(person.cargo));
                         let delivered_u16 = u16::try_from(delivered).unwrap_or(u16::MAX);
                         person.cargo = person.cargo.saturating_sub(delivered_u16);
-                        delivered_total = delivered_total.saturating_add(delivered_u16);
+                        report.wood_delivered = report.wood_delivered.saturating_add(delivered_u16);
                         if person.cargo == 0
                             || !self.carry_wood_onward(entity, &mut person, reached)
                         {
@@ -196,7 +194,7 @@ impl GameState {
                         let pickup_u16 = u16::try_from(pickup).unwrap_or(u16::MAX);
                         person.cargo = pickup_u16;
                         person.cargo_kind = CargoKind::Wood;
-                        picked_up_total = picked_up_total.saturating_add(pickup_u16);
+                        report.wood_picked_up = report.wood_picked_up.saturating_add(pickup_u16);
                         if pickup_u16 == 0 {
                             self.send_person_home(entity, &mut person, reached);
                         } else {
@@ -220,7 +218,7 @@ impl GameState {
                         let delivered = self.deliver_construction_wood(site, person.cargo);
                         person.cargo = person.cargo.saturating_sub(delivered);
                         if self.complete_construction_if_ready(site) {
-                            towers_completed = towers_completed.saturating_add(1);
+                            report.towers_completed = report.towers_completed.saturating_add(1);
                         }
                         self.send_person_home(entity, &mut person, reached);
                     } else {
@@ -234,7 +232,8 @@ impl GameState {
                                 self.store_wood_at(TOWN_ENTITY, u32::from(person.cargo));
                             let delivered_u16 = u16::try_from(delivered).unwrap_or(u16::MAX);
                             person.cargo = person.cargo.saturating_sub(delivered_u16);
-                            delivered_total = delivered_total.saturating_add(delivered_u16);
+                            report.wood_delivered =
+                                report.wood_delivered.saturating_add(delivered_u16);
                         }
                         if person.cargo == 0 {
                             person.state = PersonState::IdleAtTownHall;
@@ -251,16 +250,47 @@ impl GameState {
                     }
                 }
                 PersonState::ToShelter => self.advance_retreat(entity, &mut person, reached),
+                PersonState::ToLoot => {
+                    let Some(drop) = person.target_entity else {
+                        self.send_person_home(entity, &mut person, reached);
+                        self.people.insert(entity_key(entity), person);
+                        continue;
+                    };
+                    let goals = self.loot_goal_cells(drop, None);
+                    if goals.contains(&reached) {
+                        let taken = self.take_loot(drop, person.cargo_capacity);
+                        person.cargo = taken;
+                        person.cargo_kind = CargoKind::Wood;
+                        report.wood_recovered = report.wood_recovered.saturating_add(taken);
+                        if taken == 0 || !self.carry_wood_onward(entity, &mut person, reached) {
+                            self.send_person_home(entity, &mut person, reached);
+                        }
+                    } else {
+                        self.route_person_to_goals(entity, reached, &goals);
+                    }
+                }
             }
             self.people.insert(entity_key(entity), person);
         }
+    }
 
-        (
-            gathered_total,
-            picked_up_total,
-            delivered_total,
-            towers_completed,
-        )
+    /// Give people whose destination no longer exists something else to do. They
+    /// keep their cargo.
+    fn release_from_missing_target(&mut self, entity: EntityId, mut person: Person) -> bool {
+        if person
+            .target_entity
+            .is_none_or(|target| self.alive.contains(entity_key(target)))
+        {
+            return false;
+        }
+        let start = self.person_cell(entity);
+        person.target_entity = None;
+        self.work_ticks.remove(entity_key(entity));
+        if person.cargo == 0 || !self.carry_cargo_onward(entity, &mut person, start) {
+            self.send_person_home(entity, &mut person, start);
+        }
+        self.people.insert(entity_key(entity), person);
+        true
     }
 
     /// Move a person along their route. Returns the cell they just reached, or
@@ -503,6 +533,7 @@ impl GameState {
         let mut reserved_construction = BTreeMap::<EntityId, u32>::new();
         let mut reserved_sawmills = BTreeMap::<EntityId, u32>::new();
         let mut reserved_forests = BTreeMap::<EntityId, u32>::new();
+        let mut reserved_loot = BTreeMap::<EntityId, u32>::new();
         for (_, person) in self.people.iter() {
             match person.state {
                 PersonState::ToConstructionStorage | PersonState::ToConstructionSite => {
@@ -514,6 +545,12 @@ impl GameState {
                 PersonState::ToSawmillPickup => {
                     if let Some(target) = person.target_entity {
                         let entry = reserved_sawmills.entry(target).or_default();
+                        *entry = entry.saturating_add(u32::from(person.cargo_capacity));
+                    }
+                }
+                PersonState::ToLoot => {
+                    if let Some(target) = person.target_entity {
+                        let entry = reserved_loot.entry(target).or_default();
                         *entry = entry.saturating_add(u32::from(person.cargo_capacity));
                     }
                 }
@@ -570,6 +607,7 @@ impl GameState {
                     &reserved_construction,
                     &reserved_sawmills,
                     &reserved_forests,
+                    &reserved_loot,
                 )
             });
 
@@ -586,6 +624,18 @@ impl GameState {
                 let entry = reserved_construction.entry(site).or_default();
                 *entry = entry.saturating_add(u32::from(person.cargo_capacity));
                 index.prune(LogisticsPool::Sites, site, *entry);
+                continue;
+            }
+
+            if let Some(drop) = self.nearest_loot(index, start) {
+                person.state = PersonState::ToLoot;
+                person.target_entity = Some(drop);
+                self.people.insert(entity_key(entity), person);
+                let goals = self.loot_goal_cells(drop, None);
+                self.route_person_to_goals(entity, start, &goals);
+                let entry = reserved_loot.entry(drop).or_default();
+                *entry = entry.saturating_add(u32::from(person.cargo_capacity));
+                index.prune(LogisticsPool::Loot, drop, *entry);
                 continue;
             }
 
@@ -657,6 +707,7 @@ impl GameState {
         reserved_construction: &BTreeMap<EntityId, u32>,
         reserved_sawmills: &BTreeMap<EntityId, u32>,
         reserved_forests: &BTreeMap<EntityId, u32>,
+        reserved_loot: &BTreeMap<EntityId, u32>,
     ) -> LogisticsIndex {
         let mut index = LogisticsIndex::default();
         for site in self.construction_sites() {
@@ -675,6 +726,24 @@ impl GameState {
                 .is_some_and(|storage| storage.wood > 0)
             {
                 index.stocked_storage.push(entity);
+            }
+            if self
+                .storage
+                .get(entity_key(entity))
+                .is_some_and(|storage| storage.wood < storage.wood_capacity)
+            {
+                index.storage_has_room = true;
+            }
+        }
+        // Loot waits where it lies until some storage can take it.
+        if index.storage_has_room {
+            for key in self.loot.keys() {
+                self.examine_candidate();
+                let entity = key_entity(key);
+                let amount = self.storage.get(key).map_or(0, |storage| storage.wood);
+                if amount > reserved_loot.get(&entity).copied().unwrap_or(0) {
+                    index.loot.insert(entity, amount);
+                }
             }
         }
         let mut sawmills = self.producers.keys().map(key_entity).collect::<Vec<_>>();
@@ -707,6 +776,21 @@ impl GameState {
             }
         }
         index
+    }
+
+    /// Nearest reachable dropped loot that is not fully claimed, ties by the
+    /// lowest entity id.
+    fn nearest_loot(&self, index: &LogisticsIndex, start: Cell) -> Option<EntityId> {
+        index
+            .loot
+            .keys()
+            .filter_map(|&entity| {
+                self.examine_candidate();
+                let goals = self.loot_goal_cells(entity, None);
+                Some((self.path_distance_to_any(start, &goals, None)?, entity))
+            })
+            .min()
+            .map(|(_, entity)| entity)
     }
 
     fn best_sawmill_for_person(
@@ -866,6 +950,9 @@ impl GameState {
             PersonState::ToSawmill | PersonState::ToSawmillPickup => person
                 .target_entity
                 .map_or_else(Vec::new, |target| self.sawmill_pickup_cells(target, None)),
+            PersonState::ToLoot => person
+                .target_entity
+                .map_or_else(Vec::new, |drop| self.loot_goal_cells(drop, None)),
             PersonState::ToStorage => person
                 .target_entity
                 .map_or_else(Vec::new, |target| self.storage_goal_cells(target, None)),
@@ -918,6 +1005,10 @@ struct LogisticsIndex {
     sawmills_with_capacity: Vec<EntityId>,
     /// Sawmill -> stored wood, for sawmills with unreserved stock.
     sawmill_pickups: BTreeMap<EntityId, u32>,
+    /// Whether any settlement storage can take more wood.
+    storage_has_room: bool,
+    /// Dropped loot -> wood, for drops with unreserved wood.
+    loot: BTreeMap<EntityId, u32>,
     /// Forest -> stock, for forests with unreserved stock.
     forests: BTreeMap<EntityId, u32>,
 }
@@ -926,6 +1017,7 @@ struct LogisticsIndex {
 enum LogisticsPool {
     Sites,
     SawmillPickups,
+    Loot,
     Forests,
 }
 
@@ -935,6 +1027,7 @@ impl LogisticsIndex {
         let entries = match pool {
             LogisticsPool::Sites => &mut self.open_sites,
             LogisticsPool::SawmillPickups => &mut self.sawmill_pickups,
+            LogisticsPool::Loot => &mut self.loot,
             LogisticsPool::Forests => &mut self.forests,
         };
         if entries

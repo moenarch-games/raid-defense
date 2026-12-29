@@ -65,13 +65,13 @@ const en: GuideTexts = {
     {
       title: "Defenses",
       paragraphs: [
-        "Arrow towers shoot fast at raiders close by. Cannon towers shoot slowly, hit hard and reach farther. Buildings block the way, so you can lead raiders along your towers, but one way through must stay open for raiders and workers.",
+        "Arrow towers shoot fast at raiders close by and are best against light raiders. Cannon towers shoot slowly, reach farther and are best against armored raiders. The line above the battlefield says who comes next. Buildings block the way, so you can lead raiders along your towers, but one way through must stay open for raiders and workers.",
       ],
     },
     {
       title: "Raiders",
       paragraphs: [
-        "Raiders go to the nearest Storage house or Town Hall that holds wood and steal from it. When there is no stored wood left, they attack the Town Hall. The game is lost when its health reaches zero.",
+        "Raiders go to the nearest Storage house or Town Hall that holds wood, fill their bags and run for a gate. Stop them on the way and they drop the wood; workers bring it back by day. What leaves through a gate is lost. When there is no stored wood left, they attack the Town Hall. The game is lost when its health reaches zero.",
       ],
     },
     {
@@ -147,13 +147,13 @@ const de: GuideTexts = {
     {
       title: "Verteidigung",
       paragraphs: [
-        "Bogentürme schießen schnell auf Plünderer in der Nähe. Kanonentürme schießen langsam, treffen hart und reichen weiter. Gebäude versperren den Weg, so kannst du Plünderer an deinen Türmen entlangführen. Ein Weg muss aber für Plünderer und Arbeiter offen bleiben.",
+        "Bogentürme schießen schnell auf Plünderer in der Nähe und sind gut gegen leichte. Kanonentürme schießen langsam, reichen weiter und sind gut gegen gepanzerte. Die Zeile über dem Spielfeld sagt, wer als Nächstes kommt. Gebäude versperren den Weg, so kannst du Plünderer an deinen Türmen entlangführen. Ein Weg muss aber für Plünderer und Arbeiter offen bleiben.",
       ],
     },
     {
       title: "Plünderer",
       paragraphs: [
-        "Plünderer gehen zum nächsten Lagerhaus oder Rathaus, in dem Holz liegt, und stehlen es. Ist kein gelagertes Holz mehr da, greifen sie das Rathaus an. Hat es keine Gesundheit mehr, ist das Spiel verloren.",
+        "Plünderer gehen zum nächsten Lagerhaus oder Rathaus, in dem Holz liegt, füllen ihre Säcke und laufen zu einem Eingang. Hältst du sie unterwegs auf, lassen sie das Holz fallen, und Arbeiter holen es am Tag zurück. Was durch einen Eingang verschwindet, ist verloren. Ist kein gelagertes Holz mehr da, greifen sie das Rathaus an. Hat es keine Gesundheit mehr, ist das Spiel verloren.",
       ],
     },
     {

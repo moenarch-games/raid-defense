@@ -1,5 +1,7 @@
 /** Shape and behavior version of the WASM boundary; must equal `CONTRACT_VERSION` in the Rust adapter. */
-export const CONTRACT_VERSION = 11;
+export const CONTRACT_VERSION = 12;
+
+import type { ArmorClass, DamageEffectiveness } from "./scenarioOptions";
 
 export type CellView = {
   x: number;
@@ -20,7 +22,8 @@ export type PersonState =
   | "to_construction_site"
   | "to_town_hall"
   | "to_shelter"
-  | "sheltered";
+  | "sheltered"
+  | "to_loot";
 export type EntityKind =
   | "town_hall"
   | "tower"
@@ -30,7 +33,8 @@ export type EntityKind =
   | "forest"
   | "person"
   | "raider"
-  | "projectile";
+  | "projectile"
+  | "loot";
 
 export type EntityView = {
   id: number;
@@ -46,6 +50,7 @@ export type EntityView = {
   tower_level: number;
   upgrade_cost: number | null;
   raider_archetype: RaiderArchetype | null;
+  raider_escaping: boolean;
   projectile_target: number | null;
   stored_wood: number;
   wood_capacity: number;
@@ -98,6 +103,9 @@ export type SnapshotView = {
   pause_economy_during_raids: boolean;
   arrow_tower_cost: number;
   cannon_tower_cost: number;
+  tower_catalog: { archetype: TowerArchetype; build_cost: number; effectiveness: DamageEffectiveness }[];
+  /** Raider groups of the running raid or, by day, of the next one. */
+  announced_raiders: { archetype: RaiderArchetype; armor: ArmorClass; count: number }[];
   max_tower_level: number;
   checksum: string;
   entities: EntityView[];
@@ -160,6 +168,9 @@ export type RaidDefenseEvent =
       wood_delivered: number;
       towers_completed: number;
       wood_stolen: number;
+      wood_escaped: number;
+      wood_dropped: number;
+      wood_recovered: number;
       town_damage: number;
       completed_wave: number | null;
     };

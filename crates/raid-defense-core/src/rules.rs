@@ -28,6 +28,7 @@ pub enum RulesError {
     ZeroStorageCapacity,
     InvalidTowerLevelCount,
     NegativeTowerRange,
+    ZeroDamageEffectiveness,
     ZeroRaidersPerWave,
     ZeroRaidSpawnInterval,
     ZeroRaidDamageInterval,
@@ -82,6 +83,9 @@ impl GameRules {
             || has_negative_active_range(self.towers.cannon, self.towers.max_level)
         {
             return Err(RulesError::NegativeTowerRange);
+        }
+        if has_zero_effectiveness(self.towers.arrow) || has_zero_effectiveness(self.towers.cannon) {
+            return Err(RulesError::ZeroDamageEffectiveness);
         }
         if self.raids.raiders_per_wave == 0 {
             return Err(RulesError::ZeroRaidersPerWave);
@@ -330,9 +334,42 @@ pub struct TowerRules {
     pub cannon: TowerArchetypeRules,
 }
 
+/// How much of a raider archetype the attacker has to get through. Towers are
+/// strong against some classes and weak against others.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ArmorClass {
+    Light,
+    Armored,
+}
+
+/// Percentage of a tower's damage that takes effect against each armor class.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct DamageEffectiveness {
+    pub light_percent: u16,
+    pub armored_percent: u16,
+}
+
+impl DamageEffectiveness {
+    #[must_use]
+    pub const fn percent_against(self, armor: ArmorClass) -> u16 {
+        match armor {
+            ArmorClass::Light => self.light_percent,
+            ArmorClass::Armored => self.armored_percent,
+        }
+    }
+
+    /// Damage dealt to a target of `armor`. A hit always hurts at least a little.
+    #[must_use]
+    pub fn damage_against(self, damage: u16, armor: ArmorClass) -> u16 {
+        let effective = u32::from(damage) * u32::from(self.percent_against(armor)) / 100;
+        u16::try_from(effective.max(1)).unwrap_or(u16::MAX)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TowerArchetypeRules {
     pub build_cost: u32,
+    pub effectiveness: DamageEffectiveness,
     pub levels: [TowerLevelRules; 3],
 }
 
@@ -366,6 +403,7 @@ pub enum RaiderArchetype {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RaiderArchetypeRules {
     pub health: u16,
+    pub armor: ArmorClass,
     pub damage: u16,
     pub speed_milli: u16,
     pub wood_steal: u32,
@@ -710,8 +748,14 @@ const fn has_negative_active_range(tower: TowerArchetypeRules, max_level: u8) ->
     false
 }
 
+const fn has_zero_effectiveness(tower: TowerArchetypeRules) -> bool {
+    tower.effectiveness.light_percent == 0 || tower.effectiveness.armored_percent == 0
+}
+
 fn feed_tower(hash: &mut u64, tower: TowerArchetypeRules) {
     feed_u64(hash, u64::from(tower.build_cost));
+    feed_u16(hash, tower.effectiveness.light_percent);
+    feed_u16(hash, tower.effectiveness.armored_percent);
     for level in tower.levels {
         feed_u16(hash, level.damage);
         feed_i32(hash, level.range_milli);
@@ -729,6 +773,13 @@ fn feed_tower(hash: &mut u64, tower: TowerArchetypeRules) {
 
 fn feed_raider(hash: &mut u64, raider: RaiderArchetypeRules) {
     feed_u16(hash, raider.health);
+    feed_byte(
+        hash,
+        match raider.armor {
+            ArmorClass::Light => 0,
+            ArmorClass::Armored => 1,
+        },
+    );
     feed_u16(hash, raider.damage);
     feed_u16(hash, raider.speed_milli);
     feed_u64(hash, u64::from(raider.wood_steal));

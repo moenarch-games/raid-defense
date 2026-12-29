@@ -33,6 +33,7 @@ impl GameState {
             projectiles: SparseMap::new(),
             storage: SparseMap::new(),
             producers: SparseMap::new(),
+            loot: SparseMap::new(),
             housing: SparseMap::new(),
             people: SparseMap::new(),
             work_ticks: SparseMap::new(),
@@ -281,6 +282,7 @@ impl GameState {
                     EntityKind::Person => 6,
                     EntityKind::Raider => 7,
                     EntityKind::Projectile => 8,
+                    EntityKind::Loot => 9,
                 },
             );
             feed_i32(&mut hash, entity.x_milli);
@@ -324,16 +326,10 @@ impl GameState {
             if let Some(raider) = self.raiders.get(entity_key(entity.id)) {
                 feed_byte(&mut hash, 1);
                 feed_byte(&mut hash, raider_archetype_code(raider.archetype));
-                feed_byte(
-                    &mut hash,
-                    match raider.edge {
-                        Edge::North => 0,
-                        Edge::East => 1,
-                        Edge::South => 2,
-                        Edge::West => 3,
-                    },
-                );
+                feed_byte(&mut hash, edge_code(raider.edge));
                 feed_u64(&mut hash, u64::from(raider.target_storage));
+                feed_u64(&mut hash, u64::from(raider.cargo_wood));
+                feed_byte(&mut hash, raider.escape.map_or(4, edge_code));
             } else {
                 feed_byte(&mut hash, 0);
             }

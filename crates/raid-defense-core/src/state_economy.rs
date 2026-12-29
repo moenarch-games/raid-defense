@@ -391,6 +391,25 @@ impl GameState {
         self.spawn_next_scheduled_raider();
     }
 
+    /// Raider groups of the raid that is running or, by day, of the next one.
+    /// Empty once the scenario has no further raid.
+    #[must_use]
+    pub fn announced_raiders(&self) -> Vec<WaveGroupRules> {
+        let wave_number = if self.is_night() {
+            self.wave
+        } else {
+            self.wave.saturating_add(1)
+        };
+        match self.wave_definition(wave_number) {
+            Err(_) => Vec::new(),
+            Ok((wave, total)) if wave.group_count == 0 => vec![WaveGroupRules {
+                archetype: RaiderArchetype::Basic,
+                count: total,
+            }],
+            Ok((wave, _)) => wave.groups[..usize::from(wave.group_count)].to_vec(),
+        }
+    }
+
     fn scheduled_wave_total(&self) -> u16 {
         if self.wave_schedule.wave.group_count == 0 {
             self.rules.raids.raiders_per_wave
@@ -465,12 +484,12 @@ impl GameState {
         let was_rallying = self.is_rallying();
         let had_active_wave = self.is_night();
         let economy_paused = had_active_wave && self.rules.cycle.pause_economy_during_raids;
-        let (wood_produced, wood_picked_up, wood_delivered, towers_completed) = if economy_paused {
+        let mut report = TickReport::default();
+        if economy_paused {
             self.run_person_retreat_system();
-            (0, 0, 0, 0)
         } else {
-            self.run_person_logistics_system()
-        };
+            self.run_person_logistics_system(&mut report);
+        }
 
         let mut wave_active_this_tick = had_active_wave;
         if was_rallying {
@@ -493,13 +512,14 @@ impl GameState {
             self.advance_wave_spawn_schedule();
         }
 
-        let shots = self.run_tower_attack_system();
-        let (impacts, killed) = self.run_projectile_system();
-        let kills = u16::try_from(killed.len()).unwrap_or(u16::MAX);
+        self.run_tower_attack_system(&mut report);
+        let killed = self.run_projectile_system(&mut report);
+        report.kills = u16::try_from(killed.len()).unwrap_or(u16::MAX);
         for entity in killed {
+            self.drop_raider_cargo(entity, &mut report);
             self.despawn_raider(entity);
         }
-        let (wood_stolen, town_damage) = self.run_raider_movement_system();
+        self.run_raider_movement_system(&mut report);
         let completed_wave =
             if wave_active_this_tick && !self.is_night() && self.completed_waves < self.wave {
                 self.completed_waves = self.wave;
@@ -511,15 +531,18 @@ impl GameState {
 
         Event::TickAdvanced {
             tick: self.tick,
-            shots,
-            impacts,
-            kills,
-            wood_produced,
-            wood_picked_up,
-            wood_delivered,
-            towers_completed,
-            wood_stolen,
-            town_damage,
+            shots: report.shots,
+            impacts: report.impacts,
+            kills: report.kills,
+            wood_produced: report.wood_produced,
+            wood_picked_up: report.wood_picked_up,
+            wood_delivered: report.wood_delivered,
+            towers_completed: report.towers_completed,
+            wood_stolen: report.wood_stolen,
+            wood_escaped: report.wood_escaped,
+            wood_dropped: report.wood_dropped,
+            wood_recovered: report.wood_recovered,
+            town_damage: report.town_damage,
             completed_wave,
         }
     }

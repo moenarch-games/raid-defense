@@ -2,9 +2,14 @@
 // values are placeholders filled from the authoritative snapshot, never numbers written here.
 
 const en = {
+  armor: {
+    armored: "armored",
+    counter: "{{light}}% damage to light raiders, {{armored}}% to armored ones.",
+    light: "light",
+  },
   building: {
-    arrow: { name: "Arrow tower", purpose: "Shoots fast at raiders close by." },
-    cannon: { name: "Cannon tower", purpose: "Shoots slowly, hits hard and reaches farther." },
+    arrow: { name: "Arrow tower", purpose: "Shoots fast at raiders close by. Best against light raiders." },
+    cannon: { name: "Cannon tower", purpose: "Shoots slowly and reaches farther. Best against armored raiders." },
     house: { name: "House", purpose: "Brings more workers." },
     sawmill: {
       name: "Sawmill",
@@ -103,6 +108,9 @@ const en = {
     paused: "Paused. Look around as long as you like. Orders wait until you go on.",
     raid: "{{raid}}.",
     raidSoon: "{{raid}} comes soon, through the gates at the edges.",
+    raidSoonWith: "{{raid}} comes soon: {{raiders}}.",
+    rallyWith: "{{raid}} is coming: {{raiders}}. Workers take shelter.",
+    thieves: "{{raid}}. Raiders run off with your wood. Stop them before they reach a gate.",
     raidWorkStops: "{{raid}}. Work stops until it is over.",
     raidersLeft_one: "{{count}} raider on the field",
     raidersLeft_other: "{{count}} raiders on the field",
@@ -127,6 +135,7 @@ const en = {
   raider: {
     advanced: "Advanced raider",
     basic: "Basic raider",
+    group: "{{count}} × {{raider}} ({{armor}})",
   },
   status: {
     building: "Building",
@@ -163,13 +172,17 @@ const en = {
     towersCompleted_other: "{{count}} towers completed",
     townDamage: "{{count}} Town Hall damage",
     woodDelivered: "{{count}} wood delivered",
+    woodDropped: "{{count}} stolen wood dropped",
+    woodEscaped: "{{count}} wood carried off for good",
     woodGathered: "{{count}} wood gathered from forests",
+    woodRecovered: "{{count}} dropped wood picked up",
     woodStolen: "{{count}} wood stolen",
   },
   tile: {
     empty: "Empty tile",
     forest: "Forest · {{stored}}/{{capacity}} wood · grows back after it is used up",
     house: "House · +{{capacity}} population capacity · {{inside}} inside",
+    loot: "Dropped loot · {{stored}} wood · workers fetch it by day",
     none: "No tile selected",
     placing: "Placing {{building}} · choose a tile on the battlefield",
     sawmill: "Sawmill · gathered wood waiting {{stored}}/{{capacity}}",
@@ -192,11 +205,16 @@ const en = {
 };
 
 const de: typeof en = {
+  armor: {
+    armored: "gepanzert",
+    counter: "{{light}} % Schaden an leichten Plünderern, {{armored}} % an gepanzerten.",
+    light: "leicht",
+  },
   building: {
-    arrow: { name: "Bogenturm", purpose: "Schießt schnell auf Plünderer in der Nähe." },
+    arrow: { name: "Bogenturm", purpose: "Schießt schnell auf Plünderer in der Nähe. Gut gegen leichte Plünderer." },
     cannon: {
       name: "Kanonenturm",
-      purpose: "Schießt langsam, trifft hart und reicht weiter.",
+      purpose: "Schießt langsam und reicht weiter. Gut gegen gepanzerte Plünderer.",
     },
     house: { name: "Wohnhaus", purpose: "Bringt mehr Arbeiter." },
     sawmill: {
@@ -297,6 +315,9 @@ const de: typeof en = {
     paused: "Pause. Sieh dich in Ruhe um. Befehle warten, bis es weitergeht.",
     raid: "{{raid}}.",
     raidSoon: "{{raid}} kommt bald, durch die Eingänge am Rand.",
+    raidSoonWith: "{{raid}} kommt bald: {{raiders}}.",
+    rallyWith: "{{raid}} steht bevor: {{raiders}}. Die Arbeiter gehen in Deckung.",
+    thieves: "{{raid}}. Plünderer laufen mit deinem Holz davon. Halte sie auf, bevor sie einen Eingang erreichen.",
     raidWorkStops: "{{raid}}. Die Arbeit ruht, bis er vorbei ist.",
     raidersLeft_one: "{{count}} Plünderer auf dem Feld",
     raidersLeft_other: "{{count}} Plünderer auf dem Feld",
@@ -321,6 +342,7 @@ const de: typeof en = {
   raider: {
     advanced: "Starker Plünderer",
     basic: "Einfacher Plünderer",
+    group: "{{count}} × {{raider}} ({{armor}})",
   },
   status: {
     building: "Im Bau",
@@ -357,13 +379,17 @@ const de: typeof en = {
     towersCompleted_other: "{{count}} Türme fertig",
     townDamage: "{{count}} Schaden am Rathaus",
     woodDelivered: "{{count}} Holz abgeliefert",
+    woodDropped: "{{count}} gestohlenes Holz fallen gelassen",
+    woodEscaped: "{{count}} Holz endgültig verschleppt",
     woodGathered: "{{count}} Holz im Wald geschlagen",
+    woodRecovered: "{{count}} liegen gebliebenes Holz aufgesammelt",
     woodStolen: "{{count}} Holz gestohlen",
   },
   tile: {
     empty: "Leeres Feld",
     forest: "Wald · {{stored}}/{{capacity}} Holz · wächst nach, wenn er leer ist",
     house: "Wohnhaus · Platz für {{capacity}} weitere Leute · {{inside}} darin",
+    loot: "Fallen gelassene Beute · {{stored}} Holz · Arbeiter holen sie am Tag",
     none: "Kein Feld ausgewählt",
     placing: "{{building}} bauen · wähle ein Feld auf dem Spielfeld",
     sawmill: "Sägewerk · {{stored}}/{{capacity}} Holz liegt bereit",

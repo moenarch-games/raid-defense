@@ -11,6 +11,7 @@ mod state_basic;
 mod state_combat;
 mod state_economy;
 mod state_logistics;
+mod state_loot;
 mod state_snapshot_path;
 mod world;
 
@@ -159,6 +160,19 @@ pub enum BuildingKind {
     Forest,
 }
 
+impl BuildingKind {
+    const fn entity_kind(self) -> EntityKind {
+        match self {
+            Self::TownHall => EntityKind::TownHall,
+            Self::Tower => EntityKind::Tower,
+            Self::Sawmill => EntityKind::Sawmill,
+            Self::StorageHouse => EntityKind::StorageHouse,
+            Self::House => EntityKind::House,
+            Self::Forest => EntityKind::Forest,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Building {
     pub kind: BuildingKind,
@@ -192,6 +206,10 @@ pub struct Raider {
     pub archetype: RaiderArchetype,
     pub edge: Edge,
     pub target_storage: EntityId,
+    /// Stolen wood on its back. It counts as lost only once it leaves the map.
+    pub cargo_wood: u32,
+    /// The gate it is running to with its loot, once it has given up stealing.
+    pub escape: Option<Edge>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -244,6 +262,8 @@ pub enum PersonState {
     ToTownHall,
     /// Walking to the completed House in `target_entity` for the coming raid.
     ToShelter,
+    /// Walking to dropped loot in `target_entity` to bring it back.
+    ToLoot,
     /// Inside the building in `target_entity` until a job is available again.
     Sheltered,
 }
@@ -340,6 +360,12 @@ pub enum Event {
         wood_delivered: u16,
         towers_completed: u16,
         wood_stolen: u16,
+        /// Stolen wood that left the map for good.
+        wood_escaped: u16,
+        /// Stolen wood dropped by raiders killed on their way out.
+        wood_dropped: u16,
+        /// Dropped wood picked up again by workers.
+        wood_recovered: u16,
         town_damage: u16,
         completed_wave: Option<u32>,
     },
@@ -372,6 +398,8 @@ pub enum EntityKind {
     Person,
     Raider,
     Projectile,
+    /// Wood dropped by a killed raider, waiting for a worker.
+    Loot,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -389,6 +417,7 @@ pub struct EntitySnapshot {
     pub tower_level: u8,
     pub upgrade_cost: Option<u32>,
     pub raider_archetype: Option<RaiderArchetype>,
+    pub raider_escaping: bool,
     pub projectile_target: Option<EntityId>,
     pub stored_wood: u32,
     pub wood_capacity: u32,
@@ -421,6 +450,23 @@ pub struct GameSnapshot {
     pub entities: Vec<EntitySnapshot>,
 }
 
+/// What one simulation step did, collected by the systems that ran.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+struct TickReport {
+    shots: u16,
+    impacts: u16,
+    kills: u16,
+    wood_produced: u16,
+    wood_picked_up: u16,
+    wood_delivered: u16,
+    towers_completed: u16,
+    wood_stolen: u16,
+    wood_escaped: u16,
+    wood_dropped: u16,
+    wood_recovered: u16,
+    town_damage: u16,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GameState {
     seed: u64,
@@ -442,6 +488,8 @@ pub struct GameState {
     projectiles: SparseMap<Projectile>,
     storage: SparseMap<ResourceStorage>,
     producers: SparseMap<ResourceProducer>,
+    /// Cell of dropped loot; the amount is in `storage`.
+    loot: SparseMap<Cell>,
     housing: SparseMap<Housing>,
     people: SparseMap<Person>,
     work_ticks: SparseMap<u16>,
