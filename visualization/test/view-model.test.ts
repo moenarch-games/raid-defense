@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { createI18n } from "@moritzbrantner/i18n";
+import { say, type Message, type Translate } from "../src/game/message";
+import { translations } from "../src/translations";
 import { entity, snapshot } from "./fixtures";
 
 // Seam acceptance for moritzbrantner/raid-defense#22: pure view-model helpers derive selected
@@ -6,10 +9,14 @@ import { entity, snapshot } from "./fixtures";
 //
 // Contract: `visualization/src/game/viewModel.ts` exports
 //   findSelectedBuilding(snapshot, cell: CellView | null): EntityView | undefined
-//   describeSelection(snapshot, cell: CellView | null, placement: PlacementChoice | null): string
+//   describeSelection(snapshot, cell: CellView | null, placement: PlacementChoice | null): Message
 //   deriveSettlementStatus(snapshot): SettlementStatusView (fields asserted below; extras allowed)
 // where PlacementChoice is { kind: "sawmill" | "storage_house" | "house" } |
-// { kind: "tower"; archetype: "arrow" | "cannon" }. Strings match the pre-refactor screen.
+// { kind: "tower"; archetype: "arrow" | "cannon" }. Messages are checked as English text.
+
+const i18n = await createI18n({ fallbackLocale: "en", locale: "en", resources: translations });
+const inEnglish = (value: Message | null | undefined) =>
+  value ? say(i18n.t as unknown as Translate, value) : null;
 
 const viewModel = await import("../src/game/viewModel");
 const {
@@ -86,38 +93,38 @@ describe("findSelectedBuilding", () => {
 
 describe("describeSelection", () => {
   test("placement intent wins over any inspected cell", () => {
-    expect(describeSelection(world, { x: 7, z: 2 }, { kind: "tower", archetype: "cannon" })).toBe(
+    expect(inEnglish(describeSelection(world, { x: 7, z: 2 }, { kind: "tower", archetype: "cannon" }))).toBe(
       "Placing Cannon tower · choose a tile on the battlefield",
     );
-    expect(describeSelection(world, null, { kind: "storage_house" })).toBe(
+    expect(inEnglish(describeSelection(world, null, { kind: "storage_house" }))).toBe(
       "Placing Storage house · choose a tile on the battlefield",
     );
-    expect(describeSelection(world, null, { kind: "house" })).toBe(
+    expect(inEnglish(describeSelection(world, null, { kind: "house" }))).toBe(
       "Placing House · choose a tile on the battlefield",
     );
   });
 
   test("describes each inspected building from authoritative snapshot values", () => {
-    expect(describeSelection(world, { x: 2, z: 2 }, null)).toBe(
+    expect(inEnglish(describeSelection(world, { x: 2, z: 2 }, null))).toBe(
       "Arrow tower construction · 10/25 wood delivered",
     );
-    expect(describeSelection(world, { x: 7, z: 2 }, null)).toBe("Cannon tower · level 2 · 30 damage");
-    expect(describeSelection(world, { x: 4, z: 4 }, null)).toBe(
+    expect(inEnglish(describeSelection(world, { x: 7, z: 2 }, null))).toBe("Cannon tower · level 2 · 30 damage");
+    expect(inEnglish(describeSelection(world, { x: 4, z: 4 }, null))).toBe(
       "Sawmill · gathered wood waiting 4/24",
     );
-    expect(describeSelection(world, { x: 3, z: 2 }, null)).toBe("Storage house · 12/160 wood");
-    expect(describeSelection(world, { x: 5, z: 10 }, null)).toBe(
+    expect(inEnglish(describeSelection(world, { x: 3, z: 2 }, null))).toBe("Storage house · 12/160 wood");
+    expect(inEnglish(describeSelection(world, { x: 5, z: 10 }, null))).toBe(
       "Forest · 60/80 wood · grows back after it is used up",
     );
-    expect(describeSelection(world, { x: 6, z: 6 }, null)).toBe(
+    expect(inEnglish(describeSelection(world, { x: 6, z: 6 }, null))).toBe(
       "House · +2 population capacity · 1 inside",
     );
   });
 
   test("empty and missing selections", () => {
-    expect(describeSelection(world, { x: 12, z: 12 }, null)).toBe("Empty tile");
-    expect(describeSelection(world, { x: 8, z: 8 }, null)).toBe("Empty tile");
-    expect(describeSelection(world, null, null)).toBe("No tile selected");
+    expect(inEnglish(describeSelection(world, { x: 12, z: 12 }, null))).toBe("Empty tile");
+    expect(inEnglish(describeSelection(world, { x: 8, z: 8 }, null))).toBe("Empty tile");
+    expect(inEnglish(describeSelection(world, null, null))).toBe("No tile selected");
   });
 });
 
@@ -141,17 +148,16 @@ describe("deriveSettlementStatus", () => {
   });
 
   test("formats the authoritative day, rally and night cycle", () => {
-    expect(deriveSettlementStatus(snapshot({ day_ticks_remaining: 600 })).cycleLabel).toBe(
+    expect(inEnglish(deriveSettlementStatus(snapshot({ day_ticks_remaining: 600 })).cycleLabel)).toBe(
       "Day · 01:00",
     );
-    expect(deriveSettlementStatus(snapshot({ day_ticks_remaining: 7 })).cycleLabel).toBe(
+    expect(inEnglish(deriveSettlementStatus(snapshot({ day_ticks_remaining: 7 })).cycleLabel)).toBe(
       "Day · 00:01",
     );
     expect(
-      deriveSettlementStatus(snapshot({ is_rallying: true, raid_rally_ticks_remaining: 50 }))
-        .cycleLabel,
+      inEnglish(deriveSettlementStatus(snapshot({ is_rallying: true, raid_rally_ticks_remaining: 50 })).cycleLabel),
     ).toBe("Rally · 00:05");
-    expect(deriveSettlementStatus(snapshot({ is_night: true, wave: 3 })).cycleLabel).toBe(
+    expect(inEnglish(deriveSettlementStatus(snapshot({ is_night: true, wave: 3 })).cycleLabel)).toBe(
       "Night · Wave 3",
     );
   });
@@ -166,14 +172,13 @@ describe("deriveSettlementStatus", () => {
   });
 
   test("reports house unlock progress from authoritative completed waves", () => {
-    expect(deriveSettlementStatus(snapshot({ completed_waves: 3 })).houseLockLabel).toBe(
+    expect(inEnglish(deriveSettlementStatus(snapshot({ completed_waves: 3 })).houseLockLabel)).toBe(
       "Houses unlock after 10 completed waves (3/10)",
     );
     expect(
-      deriveSettlementStatus(snapshot({ house_unlock_completed_waves: 4, completed_waves: 1 }))
-        .houseLockLabel,
+      inEnglish(deriveSettlementStatus(snapshot({ house_unlock_completed_waves: 4, completed_waves: 1 })).houseLockLabel),
     ).toBe("Houses unlock after 4 completed waves (1/4)");
-    expect(deriveSettlementStatus(snapshot({ houses_unlocked: true })).houseLockLabel).toBe(
+    expect(inEnglish(deriveSettlementStatus(snapshot({ houses_unlocked: true })).houseLockLabel)).toBe(
       "Houses unlocked",
     );
   });
@@ -189,8 +194,12 @@ describe("deriveSettlementStatus", () => {
 describe("deriveBuildOptions", () => {
   test("says how much wood is missing", () => {
     const options = deriveBuildOptions(snapshot({ wood: 30, arrow_tower_cost: 25, cannon_tower_cost: 45 }));
-    expect(options.arrowTower).toMatchObject({ note: "25 wood", available: true });
-    expect(options.cannonTower).toMatchObject({ note: "45 wood · 15 short", available: false });
+    const offer = (testId: string) => {
+      const option = options.find((candidate) => candidate.testId === testId);
+      return [inEnglish(option?.note), option?.available];
+    };
+    expect(offer("build-arrow-tower")).toEqual(["25 wood", true]);
+    expect(offer("build-cannon-tower")).toEqual(["45 wood · 15 short", false]);
   });
 });
 
@@ -199,26 +208,28 @@ describe("deriveNotice", () => {
     deriveNotice(snapshot(overrides), waves);
 
   test("leads a new player from the sawmill to the first tower", () => {
-    expect(notice({})?.text).toContain("build a Sawmill");
-    expect(notice({ entities: [sawmill] })?.text).toContain("build an Arrow tower");
-    expect(notice({ entities: [sawmill, arrowSite] })?.text).toContain("Workers carry wood");
+    expect(inEnglish(notice({})?.text)).toContain("build a Sawmill");
+    expect(inEnglish(notice({ entities: [sawmill] })?.text)).toContain("build an Arrow tower");
+    expect(inEnglish(notice({ entities: [sawmill, arrowSite] })?.text)).toContain("Workers carry wood");
     expect(notice({ entities: [sawmill, cannon], completed_waves: 1, wave: 1 })).toBeNull();
   });
 
   test("announces a raid before, during the rally and while it runs", () => {
-    expect(notice({ day_ticks_remaining: 120 })).toMatchObject({ tone: "warning", live: "00:12" });
+    const soon = notice({ day_ticks_remaining: 120 });
+    expect([soon?.tone, inEnglish(soon?.live)]).toEqual(["warning", "00:12"]);
     expect(notice({ day_ticks_remaining: 120, automatic_raids: false })?.tone).toBe("next");
-    expect(notice({ is_rallying: true, raid_rally_ticks_remaining: 40, wave: 2 })).toMatchObject({
-      tone: "raid",
-      text: "Raid 3 of 12 is coming. Workers take shelter.",
-      live: "00:04",
-    });
-    expect(notice({ is_night: true, wave: 1, entities: [raiderA] })?.live).toBe("1 raider on the field");
+    const rally = notice({ is_rallying: true, raid_rally_ticks_remaining: 40, wave: 2 });
+    expect([rally?.tone, inEnglish(rally?.text), inEnglish(rally?.live)]).toEqual([
+      "raid",
+      "Raid 3 of 12 is coming. Workers take shelter.",
+      "00:04",
+    ]);
+    expect(inEnglish(notice({ is_night: true, wave: 1, entities: [raiderA] })?.live)).toBe("1 raider on the field");
   });
 
   test("warns when storage is full or a tower gets no wood", () => {
-    expect(notice({ wood: 500, wood_capacity: 500 })?.text).toContain("Storage is full");
-    expect(notice({ wood: 0, entities: [arrowSite] })?.text).toContain("storage is empty");
+    expect(inEnglish(notice({ wood: 500, wood_capacity: 500 })?.text)).toContain("Storage is full");
+    expect(inEnglish(notice({ wood: 0, entities: [arrowSite] })?.text)).toContain("storage is empty");
   });
 });
 

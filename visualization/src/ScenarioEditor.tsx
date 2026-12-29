@@ -1,3 +1,4 @@
+import { useTranslation } from "@moritzbrantner/i18n/react";
 import { useState } from "react";
 import type {
   RaiderArchetype,
@@ -77,6 +78,7 @@ function UnitEditor({
   onChange: (value: RaiderRules) => void;
   testId: string;
 }) {
+  const { t } = useTranslation();
   const update = <K extends keyof RaiderRules>(key: K, next: RaiderRules[K]) =>
     onChange({ ...value, [key]: next });
 
@@ -84,19 +86,19 @@ function UnitEditor({
     <section className="scenario-rule-section" data-testid={testId}>
       <header>
         <h3>{name}</h3>
-        <p>These values are used directly whenever this unit appears in a configured wave.</p>
+        <p>{t("editor.unit.description")}</p>
       </header>
       <div className="scenario-field-grid">
-        <NumberField label="Health" value={value.health} min={1} onChange={(next) => update("health", next)} />
-        <NumberField label="Damage" value={value.damage} min={1} onChange={(next) => update("damage", next)} />
+        <NumberField label={t("editor.unit.health")} value={value.health} min={1} onChange={(next) => update("health", next)} />
+        <NumberField label={t("editor.unit.damage")} value={value.damage} min={1} onChange={(next) => update("damage", next)} />
         <NumberField
-          label="Speed (milli)"
+          label={t("editor.unit.speed")}
           value={value.speed_milli}
           min={1}
           onChange={(next) => update("speed_milli", next)}
         />
         <NumberField
-          label="Wood stolen"
+          label={t("editor.unit.woodStolen")}
           value={value.wood_steal}
           min={1}
           max={0xffff_ffff}
@@ -116,39 +118,40 @@ function TowerLevelEditor({
   value: TowerLevelRules;
   onChange: (value: TowerLevelRules) => void;
 }) {
+  const { t } = useTranslation();
   const update = <K extends keyof TowerLevelRules>(key: K, next: TowerLevelRules[K]) =>
     onChange({ ...value, [key]: next });
 
   return (
     <fieldset className="tower-level-editor">
-      <legend>Level {level}</legend>
+      <legend>{t("editor.tower.level", { level })}</legend>
       <div className="scenario-field-grid">
-        <NumberField label="Damage" value={value.damage} onChange={(next) => update("damage", next)} />
+        <NumberField label={t("editor.tower.damage")} value={value.damage} onChange={(next) => update("damage", next)} />
         <NumberField
-          label="Range (milli)"
+          label={t("editor.tower.range")}
           value={value.range_milli}
           max={0x7fff_ffff}
           onChange={(next) => update("range_milli", next)}
         />
         <NumberField
-          label="Cooldown ticks"
+          label={t("editor.tower.cooldown")}
           value={value.cooldown_ticks}
           max={0xff}
           onChange={(next) => update("cooldown_ticks", next)}
         />
         <NumberField
-          label="Projectile speed"
+          label={t("editor.tower.projectileSpeed")}
           value={value.projectile_speed_milli}
           onChange={(next) => update("projectile_speed_milli", next)}
         />
         <label className="scenario-number-field">
-          <span>Upgrade cost</span>
+          <span>{t("editor.tower.upgradeCost")}</span>
           <input
             type="number"
             min={0}
             max={0xffff_ffff}
             step={1}
-            placeholder="Final level"
+            placeholder={t("editor.tower.finalLevel")}
             value={value.upgrade_cost ?? ""}
             onChange={(event) =>
               update(
@@ -174,6 +177,8 @@ function TowerEditor({
   value: TowerArchetypeRules;
   onChange: (value: TowerArchetypeRules) => void;
 }) {
+  const { t } = useTranslation();
+
   function updateLevel(index: number, level: TowerLevelRules) {
     const levels = value.levels.map((current, currentIndex) =>
       currentIndex === index ? level : current,
@@ -185,10 +190,10 @@ function TowerEditor({
     <section className="scenario-rule-section">
       <header>
         <h3>{name}</h3>
-        <p>Price and strength of this tower at each level.</p>
+        <p>{t("editor.tower.description")}</p>
       </header>
       <NumberField
-        label="Build cost"
+        label={t("editor.tower.buildCost")}
         value={value.build_cost}
         max={0xffff_ffff}
         onChange={(build_cost) => onChange({ ...value, build_cost })}
@@ -203,6 +208,7 @@ function TowerEditor({
 }
 
 export function ScenarioEditor({ scenario, onChange, hasSave }: ScenarioEditorProps) {
+  const { t } = useTranslation();
   const [section, setSection] = useState<EditorSection>(() => scenarioSectionFromUrl());
   const [selectedWave, setSelectedWave] = useState(0);
   const [towerKind, setTowerKind] = useState<TowerKind>("arrow");
@@ -294,12 +300,9 @@ export function ScenarioEditor({ scenario, onChange, hasSave }: ScenarioEditorPr
 
   return (
     <div className="scenario-editor" data-testid="scenario-editor">
-      <p className="menu-copy">
-        Set up your next new game: who comes in each raid, how strong raiders and towers are, and how much wood there is.
-        Leave everything as it is for the standard game.
-      </p>
+      <p className="menu-copy">{t("editor.intro")}</p>
 
-      <nav className="scenario-editor-tabs" aria-label="Scenario editor sections">
+      <nav className="scenario-editor-tabs" aria-label={t("editor.tabs.label")}>
         {(["waves", "units", "towers", "world"] as const).map((item) => (
           <button
             key={item}
@@ -308,14 +311,14 @@ export function ScenarioEditor({ scenario, onChange, hasSave }: ScenarioEditorPr
             onClick={() => chooseSection(item)}
             data-testid={`scenario-${item}-tab`}
           >
-            {item[0].toUpperCase() + item.slice(1)}
+            {t(`editor.tabs.${item}`)}
           </button>
         ))}
       </nav>
 
       {section === "waves" && wave ? (
         <div className="wave-editor" data-testid="scenario-wave-editor">
-          <aside className="wave-list" aria-label="Configured waves">
+          <aside className="wave-list" aria-label={t("editor.wave.list")}>
             {scenario.waves.map((configuredWave, index) => (
               <button
                 key={index}
@@ -324,27 +327,31 @@ export function ScenarioEditor({ scenario, onChange, hasSave }: ScenarioEditorPr
                 onClick={() => setSelectedWave(index)}
                 data-testid={`scenario-wave-${index + 1}`}
               >
-                <strong>Wave {index + 1}</strong>
-                <span>{configuredWave.groups.reduce((total, group) => total + group.count, 0)} raiders</span>
+                <strong>{t("editor.wave.name", { number: index + 1 })}</strong>
+                <span>
+                  {t("editor.wave.raiders", {
+                    count: configuredWave.groups.reduce((total, group) => total + group.count, 0),
+                  })}
+                </span>
               </button>
             ))}
             <button type="button" className="wave-add" onClick={addWave} disabled={scenario.waves.length >= 64}>
-              + Add wave
+              {t("editor.actions.addWave")}
             </button>
           </aside>
 
           <section className="wave-detail" aria-labelledby="selected-wave-title">
             <header>
               <div>
-                <span className="scenario-eyebrow">Raiders in this wave</span>
-                <h3 id="selected-wave-title">Wave {selectedWave + 1}</h3>
+                <span className="scenario-eyebrow">{t("editor.wave.raidersInWave")}</span>
+                <h3 id="selected-wave-title">{t("editor.wave.name", { number: selectedWave + 1 })}</h3>
               </div>
               <div className="wave-actions">
                 <button type="button" onClick={duplicateWave} disabled={scenario.waves.length >= 64}>
-                  Duplicate
+                  {t("editor.actions.duplicate")}
                 </button>
                 <button type="button" onClick={removeWave} disabled={scenario.waves.length <= 1}>
-                  Remove
+                  {t("editor.actions.remove")}
                 </button>
               </div>
             </header>
@@ -353,7 +360,7 @@ export function ScenarioEditor({ scenario, onChange, hasSave }: ScenarioEditorPr
               {wave.groups.map((group, index) => (
                 <div className="wave-group-row" key={index}>
                   <label>
-                    <span>Raider type</span>
+                    <span>{t("editor.wave.type")}</span>
                     <select
                       value={group.archetype}
                       onChange={(event) =>
@@ -361,12 +368,12 @@ export function ScenarioEditor({ scenario, onChange, hasSave }: ScenarioEditorPr
                       }
                       data-testid={`scenario-wave-group-type-${index}`}
                     >
-                      <option value="basic">Basic raider</option>
-                      <option value="advanced">Advanced raider</option>
+                      <option value="basic">{t("play.raider.basic")}</option>
+                      <option value="advanced">{t("play.raider.advanced")}</option>
                     </select>
                   </label>
                   <NumberField
-                    label="Count"
+                    label={t("editor.wave.count")}
                     value={group.count}
                     min={1}
                     onChange={(count) => updateGroup(index, { ...group, count })}
@@ -377,15 +384,15 @@ export function ScenarioEditor({ scenario, onChange, hasSave }: ScenarioEditorPr
                     className="row-remove"
                     onClick={() => removeGroup(index)}
                     disabled={wave.groups.length <= 1}
-                    aria-label={`Remove group ${index + 1}`}
+                    aria-label={t("editor.actions.removeGroup", { number: index + 1 })}
                   >
-                    Remove
+                    {t("editor.actions.remove")}
                   </button>
                 </div>
               ))}
             </div>
             <button type="button" className="scenario-inline-button" onClick={addGroup} disabled={wave.groups.length >= 8}>
-              + Add raider group
+              {t("editor.actions.addGroup")}
             </button>
           </section>
         </div>
@@ -394,13 +401,13 @@ export function ScenarioEditor({ scenario, onChange, hasSave }: ScenarioEditorPr
       {section === "units" ? (
         <div className="scenario-rule-stack" data-testid="scenario-unit-editor">
           <UnitEditor
-            name="Basic raider"
+            name={t("play.raider.basic")}
             value={scenario.raiders.basic}
             onChange={(value) => updateUnit("basic", value)}
             testId="scenario-unit-basic"
           />
           <UnitEditor
-            name="Advanced raider"
+            name={t("play.raider.advanced")}
             value={scenario.raiders.advanced}
             onChange={(value) => updateUnit("advanced", value)}
             testId="scenario-unit-advanced"
@@ -412,18 +419,18 @@ export function ScenarioEditor({ scenario, onChange, hasSave }: ScenarioEditorPr
         <div data-testid="scenario-tower-editor">
           <section className="scenario-rule-section tower-global-rules">
             <header>
-              <h3>Tower rules</h3>
-              <p>Shared tower durability and the active level count are part of the scenario.</p>
+              <h3>{t("editor.tower.rules")}</h3>
+              <p>{t("editor.tower.rulesDescription")}</p>
             </header>
             <div className="scenario-field-grid">
               <NumberField
-                label="Maximum health"
+                label={t("editor.tower.maxHealth")}
                 value={scenario.towers.max_health}
                 min={1}
                 onChange={(value) => updateTowerCatalog("max_health", value)}
               />
               <NumberField
-                label="Maximum level"
+                label={t("editor.tower.maxLevel")}
                 value={scenario.towers.max_level}
                 min={1}
                 max={3}
@@ -431,16 +438,16 @@ export function ScenarioEditor({ scenario, onChange, hasSave }: ScenarioEditorPr
               />
             </div>
           </section>
-          <div className="tower-kind-tabs" role="group" aria-label="Tower archetype">
+          <div className="tower-kind-tabs" role="group" aria-label={t("editor.tower.kinds")}>
             <button type="button" className={towerKind === "arrow" ? "active" : ""} onClick={() => setTowerKind("arrow")}>
-              Arrow tower
+              {t("play.building.arrow.name")}
             </button>
             <button type="button" className={towerKind === "cannon" ? "active" : ""} onClick={() => setTowerKind("cannon")}>
-              Cannon tower
+              {t("play.building.cannon.name")}
             </button>
           </div>
           <TowerEditor
-            name={towerKind === "arrow" ? "Arrow tower" : "Cannon tower"}
+            name={t(`play.building.${towerKind}.name`)}
             value={scenario.towers[towerKind]}
             onChange={(value) => updateTower(towerKind, value)}
           />
@@ -450,7 +457,7 @@ export function ScenarioEditor({ scenario, onChange, hasSave }: ScenarioEditorPr
       {section === "world" ? <ScenarioWorldEditor scenario={scenario} onChange={onChange} /> : null}
 
       {hasSave ? (
-        <p className="scenario-note">These changes affect the next new game only. The current save keeps its recorded scenario.</p>
+        <p className="scenario-note">{t("editor.saveNote")}</p>
       ) : null}
     </div>
   );

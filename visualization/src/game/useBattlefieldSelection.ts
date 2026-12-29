@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CellView, DispatchResponse, RaidDefenseCommand } from "../simulationTypes";
+import { message, type Message } from "./message";
 import { clampCellCoordinate, placementName, placementPurpose, type PlacementChoice } from "./viewModel";
 
 export type CoordinateDraft = { x: string; z: string };
@@ -31,7 +32,7 @@ export function useBattlefieldSelection({
 }: {
   grid: { width: number; height: number } | null;
   issue: (command: RaidDefenseCommand) => DispatchResponse | null;
-  announce: (message: string) => void;
+  announce: (text: Message) => void;
 }) {
   const [selectedCell, setSelectedCell] = useState<CellView | null>(null);
   const [coordinateDraft, setCoordinateDraft] = useState<CoordinateDraft>(EMPTY_DRAFT);
@@ -41,7 +42,7 @@ export function useBattlefieldSelection({
     setPlacement(null);
     setSelectedCell(null);
     setCoordinateDraft(EMPTY_DRAFT);
-    announce("Building placement cancelled.");
+    announce(message("play.feedback.cancelled"));
   }, [announce]);
 
   useEffect(() => {
@@ -78,7 +79,10 @@ export function useBattlefieldSelection({
     setSelectedCell(null);
     setCoordinateDraft(EMPTY_DRAFT);
     announce(
-      `${placementName(nextPlacement)}. ${placementPurpose(nextPlacement)} Choose a tile for it.`,
+      message("play.feedback.armed", {
+        building: placementName(nextPlacement),
+        purpose: placementPurpose(nextPlacement),
+      }),
     );
   }
 

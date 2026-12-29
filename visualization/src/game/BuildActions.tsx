@@ -1,92 +1,59 @@
-import type { BuildOption, BuildOptionsView, PlacementChoice, TowerUpgradeView } from "./viewModel";
+import type { RaidDefenseCommand } from "../simulationTypes";
+import { useSay } from "./useSay";
+import { samePlacement, type BuildOption, type PlacementChoice, type TileAction } from "./viewModel";
 
 type BuildActionsProps = {
-  options: BuildOptionsView;
+  options: BuildOption[];
   armed: PlacementChoice | null;
-  upgrade: TowerUpgradeView;
+  /** What can be done with the selected tile. */
+  tileActions: TileAction[];
+  /** Orders wait while the player has stopped the clock. */
+  paused: boolean;
   onArm: (placement: PlacementChoice) => void;
-  onUpgrade: () => void;
+  onCommand: (command: RaidDefenseCommand) => void;
 };
 
-function BuildButton({
-  option,
-  pressed,
-  className,
-  testId,
-  onClick,
-}: {
-  option: BuildOption;
-  pressed: boolean;
-  className: string;
-  testId: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      className={className}
-      type="button"
-      aria-pressed={pressed}
-      disabled={!option.available}
-      title={option.purpose}
-      onClick={onClick}
-      data-testid={testId}
-    >
-      {option.name} <small>{option.note}</small>
-    </button>
-  );
-}
-
 /**
- * Build buttons arm presentation-only placement intent; the upgrade button issues an upgrade
- * for the inspected tower. Neither owns the command path.
+ * Build buttons arm presentation-only placement intent; tile actions issue a command for the
+ * inspected tile. Neither owns the command path.
  */
-export function BuildActions({ options, armed, upgrade, onArm, onUpgrade }: BuildActionsProps) {
+export function BuildActions({
+  options,
+  armed,
+  tileActions,
+  paused,
+  onArm,
+  onCommand,
+}: BuildActionsProps) {
+  const say = useSay();
   return (
     <div className="tower-actions">
-      <BuildButton
-        className="build-button economy-button"
-        option={options.sawmill}
-        pressed={armed?.kind === "sawmill"}
-        onClick={() => onArm({ kind: "sawmill" })}
-        testId="build-sawmill"
-      />
-      <BuildButton
-        className="build-button economy-button"
-        option={options.storageHouse}
-        pressed={armed?.kind === "storage_house"}
-        onClick={() => onArm({ kind: "storage_house" })}
-        testId="build-storage-house"
-      />
-      <BuildButton
-        className="build-button economy-button"
-        option={options.house}
-        pressed={armed?.kind === "house"}
-        onClick={() => onArm({ kind: "house" })}
-        testId="build-house"
-      />
-      <BuildButton
-        className="build-button"
-        option={options.arrowTower}
-        pressed={armed?.kind === "tower" && armed.archetype === "arrow"}
-        onClick={() => onArm({ kind: "tower", archetype: "arrow" })}
-        testId="build-arrow-tower"
-      />
-      <BuildButton
-        className="build-button"
-        option={options.cannonTower}
-        pressed={armed?.kind === "tower" && armed.archetype === "cannon"}
-        onClick={() => onArm({ kind: "tower", archetype: "cannon" })}
-        testId="build-cannon-tower"
-      />
-      <button
-        className="build-button upgrade-button"
-        type="button"
-        disabled={!upgrade.available}
-        onClick={onUpgrade}
-        data-testid="upgrade-tower"
-      >
-        {upgrade.label} <small>{upgrade.note}</small>
-      </button>
+      {options.map((option) => (
+        <button
+          key={option.testId}
+          className={option.placement.kind === "tower" ? "build-button" : "build-button economy-button"}
+          type="button"
+          aria-pressed={samePlacement(armed, option.placement)}
+          disabled={!option.available || paused}
+          title={say(option.purpose)}
+          onClick={() => onArm(option.placement)}
+          data-testid={option.testId}
+        >
+          {say(option.name)} <small>{say(option.note)}</small>
+        </button>
+      ))}
+      {tileActions.map((action) => (
+        <button
+          key={action.id}
+          className="build-button upgrade-button"
+          type="button"
+          disabled={!action.available || paused}
+          onClick={() => action.command && onCommand(action.command)}
+          data-testid={action.testId}
+        >
+          {say(action.label)} <small>{say(action.note)}</small>
+        </button>
+      ))}
     </div>
   );
 }

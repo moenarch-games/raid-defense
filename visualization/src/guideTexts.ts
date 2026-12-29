@@ -1,0 +1,174 @@
+// Texts of the field guide. It explains rules without stating tunable numbers. The guide renders
+// `sections` in order, so a new topic is one more entry in both languages.
+
+export type GuideSection = {
+  title: string;
+  paragraphs?: string[];
+  steps?: string[];
+  terms?: { term: string; text: string }[];
+};
+
+type GuideTexts = { sections: GuideSection[] };
+
+const en: GuideTexts = {
+  sections: [
+    {
+      title: "How to play",
+      paragraphs: [
+        "Hold the Town Hall until the last raid is over. By day your workers gather wood and you build. When the day ends, raiders come in through the gates at the edges of the map.",
+      ],
+      steps: [
+        "Build a Sawmill near trees. It is your source of wood.",
+        "Build an Arrow tower between a gate and the Town Hall.",
+        "Keep adding towers and upgrades. Each raid brings different raiders.",
+      ],
+    },
+    {
+      title: "Controls",
+      terms: [
+        {
+          term: "Build",
+          text: "Choose a building, then a tile. Cancel or Escape stops placing. You can also set the tile with X and Z, or with the arrows on a phone.",
+        },
+        { term: "Look around", text: "Drag to turn the view. Scroll or pinch to zoom." },
+        {
+          term: "Inspect and upgrade",
+          text: "Click or tap a tile to see what is on it. Select a tower to upgrade it.",
+        },
+        {
+          term: "Pause",
+          text: "Stops time, by button or with the P key. You can turn the map and inspect tiles. Orders wait until you go on.",
+        },
+        {
+          term: "Start raid now",
+          text: "Calls the next raid early. You do not have to: raids also come on their own.",
+        },
+        {
+          term: "Take a break",
+          text: "Time stands still in the menu. The game saves itself in this browser.",
+        },
+      ],
+    },
+    {
+      title: "Forests, sawmills, and storage",
+      paragraphs: [
+        "Workers walk to a forest, cut wood and carry it to a Sawmill, however far away it is. From there they carry it to the Town Hall or a Storage house. Only wood that has arrived there can be spent, so short ways pay off.",
+        "A forest that is used up grows back completely after a while. When storage is full, workers cannot unload there: spend wood or build a Storage house.",
+      ],
+    },
+    {
+      title: "Workers and construction",
+      paragraphs: [
+        "Workers do their jobs on their own. A new tower is a building site until they have carried enough wood to it, and it does not shoot before that. Other buildings are ready at once. During a raid all work stops, so finish towers by day. If storage is full, workers carry their wood straight to a building site.",
+      ],
+    },
+    {
+      title: "Defenses",
+      paragraphs: [
+        "Arrow towers shoot fast at raiders close by. Cannon towers shoot slowly, hit hard and reach farther. Buildings block the way, so you can lead raiders along your towers, but one way through must stay open for raiders and workers.",
+      ],
+    },
+    {
+      title: "Raiders",
+      paragraphs: [
+        "Raiders go to the nearest Storage house or Town Hall that holds wood and steal from it. When there is no stored wood left, they attack the Town Hall. The game is lost when its health reaches zero.",
+      ],
+    },
+    {
+      title: "Houses",
+      paragraphs: [
+        "Houses bring more workers, and workers shelter in the nearest one during raids. Houses unlock after you have held off a number of raids; the House button shows how many.",
+      ],
+    },
+    {
+      title: "Deterministic simulation",
+      paragraphs: [
+        "For the curious: the same start and the same moves always lead to the same game. A saved game is stored as your moves and played again when you resume. The seed and checksum below the game identify a run.",
+      ],
+    },
+  ],
+};
+
+const de: GuideTexts = {
+  sections: [
+    {
+      title: "So wird gespielt",
+      paragraphs: [
+        "Halte das Rathaus, bis der letzte Überfall vorbei ist. Am Tag holen deine Arbeiter Holz und du baust. Wenn der Tag endet, kommen Plünderer durch die Eingänge am Kartenrand.",
+      ],
+      steps: [
+        "Baue ein Sägewerk bei Bäumen. Daher kommt dein Holz.",
+        "Baue einen Bogenturm zwischen einem Eingang und dem Rathaus.",
+        "Baue weitere Türme und baue sie aus. Jeder Überfall bringt andere Plünderer.",
+      ],
+    },
+    {
+      title: "Steuerung",
+      terms: [
+        {
+          term: "Bauen",
+          text: "Wähle ein Gebäude, dann ein Feld. Abbrechen oder Escape beendet das Bauen. Du kannst das Feld auch mit X und Z angeben oder auf dem Handy mit den Pfeilen.",
+        },
+        {
+          term: "Umsehen",
+          text: "Ziehen dreht die Ansicht. Mausrad oder zwei Finger zoomen.",
+        },
+        {
+          term: "Ansehen und ausbauen",
+          text: "Klicke oder tippe auf ein Feld, um zu sehen, was dort steht. Wähle einen Turm aus, um ihn auszubauen.",
+        },
+        {
+          term: "Pause",
+          text: "Hält die Zeit an, mit dem Knopf oder der Taste P. Du kannst die Karte drehen und Felder ansehen. Befehle warten, bis es weitergeht.",
+        },
+        {
+          term: "Überfall jetzt starten",
+          text: "Ruft den nächsten Überfall früher. Das musst du nicht: Überfälle kommen auch von selbst.",
+        },
+        {
+          term: "Unterbrechen",
+          text: "Im Menü steht die Zeit still. Das Spiel speichert von selbst in diesem Browser.",
+        },
+      ],
+    },
+    {
+      title: "Wälder, Sägewerke und Lager",
+      paragraphs: [
+        "Arbeiter gehen in einen Wald, schlagen Holz und tragen es zu einem Sägewerk, egal wie weit es weg ist. Von dort bringen sie es ins Rathaus oder in ein Lagerhaus. Erst dort kannst du es ausgeben, kurze Wege lohnen sich also.",
+        "Ein leerer Wald wächst nach einer Weile vollständig nach. Ist das Lager voll, können Arbeiter dort nicht abladen: Gib Holz aus oder baue ein Lagerhaus.",
+      ],
+    },
+    {
+      title: "Arbeiter und Baustellen",
+      paragraphs: [
+        "Arbeiter erledigen ihre Aufgaben von selbst. Ein neuer Turm ist eine Baustelle, bis sie genug Holz dorthin getragen haben, und schießt vorher nicht. Andere Gebäude sind sofort fertig. Während eines Überfalls ruht die Arbeit, stelle Türme also am Tag fertig. Ist das Lager voll, tragen Arbeiter ihr Holz direkt zu einer Baustelle.",
+      ],
+    },
+    {
+      title: "Verteidigung",
+      paragraphs: [
+        "Bogentürme schießen schnell auf Plünderer in der Nähe. Kanonentürme schießen langsam, treffen hart und reichen weiter. Gebäude versperren den Weg, so kannst du Plünderer an deinen Türmen entlangführen. Ein Weg muss aber für Plünderer und Arbeiter offen bleiben.",
+      ],
+    },
+    {
+      title: "Plünderer",
+      paragraphs: [
+        "Plünderer gehen zum nächsten Lagerhaus oder Rathaus, in dem Holz liegt, und stehlen es. Ist kein gelagertes Holz mehr da, greifen sie das Rathaus an. Hat es keine Gesundheit mehr, ist das Spiel verloren.",
+      ],
+    },
+    {
+      title: "Wohnhäuser",
+      paragraphs: [
+        "Wohnhäuser bringen mehr Arbeiter, und bei Überfällen gehen Arbeiter im nächsten in Deckung. Du bekommst Wohnhäuser nach einigen abgewehrten Überfällen; der Knopf zeigt, nach wie vielen.",
+      ],
+    },
+    {
+      title: "Berechenbare Simulation",
+      paragraphs: [
+        "Für Neugierige: Derselbe Anfang und dieselben Züge führen immer zum selben Spiel. Ein Spielstand besteht aus deinen Zügen und wird beim Fortsetzen nachgespielt. Startwert und Prüfsumme unter dem Spiel kennzeichnen einen Durchgang.",
+      ],
+    },
+  ],
+};
+
+export const guideTexts = { en, de };

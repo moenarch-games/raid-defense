@@ -1,5 +1,8 @@
+import { useTranslation } from "@moritzbrantner/i18n/react";
 import type { CellView } from "../simulationTypes";
+import type { Message } from "./message";
 import type { CoordinateDraft } from "./useBattlefieldSelection";
+import { useSay } from "./useSay";
 import { clampCellCoordinate } from "./viewModel";
 
 type Grid = { width: number; height: number };
@@ -8,9 +11,9 @@ type SelectedCellControlsProps = {
   grid: Grid;
   selectedCell: CellView | null;
   draft: CoordinateDraft;
-  /** Name of the armed building, or null while the player is inspecting. */
-  armedBuildingName: string | null;
-  description: string;
+  /** Whether a building is armed, so the selection is where it would go. */
+  placing: boolean;
+  description: Message;
   onEditCoordinate: (axis: keyof CoordinateDraft, value: string) => void;
   onSelectCell: (cell: CellView) => void;
   onPlaceAt: (cell: CellView) => void;
@@ -26,54 +29,40 @@ function MobileCellNudge({
   grid: Grid;
   onSelectCell: (cell: CellView) => void;
 }) {
-  function move(dx: number, dz: number) {
-    onSelectCell({
-      x: clampCellCoordinate(selectedCell.x + dx, grid.width),
-      z: clampCellCoordinate(selectedCell.z + dz, grid.height),
-    });
-  }
+  const { t } = useTranslation();
+  const nudge = (
+    label: string,
+    testId: string,
+    arrow: string,
+    dx: number,
+    dz: number,
+    disabled: boolean,
+  ) => (
+    <button
+      type="button"
+      aria-label={t(label)}
+      data-testid={testId}
+      disabled={disabled}
+      onClick={() =>
+        onSelectCell({
+          x: clampCellCoordinate(selectedCell.x + dx, grid.width),
+          z: clampCellCoordinate(selectedCell.z + dz, grid.height),
+        })
+      }
+    >
+      {arrow}
+    </button>
+  );
 
   return (
-    <div className="mobile-cell-nudge" aria-label="Move selected grid cell">
-      <button
-        type="button"
-        aria-label="Move selected cell west"
-        data-testid="cell-west"
-        disabled={selectedCell.x <= 0}
-        onClick={() => move(-1, 0)}
-      >
-        ←
-      </button>
-      <button
-        type="button"
-        aria-label="Move selected cell north"
-        data-testid="cell-north"
-        disabled={selectedCell.z <= 0}
-        onClick={() => move(0, -1)}
-      >
-        ↑
-      </button>
-      <output data-testid="mobile-selected-cell" aria-label="Selected grid cell">
+    <div className="mobile-cell-nudge" aria-label={t("play.controls.moveCell")}>
+      {nudge("play.controls.moveWest", "cell-west", "←", -1, 0, selectedCell.x <= 0)}
+      {nudge("play.controls.moveNorth", "cell-north", "↑", 0, -1, selectedCell.z <= 0)}
+      <output data-testid="mobile-selected-cell" aria-label={t("play.controls.selectedCell")}>
         {selectedCell.x},{selectedCell.z}
       </output>
-      <button
-        type="button"
-        aria-label="Move selected cell south"
-        data-testid="cell-south"
-        disabled={selectedCell.z >= grid.height - 1}
-        onClick={() => move(0, 1)}
-      >
-        ↓
-      </button>
-      <button
-        type="button"
-        aria-label="Move selected cell east"
-        data-testid="cell-east"
-        disabled={selectedCell.x >= grid.width - 1}
-        onClick={() => move(1, 0)}
-      >
-        →
-      </button>
+      {nudge("play.controls.moveSouth", "cell-south", "↓", 0, 1, selectedCell.z >= grid.height - 1)}
+      {nudge("play.controls.moveEast", "cell-east", "→", 1, 0, selectedCell.x >= grid.width - 1)}
     </div>
   );
 }
@@ -86,60 +75,54 @@ export function SelectedCellControls({
   grid,
   selectedCell,
   draft,
-  armedBuildingName,
+  placing,
   description,
   onEditCoordinate,
   onSelectCell,
   onPlaceAt,
   onCancelPlacement,
 }: SelectedCellControlsProps) {
+  const { t } = useTranslation();
+  const say = useSay();
   return (
     <div className="cell-controls">
-      <span className="eyebrow">{armedBuildingName ? "Placing" : "Selected tile"}</span>
+      <span className="eyebrow">
+        {t(placing ? "play.controls.placing" : "play.controls.selectedTile")}
+      </span>
       <div className="coordinate-inputs">
-        <label>
-          X
-          <input
-            data-testid="cell-x"
-            type="number"
-            min={0}
-            max={grid.width - 1}
-            placeholder="–"
-            value={draft.x}
-            onChange={(event) => onEditCoordinate("x", event.target.value)}
-          />
-        </label>
-        <label>
-          Z
-          <input
-            data-testid="cell-z"
-            type="number"
-            min={0}
-            max={grid.height - 1}
-            placeholder="–"
-            value={draft.z}
-            onChange={(event) => onEditCoordinate("z", event.target.value)}
-          />
-        </label>
+        {(["x", "z"] as const).map((axis) => (
+          <label key={axis}>
+            {axis.toUpperCase()}
+            <input
+              data-testid={`cell-${axis}`}
+              type="number"
+              min={0}
+              max={(axis === "x" ? grid.width : grid.height) - 1}
+              placeholder="–"
+              value={draft[axis]}
+              onChange={(event) => onEditCoordinate(axis, event.target.value)}
+            />
+          </label>
+        ))}
       </div>
       {selectedCell ? (
         <MobileCellNudge selectedCell={selectedCell} grid={grid} onSelectCell={onSelectCell} />
       ) : (
         <output className="selected-tower" data-testid="mobile-selected-cell">
-          No tile selected
+          {t("play.tile.none")}
         </output>
       )}
-      {armedBuildingName && selectedCell && (
+      {placing && selectedCell && (
         <button
           className="build-button precise-place-button"
           type="button"
           data-testid="place-selected-cell"
           onClick={() => onPlaceAt(selectedCell)}
         >
-          Place at {selectedCell.x},{selectedCell.z}
+          {t("play.controls.placeAt", { x: selectedCell.x, z: selectedCell.z })}
         </button>
       )}
-      {armedBuildingName && (
+      {placing && (
         <button
           className="build-button cancel-place-button"
           type="button"
@@ -147,11 +130,11 @@ export function SelectedCellControls({
           title="Escape"
           onClick={onCancelPlacement}
         >
-          Cancel
+          {t("play.controls.cancel")}
         </button>
       )}
       <span className="selected-tower" data-testid="selected-building">
-        {description}
+        {say(description)}
       </span>
     </div>
   );

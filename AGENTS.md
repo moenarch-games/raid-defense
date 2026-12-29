@@ -108,6 +108,8 @@
 
 ## UI
 
+- Player-facing texts live in the translation files (`gameTexts.ts`, `guideTexts.ts`, `editorTexts.ts`, `translations.ts`) in every supported language. View-model helpers return a message (key and values), never a finished sentence.
+- While the player has paused the clock, the map can be inspected but commands are held back.
 - The main battlefield should be the 3D game world, not explanatory dashboard cards.
 - Keep economy/build/raid/progression controls and feedback close to the world state they affect.
 - Render people, cargo, forests, storage, construction sites, and buildings from authoritative snapshots rather than maintaining browser-owned substitutes.
