@@ -84,6 +84,10 @@ fn cell_index(cell: Cell) -> Option<usize> {
     Some(z * width + x)
 }
 
+const fn grid_cell_count() -> usize {
+    GRID_WIDTH as usize * GRID_HEIGHT as usize
+}
+
 fn neighbors(cell: Cell) -> impl Iterator<Item = Cell> {
     [
         Cell::new(cell.x, cell.z - 1),

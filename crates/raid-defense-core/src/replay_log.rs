@@ -21,6 +21,19 @@ pub enum PlayerAction {
         x: i16,
         z: i16,
     },
+    PlaceRoad {
+        x: i16,
+        z: i16,
+    },
+    PlaceGate {
+        x: i16,
+        z: i16,
+    },
+    SetGate {
+        x: i16,
+        z: i16,
+        open: bool,
+    },
     UpgradeTower {
         x: i16,
         z: i16,
@@ -40,6 +53,9 @@ impl From<PlayerAction> for Command {
             PlayerAction::PlaceSawmill { x, z } => Self::PlaceSawmill { x, z },
             PlayerAction::PlaceStorageHouse { x, z } => Self::PlaceStorageHouse { x, z },
             PlayerAction::PlaceHouse { x, z } => Self::PlaceHouse { x, z },
+            PlayerAction::PlaceRoad { x, z } => Self::PlaceRoad { x, z },
+            PlayerAction::PlaceGate { x, z } => Self::PlaceGate { x, z },
+            PlayerAction::SetGate { x, z, open } => Self::SetGate { x, z, open },
             PlayerAction::UpgradeTower { x, z } => Self::UpgradeTower { x, z },
             PlayerAction::SetRepairPriority { x, z, priority } => {
                 Self::SetRepairPriority { x, z, priority }

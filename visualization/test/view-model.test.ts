@@ -32,6 +32,7 @@ const {
 const arrowSite = entity("tower", 2, 2, {
   tower_archetype: "arrow",
   tower_level: 0,
+  under_construction: true,
   stored_wood: 10,
   wood_capacity: 25,
 });

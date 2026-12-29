@@ -17,6 +17,10 @@ function placementCommand(placement: PlacementChoice, cell: CellView): RaidDefen
       return { type: "place_storage_house", x: cell.x, z: cell.z };
     case "house":
       return { type: "place_house", x: cell.x, z: cell.z };
+    case "road":
+      return { type: "place_road", x: cell.x, z: cell.z };
+    case "gate":
+      return { type: "place_gate", x: cell.x, z: cell.z };
   }
 }
 
@@ -92,10 +96,15 @@ export function useBattlefieldSelection({
       return;
     }
     const response = issue(placementCommand(placement, cell));
-    if (response?.ok) {
-      setPlacement(null);
-      inspectCell(cell);
+    if (!response?.ok) return;
+    // A road is many tiles in a row, so it stays armed until the player cancels.
+    if (placement.kind === "road") {
+      setSelectedCell(null);
+      setCoordinateDraft(EMPTY_DRAFT);
+      return;
     }
+    setPlacement(null);
+    inspectCell(cell);
   }
 
   return { selectedCell, coordinateDraft, placement, inspectCell, editCoordinate, armPlacement, cancelPlacement, placeAt };

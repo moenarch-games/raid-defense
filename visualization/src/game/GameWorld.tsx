@@ -127,6 +127,32 @@ function PlacementGhost({
     );
   }
 
+  if (placement.kind === "road") {
+    return (
+      <mesh position={[position[0], 0.01, position[2]]} raycast={() => undefined}>
+        <boxGeometry args={[0.96, 0.05, 0.96]} />
+        <GhostMaterial />
+      </mesh>
+    );
+  }
+
+  if (placement.kind === "gate") {
+    return (
+      <group position={position}>
+        {[-0.38, 0.38].map((side) => (
+          <mesh key={side} position={[side, 0.45, 0]} raycast={() => undefined}>
+            <boxGeometry args={[0.18, 0.9, 0.3]} />
+            <GhostMaterial />
+          </mesh>
+        ))}
+        <mesh position={[0, 0.84, 0]} raycast={() => undefined}>
+          <boxGeometry args={[0.94, 0.16, 0.3]} />
+          <GhostMaterial />
+        </mesh>
+      </group>
+    );
+  }
+
   if (placement.kind === "sawmill") {
     return (
       <group position={position}>
@@ -346,6 +372,51 @@ function HouseModel({ entity, snapshot }: { entity: EntityView; snapshot: Snapsh
         <coneGeometry args={[0.62, 0.52, 4]} />
         <meshStandardMaterial color="#68483a" roughness={0.84} />
       </mesh>
+    </group>
+  );
+}
+
+function RoadModel({ entity, snapshot }: { entity: EntityView; snapshot: SnapshotView }) {
+  const [x, z] = entityPosition(entity, snapshot);
+  return (
+    <mesh position={[x, 0, z]} raycast={() => undefined} receiveShadow>
+      <boxGeometry args={[0.98, 0.05, 0.98]} />
+      <meshStandardMaterial color="#8d8267" roughness={1} />
+    </mesh>
+  );
+}
+
+/** A finished gate shows its state: the bars are up when it is open and down when it is closed. */
+function GateModel({ entity, snapshot }: { entity: EntityView; snapshot: SnapshotView }) {
+  const [x, z] = entityPosition(entity, snapshot);
+  const built = entity.under_construction
+    ? Math.max(0.15, entity.stored_wood / Math.max(1, entity.wood_capacity))
+    : 1;
+  return (
+    <group position={[x, 0, z]}>
+      {[-0.38, 0.38].map((side) => (
+        <mesh key={side} position={[side, 0.45 * built, 0]} castShadow>
+          <boxGeometry args={[0.18, 0.9 * built, 0.34]} />
+          <meshStandardMaterial color="#7b7263" roughness={0.9} />
+        </mesh>
+      ))}
+      {entity.under_construction ? null : (
+        <>
+          <mesh position={[0, 0.88, 0]} castShadow>
+            <boxGeometry args={[0.94, 0.16, 0.34]} />
+            <meshStandardMaterial color="#6a5038" roughness={0.9} />
+          </mesh>
+          {[-0.2, 0, 0.2].map((bar) => (
+            <mesh key={bar} position={[bar, entity.gate_open ? 1.1 : 0.42, 0]} castShadow>
+              <boxGeometry args={[0.09, entity.gate_open ? 0.34 : 0.8, 0.09]} />
+              <meshStandardMaterial
+                color={entity.gate_open ? "#8fa35c" : "#b0563f"}
+                roughness={0.7}
+              />
+            </mesh>
+          ))}
+        </>
+      )}
     </group>
   );
 }
@@ -591,6 +662,10 @@ export function GameWorld({
             return <HouseModel key={entity.id} entity={entity} snapshot={snapshot} />;
           case "forest":
             return null;
+          case "road":
+            return <RoadModel key={entity.id} entity={entity} snapshot={snapshot} />;
+          case "gate":
+            return <GateModel key={entity.id} entity={entity} snapshot={snapshot} />;
           case "person":
             return <PersonModel key={entity.id} entity={entity} snapshot={snapshot} />;
           case "raider":

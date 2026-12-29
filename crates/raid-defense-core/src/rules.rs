@@ -31,6 +31,7 @@ pub enum RulesError {
     NegativeTowerRange,
     ZeroDamageEffectiveness,
     ZeroRepairRate,
+    InvalidRoadSpeed,
     ZeroRaidersPerWave,
     ZeroRaidSpawnInterval,
     ZeroRaidDamageInterval,
@@ -88,6 +89,9 @@ impl GameRules {
         }
         if has_zero_effectiveness(self.towers.arrow) || has_zero_effectiveness(self.towers.cannon) {
             return Err(RulesError::ZeroDamageEffectiveness);
+        }
+        if self.buildings.road.speed_percent < 100 || self.buildings.road.speed_percent > 1_000 {
+            return Err(RulesError::InvalidRoadSpeed);
         }
         if self.repairs.health_per_wood == 0 || self.repairs.ticks_per_wood == 0 {
             return Err(RulesError::ZeroRepairRate);
@@ -229,6 +233,10 @@ impl GameRules {
         );
         feed_u16(&mut hash, self.buildings.house.population_capacity);
         feed_u16(&mut hash, self.buildings.house.people_added);
+        feed_u64(&mut hash, u64::from(self.buildings.road.wood_cost));
+        feed_u16(&mut hash, self.buildings.road.speed_percent);
+        feed_u64(&mut hash, u64::from(self.buildings.gate.wood_cost));
+        feed_u16(&mut hash, self.buildings.gate.max_health);
 
         feed_byte(&mut hash, self.towers.max_level);
         feed_u16(&mut hash, self.towers.max_health);
@@ -307,6 +315,21 @@ pub struct BuildingRules {
     pub sawmill: SawmillRules,
     pub storage_house: StorageHouseRules,
     pub house: HouseRules,
+    pub road: RoadRules,
+    pub gate: GateRules,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RoadRules {
+    pub wood_cost: u32,
+    /// Walking speed on a road compared with open ground, for everyone.
+    pub speed_percent: u16,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct GateRules {
+    pub wood_cost: u32,
+    pub max_health: u16,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

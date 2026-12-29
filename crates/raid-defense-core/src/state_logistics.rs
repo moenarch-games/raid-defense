@@ -232,9 +232,7 @@ impl GameState {
                     if goals.contains(&reached) {
                         let delivered = self.deliver_construction_wood(site, person.cargo);
                         person.cargo = person.cargo.saturating_sub(delivered);
-                        if self.complete_construction_if_ready(site) {
-                            report.towers_completed = report.towers_completed.saturating_add(1);
-                        }
+                        self.complete_construction_if_ready(site, report);
                         self.send_person_home(entity, &mut person, reached);
                     } else {
                         self.route_person_to_goals(entity, reached, &goals);
@@ -647,13 +645,14 @@ impl GameState {
 
     pub(super) fn route_person_to_goals(&mut self, entity: EntityId, start: Cell, goals: &[Cell]) {
         if let Some(next) = self.next_path_step_to_any(start, goals, None) {
+            let speed_milli = self.speed_into(next, self.rules.population.speed_milli);
             self.movements.insert(
                 entity_key(entity),
                 Movement {
                     from: start,
                     to: next,
                     progress_milli: 0,
-                    speed_milli: self.rules.population.speed_milli,
+                    speed_milli,
                 },
             );
         } else {

@@ -330,6 +330,7 @@ impl GameState {
                     continue 'raiders;
                 };
                 movement.to = next;
+                movement.speed_milli = self.speed_into(next, self.raider_speed(raider.archetype));
             }
 
             let transform = interpolate_transform(movement);
@@ -379,6 +380,15 @@ impl GameState {
         candidates.first().map(|(_, entity)| *entity)
     }
 
+    /// Speed of a raider on open ground.
+    fn raider_speed(&self, archetype: RaiderArchetype) -> u16 {
+        if self.rules.raids.wave_plan.is_explicit() {
+            self.rules.raider(archetype).speed_milli
+        } else {
+            self.rules.raids.speed_milli
+        }
+    }
+
     pub(super) fn raider_wood_steal_amount(&self, entity: EntityId) -> u32 {
         if self.rules.raids.wave_plan.is_explicit() {
             return self
@@ -408,9 +418,10 @@ impl GameState {
             .expect("validated building placements keep every edge connected to town hall");
         let entity = self.allocate_entity();
 
-        let (max_health, damage, speed_milli) = if self.rules.raids.wave_plan.is_explicit() {
+        let speed_milli = self.speed_into(to, self.raider_speed(archetype));
+        let (max_health, damage) = if self.rules.raids.wave_plan.is_explicit() {
             let profile = self.rules.raider(archetype);
-            (profile.health, profile.damage, profile.speed_milli)
+            (profile.health, profile.damage)
         } else {
             let wave_bonus = u16::try_from(self.wave.saturating_sub(1))
                 .unwrap_or(u16::MAX)
@@ -423,7 +434,6 @@ impl GameState {
             (
                 max_health,
                 self.rules.raids.base_damage.saturating_add(damage_bonus),
-                self.rules.raids.speed_milli,
             )
         };
 

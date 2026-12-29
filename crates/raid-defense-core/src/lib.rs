@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 
 use collection_kernels::{SparseMap, SparseSet};
 
@@ -14,6 +14,7 @@ mod state_jobs;
 mod state_logistics;
 mod state_loot;
 mod state_repair;
+mod state_routes;
 mod state_snapshot_path;
 mod world;
 
@@ -162,6 +163,10 @@ pub enum BuildingKind {
     StorageHouse,
     House,
     Forest,
+    /// Speeds up everyone who walks on it and blocks nobody.
+    Road,
+    /// Lets everyone through while open and nobody while closed.
+    Gate,
 }
 
 impl BuildingKind {
@@ -173,6 +178,8 @@ impl BuildingKind {
             Self::StorageHouse => EntityKind::StorageHouse,
             Self::House => EntityKind::House,
             Self::Forest => EntityKind::Forest,
+            Self::Road => EntityKind::Road,
+            Self::Gate => EntityKind::Gate,
         }
     }
 }
@@ -195,6 +202,11 @@ pub struct Tower {
     /// Level zero is an authoritative construction site. It becomes active only
     /// after workers have delivered the full build cost to the site.
     pub level: u8,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Gate {
+    pub open: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -324,6 +336,19 @@ pub enum Command {
         x: i16,
         z: i16,
     },
+    PlaceRoad {
+        x: i16,
+        z: i16,
+    },
+    PlaceGate {
+        x: i16,
+        z: i16,
+    },
+    SetGate {
+        x: i16,
+        z: i16,
+        open: bool,
+    },
     UpgradeTower {
         x: i16,
         z: i16,
@@ -363,6 +388,20 @@ pub enum Event {
         people_added: u16,
         population_capacity: u16,
     },
+    RoadBuilt {
+        entity: EntityId,
+        cell: Cell,
+        wood_cost: u32,
+    },
+    GateConstructionStarted {
+        entity: EntityId,
+        cell: Cell,
+        wood_required: u32,
+    },
+    GateSet {
+        entity: EntityId,
+        open: bool,
+    },
     TowerUpgraded {
         entity: EntityId,
         archetype: TowerArchetype,
@@ -388,6 +427,8 @@ pub enum Event {
         wood_picked_up: u16,
         wood_delivered: u16,
         towers_completed: u16,
+        /// Finished building sites other than towers.
+        buildings_completed: u16,
         wood_stolen: u16,
         /// Stolen wood that left the map for good.
         wood_escaped: u16,
@@ -416,6 +457,11 @@ pub enum GameError {
     HouseLocked,
     NoTower,
     NoBuilding,
+    NoGate,
+    /// Gates cannot be moved while a raid is running.
+    GateLocked,
+    /// Closing the gate would leave raiders or workers without a way.
+    GateSealsRoute,
     MaxTowerLevel,
     RaidersStillActive,
     ScenarioComplete,
@@ -430,6 +476,8 @@ pub enum EntityKind {
     StorageHouse,
     House,
     Forest,
+    Road,
+    Gate,
     Person,
     Raider,
     Projectile,
@@ -461,6 +509,8 @@ pub struct EntitySnapshot {
     pub production_interval_ticks: u16,
     pub production_progress_ticks: u16,
     /// Set for every building that can be damaged and repaired.
+    pub under_construction: bool,
+    pub gate_open: Option<bool>,
     pub repair_priority: Option<RepairPriority>,
     pub repair_wood_needed: u32,
     pub housing_capacity: u16,
@@ -498,6 +548,7 @@ struct TickReport {
     wood_picked_up: u16,
     wood_delivered: u16,
     towers_completed: u16,
+    buildings_completed: u16,
     wood_stolen: u16,
     wood_escaped: u16,
     wood_dropped: u16,
@@ -533,6 +584,9 @@ pub struct GameState {
     /// Cell of dropped loot; the amount is in `storage`.
     loot: SparseMap<Cell>,
     housing: SparseMap<Housing>,
+    /// Buildings that wait for their wood; the delivered part is in `storage`.
+    under_construction: SparseMap<()>,
+    gates: SparseMap<Gate>,
     /// Only buildings whose priority the player has changed.
     repair_priorities: SparseMap<RepairPriority>,
     people: SparseMap<Person>,

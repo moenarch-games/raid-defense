@@ -1,5 +1,5 @@
 /** Shape and behavior version of the WASM boundary; must equal `CONTRACT_VERSION` in the Rust adapter. */
-export const CONTRACT_VERSION = 13;
+export const CONTRACT_VERSION = 14;
 
 import type { ArmorClass, DamageEffectiveness } from "./scenarioOptions";
 
@@ -36,6 +36,8 @@ export type EntityKind =
   | "storage_house"
   | "house"
   | "forest"
+  | "road"
+  | "gate"
   | "person"
   | "raider"
   | "projectile"
@@ -64,6 +66,8 @@ export type EntityView = {
   production_interval_ticks: number;
   production_progress_ticks: number;
   housing_capacity: number;
+  under_construction: boolean;
+  gate_open: boolean | null;
   repair_priority: RepairPriority | null;
   repair_wood_needed: number;
   person_state: PersonState | null;
@@ -104,6 +108,9 @@ export type SnapshotView = {
   house_cost: number;
   house_unlock_completed_waves: number;
   house_population_capacity: number;
+  road_cost: number;
+  road_speed_percent: number;
+  gate_cost: number;
   person_carry_capacity: number;
   raid_rally_ticks: number;
   automatic_raids: boolean;
@@ -123,6 +130,9 @@ export type RaidDefenseCommand =
   | { type: "place_sawmill"; x: number; z: number }
   | { type: "place_storage_house"; x: number; z: number }
   | { type: "place_house"; x: number; z: number }
+  | { type: "place_road"; x: number; z: number }
+  | { type: "place_gate"; x: number; z: number }
+  | { type: "set_gate"; x: number; z: number; open: boolean }
   | { type: "upgrade_tower"; x: number; z: number }
   | { type: "set_repair_priority"; x: number; z: number; priority: RepairPriority }
   | { type: "start_wave" }
@@ -164,6 +174,9 @@ export type RaidDefenseEvent =
       level: number;
       wood_cost: number;
     }
+  | { type: "road_built"; entity: number; cell: CellView; wood_cost: number }
+  | { type: "gate_construction_started"; entity: number; cell: CellView; wood_required: number }
+  | { type: "gate_set"; entity: number; open: boolean }
   | { type: "repair_priority_set"; entity: number; priority: RepairPriority }
   | { type: "wave_started"; wave: number; raiders: number; rally_ticks: number }
   | {
@@ -176,6 +189,7 @@ export type RaidDefenseEvent =
       wood_picked_up: number;
       wood_delivered: number;
       towers_completed: number;
+      buildings_completed: number;
       wood_stolen: number;
       wood_escaped: number;
       wood_dropped: number;
