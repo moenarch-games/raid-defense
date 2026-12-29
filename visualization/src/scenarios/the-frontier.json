@@ -331,5 +331,24 @@
       "forest_tile_count": 10,
       "forest_tile_wood": 200
     }
+  ],
+  "map": {
+    "gates": [
+      "north",
+      "east",
+      "south",
+      "west"
+    ],
+    "landmarks": []
+  },
+  "objectives": [
+    {
+      "kind": "hold_regions",
+      "target": 2
+    },
+    {
+      "kind": "store_wood",
+      "target": 500
+    }
   ]
 }

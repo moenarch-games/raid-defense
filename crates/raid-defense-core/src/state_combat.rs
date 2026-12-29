@@ -492,7 +492,7 @@ impl GameState {
         let speed_milli = self.speed_into(to, self.raider_speed(archetype));
         let (max_health, damage) = if self.rules.raids.wave_plan.is_explicit() {
             let profile = self.rules.raider(archetype);
-            (profile.health, profile.damage)
+            (self.endless_health(profile.health), profile.damage)
         } else {
             let wave_bonus = u16::try_from(self.wave.saturating_sub(1))
                 .unwrap_or(u16::MAX)

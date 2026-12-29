@@ -129,6 +129,10 @@ The frontier trades safety for wood. Exploring costs a worker, an outpost costs 
 
 Roads change how long a step takes, for workers and raiders alike, so both choose the quickest route. Gates let the player commit to a layout before a raid: open for short worker routes by day, closed to send the raid the long way round. They cannot be moved while a raid is running, and they never close the last way.
 
+A scenario is won with its last raid, and the Town Hall is the only thing that has to survive for that. Optional goals pull against it: wood kept in store is not spent on towers, and claimed land has to be held. After a victory the same settlement can face raids that grow without end; it cannot lose what it has won. The only thing a player takes along is access to the next scenario.
+
+Each scenario fixes the shape of its map, its gates and rocks, so it stays the same problem in every run. The seed only moves the forests.
+
 Equal rules, seeds, and ordered commands replay to equal ECS state and equal checksums. Rally progress, worker forestry progress, and pending wave-spawn state are part of that deterministic identity, so resume cannot change when a worker finishes gathering or when the next raider appears. Different rules intentionally produce a different checksum identity even if a changed rule has not yet affected an entity.
 
 ## Current vertical slice

@@ -6,6 +6,7 @@ import { BuildActions } from "./game/BuildActions";
 import { GameFeedback } from "./game/GameFeedback";
 import { GameOutcome } from "./game/GameOutcome";
 import { GameWorld } from "./game/GameWorld";
+import { Objectives } from "./game/Objectives";
 import { PauseControl } from "./game/PauseControl";
 import { SelectedCellControls } from "./game/SelectedCellControls";
 import { SessionEvidence } from "./game/SessionEvidence";
@@ -24,6 +25,7 @@ import {
 } from "./game/viewModel";
 import { WaveControl } from "./game/WaveControl";
 import { LoadingScreen, MessageScreen, ReloadButton } from "./MessageScreen";
+import { openedBy, readScenarioProgress } from "./scenarioProgress";
 
 type AppProps = {
   /** Stops the clock while something covers the game. */
@@ -40,7 +42,7 @@ function App({ paused, actions, onNewGame, onMenu }: AppProps) {
   const [viewLost, setViewLost] = useState(false);
   const [viewFailed, setViewFailed] = useState(false);
   const [stopped, setStopped] = useState(false);
-  const { snapshot, feedback, refused, failure, waveCount, issue, announce } = useRaidDefenseSession({
+  const { snapshot, feedback, refused, failure, scenarioId, issue, announce } = useRaidDefenseSession({
     paused: paused || stopped || viewLost || viewFailed,
   });
   const selection = useBattlefieldSelection({
@@ -77,7 +79,7 @@ function App({ paused, actions, onNewGame, onMenu }: AppProps) {
   const { selectedCell, placement } = selection;
   const status = deriveSettlementStatus(snapshot);
   const armedBuildingName = placement ? placementName(placement) : null;
-  const outcome = deriveOutcome(snapshot, waveCount);
+  const outcome = deriveOutcome(snapshot);
   const grid = { width: snapshot.grid_width, height: snapshot.grid_height };
 
   return (
@@ -90,8 +92,8 @@ function App({ paused, actions, onNewGame, onMenu }: AppProps) {
           <PauseControl paused={stopped} enabled={outcome === null} onChange={setStopped} />
           <WaveControl
             label={status.waveActionLabel}
-            canStart={status.canStartWave && outcome === null && !stopped}
-            onStartWave={() => issue({ type: "start_wave" })}
+            canStart={status.canStartWave && !stopped}
+            onStartWave={() => issue(status.waveCommand)}
           />
         </div>
       </header>
@@ -99,7 +101,7 @@ function App({ paused, actions, onNewGame, onMenu }: AppProps) {
       <BattlefieldPanel
         meters={status}
         armedBuildingName={armedBuildingName}
-        notice={stopped ? PAUSED_NOTICE : deriveNotice(snapshot, waveCount)}
+        notice={stopped ? PAUSED_NOTICE : deriveNotice(snapshot)}
       >
         <BattlefieldView lost={viewLost} onFailed={() => setViewFailed(true)}>
           <GameWorld
@@ -111,11 +113,23 @@ function App({ paused, actions, onNewGame, onMenu }: AppProps) {
             onViewLost={setViewLost}
           />
         </BattlefieldView>
+        <Objectives
+          objectives={snapshot.objectives}
+          className="scenario-objectives"
+          testId="scenario-objectives"
+        />
         {outcome ? (
           <GameOutcome
             key={outcome}
             outcome={outcome}
             completedRaids={snapshot.completed_waves}
+            objectives={snapshot.objectives}
+            openedScenario={
+              outcome === "victory" && scenarioId !== null
+                ? openedBy(scenarioId, readScenarioProgress())
+                : null
+            }
+            onContinue={() => issue({ type: "continue_endless" })}
             onNewGame={onNewGame}
             onMenu={onMenu}
           />

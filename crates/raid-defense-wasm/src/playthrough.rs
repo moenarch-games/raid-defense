@@ -6,7 +6,7 @@
 
 use raid_defense_core::{
     Buildable, Cell, Command, EntityKind, EntitySnapshot, Event, GameRules, GameState,
-    RegionStatus, TowerArchetype, is_town_cell, town_center,
+    ObjectiveSnapshot, RegionStatus, TowerArchetype, is_town_cell, town_center,
 };
 
 #[derive(Debug)]
@@ -15,6 +15,7 @@ pub(crate) struct Outcome {
     pub(crate) town_health: u16,
     pub(crate) wood_stolen: u32,
     pub(crate) wood_gathered: u32,
+    pub(crate) objectives: Vec<ObjectiveSnapshot>,
 }
 
 fn distance(a: Cell, b: Cell) -> i32 {
@@ -202,5 +203,6 @@ pub(crate) fn play(rules: GameRules, seed: u64, plan: &[Buildable]) -> Outcome {
         town_health: state.town_health(),
         wood_stolen,
         wood_gathered,
+        objectives: state.objectives(),
     }
 }

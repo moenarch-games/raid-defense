@@ -6,13 +6,21 @@ const FOREST_LATTICE_PERIOD: i16 = 3;
 const FOREST_LATTICE_VARIANTS: usize = 9;
 
 impl GameState {
+    /// Put up the rocks that give the scenario's map its shape.
+    pub(super) fn spawn_landmarks(&mut self) {
+        let map = self.rules.map;
+        for cell in &map.landmarks[..usize::from(map.landmark_count)] {
+            self.found_building(BuildingKind::Rock, *cell, None);
+        }
+    }
+
     pub(super) fn spawn_seeded_forests(&mut self) {
         let desired = usize::from(self.rules.economy.forest_tile_count);
         let mut candidates = Vec::new();
         for z in 0..GRID_HEIGHT {
             for x in 0..GRID_WIDTH {
                 let cell = Cell::new(x, z);
-                if self.forest_candidate_cell(cell) {
+                if self.forest_candidate_cell(cell) && !self.cell_has_building(cell) {
                     candidates.push(cell);
                 }
             }
@@ -27,7 +35,7 @@ impl GameState {
             )
         });
 
-        let gates = Edge::ALL.map(Edge::spawn_cell);
+        let gates = self.home_gate_cells();
         let primary = self.select_forest_cells(&candidates, desired, &gates);
         let selected = if primary.len() == desired {
             primary
@@ -44,6 +52,15 @@ impl GameState {
         for cell in selected {
             self.spawn_forest_cell(cell, self.rules.economy.forest_tile_wood);
         }
+    }
+
+    /// Cells of the gates that the scenario's map has.
+    fn home_gate_cells(&self) -> Vec<Cell> {
+        Edge::ALL
+            .into_iter()
+            .filter(|edge| self.rules.map.has_gate(*edge))
+            .map(Edge::spawn_cell)
+            .collect()
     }
 
     /// Pick well spread cells in the given order that leave every one of
@@ -94,8 +111,7 @@ impl GameState {
                         && cell.z.rem_euclid(FOREST_LATTICE_PERIOD) == z_residue
                 })
                 .collect::<Vec<_>>();
-            let selected =
-                self.select_forest_cells(&lattice, desired, &Edge::ALL.map(Edge::spawn_cell));
+            let selected = self.select_forest_cells(&lattice, desired, &self.home_gate_cells());
             if selected.len() == desired {
                 return Some(selected);
             }

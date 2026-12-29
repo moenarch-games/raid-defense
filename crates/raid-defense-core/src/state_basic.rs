@@ -39,6 +39,11 @@ impl GameState {
             gates: SparseMap::new(),
             ammunition: SparseMap::new(),
             regions: Vec::new(),
+            endless: false,
+            settled_objectives: None,
+            wood_lost: 0,
+            most_wood: rules.economy.starting_wood,
+            lowest_town_health: rules.buildings.town_hall.max_health,
             repair_priorities: SparseMap::new(),
             people: SparseMap::new(),
             work_ticks: SparseMap::new(),
@@ -83,6 +88,7 @@ impl GameState {
         for _ in 0..rules.population.starting_people {
             state.spawn_person();
         }
+        state.spawn_landmarks();
         state.spawn_seeded_forests();
         state.spawn_regions();
         Ok(state)
@@ -230,6 +236,7 @@ impl GameState {
             Command::PlaceWorkshop { x, z } => self.place_workshop(Cell::new(x, z)),
             Command::SetGate { x, z, open } => self.set_gate(Cell::new(x, z), open),
             Command::UpgradeTower { x, z } => self.upgrade_tower(Cell::new(x, z)),
+            Command::ContinueEndless => self.continue_endless(),
             Command::ExploreRegion { region } => self.explore_region(region),
             Command::PlaceOutpost { x, z } => self.place_outpost(Cell::new(x, z)),
             Command::SetTowerCrew { x, z, crew } => self.set_tower_crew(Cell::new(x, z), crew),
@@ -266,6 +273,10 @@ impl GameState {
             grid_height: self.world_extent().1,
             entrances: self.raid_entrances(),
             regions: self.region_snapshots(),
+            scenario_waves: self.scenario_wave_count(),
+            won: self.is_won(),
+            endless: self.is_endless(),
+            objectives: self.objectives(),
             entities,
         }
     }
@@ -286,6 +297,13 @@ impl GameState {
         feed_u16(&mut hash, self.wave_schedule.remaining_in_group);
         feed_u64(&mut hash, u64::from(self.next_entity));
 
+        feed_byte(&mut hash, u8::from(self.endless));
+        feed_u64(&mut hash, u64::from(self.wood_lost));
+        feed_u64(&mut hash, u64::from(self.most_wood));
+        feed_u16(&mut hash, self.lowest_town_health);
+        for achieved in self.settled_objectives.into_iter().flatten() {
+            feed_byte(&mut hash, 1 + u8::from(achieved));
+        }
         for region in &self.regions {
             feed_byte(
                 &mut hash,
@@ -319,6 +337,7 @@ impl GameState {
                     EntityKind::Gate => 11,
                     EntityKind::Workshop => 12,
                     EntityKind::Outpost => 13,
+                    EntityKind::Rock => 14,
                 },
             );
             feed_i32(&mut hash, entity.x_milli);

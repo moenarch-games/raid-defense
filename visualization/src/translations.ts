@@ -9,14 +9,20 @@ export const translations = {
   en: {
     editor: editorTexts.en,
     game: {
+      continueEndless: "Go on with endless raids",
       defeat: {
         body: "Raiders broke in and destroyed it. They attack the Town Hall when there is no stored wood left for them to steal.",
         title: "The Town Hall has fallen",
+      },
+      endlessOver: {
+        body: "It fell to the endless raids. The scenario stays won.",
+        title: "The Town Hall has fallen in the end",
       },
       keepWatching: "Look at the settlement",
       loading: "Loading the game…",
       menu: "Menu",
       newGame: "New game",
+      openedScenario: "The scenario “{{scenario}}” is open now. You find it in the main menu.",
       outcomeRaids_one: "You held off {{count}} raid.",
       outcomeRaids_other: "You held off {{count}} raids.",
       toMenu: "Main menu",
@@ -126,14 +132,20 @@ export const translations = {
   de: {
     editor: editorTexts.de,
     game: {
+      continueEndless: "Mit endlosen Überfällen weiterspielen",
       defeat: {
         body: "Plünderer sind eingedrungen und haben es zerstört. Sie greifen das Rathaus an, wenn kein gelagertes Holz mehr zu stehlen ist.",
         title: "Das Rathaus ist gefallen",
+      },
+      endlessOver: {
+        body: "Es fiel in den endlosen Überfällen. Das Szenario bleibt gewonnen.",
+        title: "Am Ende ist das Rathaus gefallen",
       },
       keepWatching: "Siedlung ansehen",
       loading: "Das Spiel wird geladen…",
       menu: "Menü",
       newGame: "Neues Spiel",
+      openedScenario: "Das Szenario „{{scenario}}“ ist jetzt offen. Du findest es im Hauptmenü.",
       outcomeRaids_one: "Du hast {{count}} Überfall abgewehrt.",
       outcomeRaids_other: "Du hast {{count}} Überfälle abgewehrt.",
       toMenu: "Hauptmenü",

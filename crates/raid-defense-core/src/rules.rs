@@ -1,4 +1,6 @@
-use crate::{TowerArchetype, TowerStats};
+use crate::{
+    Cell, Edge, GRID_HEIGHT, GRID_WIDTH, TowerArchetype, TowerStats, is_town_cell, town_center,
+};
 
 pub const MAX_SCENARIO_WAVES: usize = 64;
 pub const MAX_WAVE_GROUPS: usize = 8;
@@ -15,6 +17,8 @@ pub struct GameRules {
     pub cycle: CycleRules,
     pub roster: Roster,
     pub frontier: FrontierRules,
+    pub map: MapRules,
+    pub objectives: ObjectiveSetRules,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -37,6 +41,8 @@ pub enum RulesError {
     InvalidWorkshop,
     EmptyRoster,
     InvalidFrontier,
+    InvalidMap,
+    InvalidObjectives,
     ZeroRaidersPerWave,
     ZeroRaidSpawnInterval,
     ZeroRaidDamageInterval,
@@ -161,6 +167,12 @@ impl GameRules {
                 return Err(RulesError::TooManyRaidersInWave);
             }
             wave_index += 1;
+        }
+        if !self.map.is_valid() {
+            return Err(RulesError::InvalidMap);
+        }
+        if !self.objectives.is_valid(self.frontier.region_count) {
+            return Err(RulesError::InvalidObjectives);
         }
         if !self.frontier.is_valid() {
             return Err(RulesError::InvalidFrontier);
@@ -322,6 +334,23 @@ impl GameRules {
         }
 
         feed_u64(&mut hash, u64::from(self.roster.0));
+        for edge in Edge::ALL {
+            feed_bool(&mut hash, self.map.has_gate(edge));
+        }
+        feed_byte(&mut hash, self.map.landmark_count);
+        for cell in &self.map.landmarks[..usize::from(self.map.landmark_count)] {
+            feed_u16(&mut hash, cell.x.unsigned_abs());
+            feed_u16(&mut hash, cell.z.unsigned_abs());
+        }
+        feed_byte(&mut hash, self.objectives.objective_count);
+        for objective in &self.objectives.objectives[..usize::from(self.objectives.objective_count)]
+        {
+            let (kind, target) = objective.parts();
+            feed_byte(&mut hash, kind);
+            feed_u64(&mut hash, u64::from(target));
+        }
+        feed_u16(&mut hash, self.raids.endless.count_growth_percent);
+        feed_u16(&mut hash, self.raids.endless.health_growth_percent);
         feed_byte(&mut hash, self.frontier.region_count);
         for region in &self.frontier.regions[..usize::from(self.frontier.region_count)] {
             feed_byte(
@@ -511,6 +540,190 @@ pub struct HouseRules {
     pub unlock_completed_waves: u32,
     pub population_capacity: u16,
     pub people_added: u16,
+}
+
+pub const MAX_LANDMARKS: usize = 64;
+
+/// The shape of the home map: which of its four gates raiders use, and rocks
+/// that stand in the way. The seed only decides where the forests grow.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MapRules {
+    /// North, east, south, west.
+    pub gates: [bool; 4],
+    pub landmarks: [Cell; MAX_LANDMARKS],
+    pub landmark_count: u8,
+}
+
+impl MapRules {
+    pub const OPEN: Self = Self {
+        gates: [true; 4],
+        landmarks: [Cell { x: 0, z: 0 }; MAX_LANDMARKS],
+        landmark_count: 0,
+    };
+
+    #[must_use]
+    pub const fn has_gate(self, edge: Edge) -> bool {
+        self.gates[edge as usize]
+    }
+
+    /// At least one gate, every rock on free ground, and a way from every gate
+    /// to the Town Hall.
+    const fn is_valid(self) -> bool {
+        const CELLS: usize = GRID_WIDTH as usize * GRID_HEIGHT as usize;
+        const fn index(cell: Cell) -> usize {
+            cell.z as usize * GRID_WIDTH as usize + cell.x as usize
+        }
+        if self.landmark_count as usize > MAX_LANDMARKS {
+            return false;
+        }
+        let mut closed = [false; CELLS];
+        let mut rock = 0_usize;
+        while rock < self.landmark_count as usize {
+            let cell = self.landmarks[rock];
+            if cell.x < 0 || cell.x >= GRID_WIDTH || cell.z < 0 || cell.z >= GRID_HEIGHT {
+                return false;
+            }
+            if is_town_cell(cell) || closed[index(cell)] {
+                return false;
+            }
+            closed[index(cell)] = true;
+            rock += 1;
+        }
+        // Flood the map from the Town Hall.
+        let mut queue = [Cell { x: 0, z: 0 }; CELLS];
+        queue[0] = town_center();
+        let mut reached = [false; CELLS];
+        reached[index(queue[0])] = true;
+        let (mut head, mut tail) = (0_usize, 1_usize);
+        while head < tail {
+            let cell = queue[head];
+            head += 1;
+            let around = [
+                Cell::new(cell.x, cell.z - 1),
+                Cell::new(cell.x + 1, cell.z),
+                Cell::new(cell.x, cell.z + 1),
+                Cell::new(cell.x - 1, cell.z),
+            ];
+            let mut side = 0_usize;
+            while side < around.len() {
+                let next = around[side];
+                side += 1;
+                if next.x < 0 || next.x >= GRID_WIDTH || next.z < 0 || next.z >= GRID_HEIGHT {
+                    continue;
+                }
+                if !closed[index(next)] && !reached[index(next)] {
+                    reached[index(next)] = true;
+                    queue[tail] = next;
+                    tail += 1;
+                }
+            }
+        }
+        let mut gates = 0_usize;
+        let mut edge = 0_usize;
+        while edge < Edge::ALL.len() {
+            let cell = Edge::ALL[edge].spawn_cell();
+            // Unused gates stay free of rocks, too: a region may open them.
+            if closed[index(cell)] {
+                return false;
+            }
+            if self.gates[edge] {
+                if !reached[index(cell)] {
+                    return false;
+                }
+                gates += 1;
+            }
+            edge += 1;
+        }
+        gates > 0
+    }
+}
+
+pub const MAX_OBJECTIVES: usize = 3;
+
+/// An optional goal. The scenario is won without it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ObjectiveRules {
+    /// Have this much wood in store at one time.
+    StoreWood { amount: u32 },
+    /// Let raiders carry off no more than this.
+    LoseAtMost { amount: u32 },
+    /// Never let the Town Hall fall below this share of its health.
+    KeepTownHall { percent: u32 },
+    /// Hold this many frontier regions at the end.
+    HoldRegions { count: u32 },
+}
+
+impl ObjectiveRules {
+    /// Stable code of the kind, and its target.
+    #[must_use]
+    pub const fn parts(self) -> (u8, u32) {
+        match self {
+            Self::StoreWood { amount } => (0, amount),
+            Self::LoseAtMost { amount } => (1, amount),
+            Self::KeepTownHall { percent } => (2, percent),
+            Self::HoldRegions { count } => (3, count),
+        }
+    }
+
+    pub(crate) const fn is_met(self, progress: u32) -> bool {
+        let (_, target) = self.parts();
+        match self {
+            Self::LoseAtMost { .. } => progress <= target,
+            Self::StoreWood { .. } | Self::KeepTownHall { .. } | Self::HoldRegions { .. } => {
+                progress >= target
+            }
+        }
+    }
+
+    /// Whether it can only be lost, not gained, while the game runs.
+    pub(crate) const fn is_limit(self) -> bool {
+        matches!(self, Self::LoseAtMost { .. } | Self::KeepTownHall { .. })
+    }
+
+    /// Whether it stays achieved once it was.
+    pub(crate) const fn is_lasting(self) -> bool {
+        matches!(self, Self::StoreWood { .. })
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ObjectiveSetRules {
+    pub objectives: [ObjectiveRules; MAX_OBJECTIVES],
+    pub objective_count: u8,
+}
+
+impl ObjectiveSetRules {
+    pub const NONE: Self = Self {
+        objectives: [ObjectiveRules::StoreWood { amount: 0 }; MAX_OBJECTIVES],
+        objective_count: 0,
+    };
+
+    const fn is_valid(self, regions: u8) -> bool {
+        if self.objective_count as usize > MAX_OBJECTIVES {
+            return false;
+        }
+        let mut index = 0_usize;
+        while index < self.objective_count as usize {
+            let possible = match self.objectives[index] {
+                ObjectiveRules::StoreWood { amount } => amount > 0,
+                ObjectiveRules::LoseAtMost { .. } => true,
+                ObjectiveRules::KeepTownHall { percent } => percent > 0 && percent <= 100,
+                ObjectiveRules::HoldRegions { count } => count > 0 && count <= regions as u32,
+            };
+            if !possible {
+                return false;
+            }
+            index += 1;
+        }
+        true
+    }
+}
+
+/// How raids grow with every wave past the end of the scenario.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EndlessRules {
+    pub count_growth_percent: u16,
+    pub health_growth_percent: u16,
 }
 
 /// On which side of the home map a frontier region lies.
@@ -785,6 +998,7 @@ pub struct RaidRules {
     pub elite: RaiderArchetypeRules,
     pub boss: RaiderArchetypeRules,
     pub wave_plan: WavePlanRules,
+    pub endless: EndlessRules,
 }
 
 impl RaidRules {
@@ -886,6 +1100,8 @@ pub struct ScenarioOptions {
     pub towers: TowerRules,
     pub roster: Roster,
     pub frontier: FrontierRules,
+    pub map: MapRules,
+    pub objectives: ObjectiveSetRules,
 }
 
 impl ScenarioOptions {
@@ -906,6 +1122,8 @@ impl ScenarioOptions {
             towers: crate::STANDARD_RULES.towers,
             roster: crate::STANDARD_RULES.roster,
             frontier: crate::STANDARD_RULES.frontier,
+            map: crate::STANDARD_RULES.map,
+            objectives: crate::STANDARD_RULES.objectives,
         }
     }
 
@@ -1011,6 +1229,8 @@ impl ScenarioOptions {
         rules.towers = self.towers;
         rules.roster = self.roster;
         rules.frontier = self.frontier;
+        rules.map = self.map;
+        rules.objectives = self.objectives;
 
         rules.validate()?;
         Ok(rules)

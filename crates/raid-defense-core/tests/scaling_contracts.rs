@@ -534,4 +534,4 @@ fn instrumentation_preserves_the_baseline_gameplay_checksum() {
     assert_eq!(state.checksum(), BASELINE_CHECKSUM);
 }
 
-const BASELINE_CHECKSUM: u64 = 0xf701_866e_cb3b_0360;
+const BASELINE_CHECKSUM: u64 = 0x0626_36d6_610f_a8b2;

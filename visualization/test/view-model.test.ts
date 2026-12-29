@@ -27,6 +27,7 @@ const {
   deriveTileActions,
   deriveNotice,
   deriveOutcome,
+  describeObjective,
 } = viewModel;
 
 const arrowSite = entity("tower", 2, 2, {
@@ -242,8 +243,8 @@ describe("deriveBuildOptions", () => {
 });
 
 describe("deriveNotice", () => {
-  const notice = (overrides: Parameters<typeof snapshot>[0], waves: number | null = 12) =>
-    deriveNotice(snapshot(overrides), waves);
+  const notice = (overrides: Parameters<typeof snapshot>[0]) =>
+    deriveNotice(snapshot(overrides));
 
   test("leads a new player from the sawmill to the first tower", () => {
     expect(inEnglish(notice({})?.text)).toContain("build a Sawmill");
@@ -287,9 +288,25 @@ describe("deriveNotice", () => {
 
 describe("deriveOutcome", () => {
   test("knows a fallen Town Hall and the last completed raid", () => {
-    expect(deriveOutcome(snapshot({ town_health: 0 }), 12)).toBe("defeat");
-    expect(deriveOutcome(snapshot({ completed_waves: 12, wave: 12 }), 12)).toBe("victory");
-    expect(deriveOutcome(snapshot({ completed_waves: 11, wave: 12 }), 12)).toBeNull();
-    expect(deriveOutcome(snapshot({ completed_waves: 12 }), null)).toBeNull();
+    expect(deriveOutcome(snapshot({ town_health: 0 }))).toBe("defeat");
+    expect(deriveOutcome(snapshot({ won: true }))).toBe("victory");
+    expect(deriveOutcome(snapshot())).toBeNull();
+    expect(deriveOutcome(snapshot({ won: true, endless: true }))).toBeNull();
+    expect(deriveOutcome(snapshot({ won: true, endless: true, town_health: 0 }))).toBe("endlessOver");
+  });
+
+  test("the raid button goes on with endless raids after a victory", () => {
+    const won = snapshot({ won: true, completed_waves: 12, wave: 12 });
+    expect(deriveSettlementStatus(won).waveCommand).toEqual({ type: "continue_endless" });
+    expect(inEnglish(deriveSettlementStatus(won).cycleLabel)).toBe("Scenario won");
+    expect(deriveSettlementStatus({ ...won, endless: true }).waveCommand).toEqual({ type: "start_wave" });
+    const rally = snapshot({ won: true, endless: true, wave: 12, is_rallying: true });
+    expect(inEnglish(deriveNotice(rally)?.text)).toContain("Raid 13 is coming");
+  });
+
+  test("says how an optional goal stands", () => {
+    expect(
+      inEnglish(describeObjective({ kind: "lose_at_most", target: 150, progress: 30, status: "open" })),
+    ).toBe("Lose at most 150 wood to raiders (30 lost)");
   });
 });

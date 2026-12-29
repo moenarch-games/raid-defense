@@ -19,10 +19,8 @@ import {
 import { ScenarioEditor } from "./ScenarioEditor";
 import { createScenarioOptions } from "./scenarios";
 import { ScenarioPicker } from "./ScenarioPicker";
-import {
-  createStandardScenarioOptions,
-  type ScenarioOptions,
-} from "./scenarioOptions";
+import { nextScenarioId, readScenarioProgress } from "./scenarioProgress";
+import type { ScenarioOptions } from "./scenarioOptions";
 import {
   clearSavedGame,
   flushActiveSession,
@@ -73,7 +71,9 @@ export default function RootApp() {
   const latestSettingsRef = useRef(settings);
   const userEditedBeforeFoundationReadyRef = useRef(false);
   const settingsFoundationRef = useRef<SettingsFoundationSession | null>(null);
-  const [scenario, setScenario] = useState<ScenarioOptions>(() => createStandardScenarioOptions());
+  const [scenario, setScenario] = useState<ScenarioOptions>(() =>
+    createScenarioOptions(nextScenarioId(readScenarioProgress())),
+  );
   const [confirmNew, setConfirmNew] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -496,6 +496,7 @@ export default function RootApp() {
 
           <ScenarioPicker
             selected={scenario.id}
+            progress={readScenarioProgress()}
             onSelect={(id) => setScenario(createScenarioOptions(id))}
           />
 

@@ -5,6 +5,7 @@ import type { CellView, EntityView, SnapshotView } from "../simulationTypes";
 import { ForestKitLayer, type ForestTile, preloadForestKit } from "./ForestKitModel";
 import { forestStage, forestTileTurn } from "./forestAppearance";
 import { Ground } from "./Ground";
+import { Rocks } from "./Rocks";
 import { regionAt, townHall, type PlacementChoice } from "./viewModel";
 
 preloadForestKit();
@@ -628,6 +629,7 @@ const STANDING = new Set<EntityView["kind"]>([
   "workshop",
   "outpost",
   "forest",
+  "rock",
 ]);
 
 export function GameWorld({
@@ -701,6 +703,11 @@ export function GameWorld({
       {snapshot.entrances.map((cell) => (
         <GateMarker key={`gate-${cell.x}:${cell.z}`} cell={cell} snapshot={snapshot} />
       ))}
+      <Rocks
+        tiles={visible
+          .filter((entity) => entity.kind === "rock")
+          .map((entity) => ({ id: entity.id, position: entityPosition(entity, snapshot) }))}
+      />
       <Forests snapshot={snapshot} entities={visible} />
       {visible.map((entity) => {
         switch (entity.kind) {
@@ -715,6 +722,7 @@ export function GameWorld({
           case "house":
             return <HouseModel key={entity.id} entity={entity} snapshot={snapshot} />;
           case "forest":
+          case "rock":
             return null;
           case "road":
             return <RoadModel key={entity.id} entity={entity} snapshot={snapshot} />;

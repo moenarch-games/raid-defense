@@ -3,8 +3,11 @@ import { resumeOpening, selectTile } from "./harness/savedGame";
 import { createScenarioOptions } from "../src/scenarios";
 
 test("the chosen scenario brings its own buildings", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("raid-defense:progress:v1", JSON.stringify({ "first-settlement": [], "the-pass": [] }));
+  });
   await page.goto("/");
-  await expect(page.getByTestId("scenario-first-settlement")).toBeChecked();
+  await page.getByTestId("scenario-first-settlement").check();
   await page.getByTestId("scenario-iron-warband").check();
   await page.getByTestId("new-game").click();
   await expect(page.getByTestId("raid-defense-game")).toBeVisible();

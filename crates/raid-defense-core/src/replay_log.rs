@@ -42,6 +42,7 @@ pub enum PlayerAction {
         x: i16,
         z: i16,
     },
+    ContinueEndless,
     ExploreRegion {
         region: u8,
     },
@@ -74,6 +75,7 @@ impl From<PlayerAction> for Command {
             PlayerAction::PlaceWorkshop { x, z } => Self::PlaceWorkshop { x, z },
             PlayerAction::SetGate { x, z, open } => Self::SetGate { x, z, open },
             PlayerAction::UpgradeTower { x, z } => Self::UpgradeTower { x, z },
+            PlayerAction::ContinueEndless => Self::ContinueEndless,
             PlayerAction::ExploreRegion { region } => Self::ExploreRegion { region },
             PlayerAction::PlaceOutpost { x, z } => Self::PlaceOutpost { x, z },
             PlayerAction::SetTowerCrew { x, z, crew } => Self::SetTowerCrew { x, z, crew },
