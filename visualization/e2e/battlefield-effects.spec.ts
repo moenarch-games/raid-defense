@@ -81,3 +81,25 @@ test("players who want less motion see no bursts, and the game goes on alike", a
   await expect(page.getByTestId("event-feedback")).toContainText("wood gathered", { timeout: 60_000 });
   expect(await canvas(page).getAttribute("data-effects-started")).toBeNull();
 });
+
+test("the running game reuses its artwork and shaders", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    const counted = window as unknown as { graphicsWork: number };
+    counted.graphicsWork = 0;
+    const gl = WebGL2RenderingContext.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
+    for (const name of ["compileShader", "texImage2D", "texSubImage2D"]) {
+      const original = gl[name];
+      gl[name] = function (...args) {
+        counted.graphicsWork += 1;
+        return original.apply(this, args);
+      };
+    }
+  });
+  await openBusySettlement(page);
+  await expect.poll(() => started(page), { timeout: 60_000 }).toBeGreaterThan(1);
+  const work = () => page.evaluate(() => (window as unknown as { graphicsWork: number }).graphicsWork);
+  const [before, tick] = [await work(), await started(page)];
+  await expect.poll(() => started(page), { timeout: 60_000 }).toBeGreaterThan(tick + 1);
+  expect((await work()) - before).toBeLessThan(5);
+});

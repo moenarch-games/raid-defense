@@ -1,7 +1,15 @@
 import { useTexture } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef } from "react";
-import { InstancedBufferAttribute, type InstancedMesh, LinearFilter, Matrix4, SRGBColorSpace } from "three";
+import {
+  InstancedBufferAttribute,
+  type InstancedMesh,
+  LinearFilter,
+  Matrix4,
+  ShaderMaterial,
+  SRGBColorSpace,
+  type Texture,
+} from "three";
 import type { TickCue } from "../simulationTypes";
 import { EFFECT_CAPACITY, EFFECT_KEYS, EFFECTS, EffectPool, effectFile } from "./effectPool";
 import { KitBoundary } from "./KitLayer";
@@ -45,6 +53,17 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
+/** Outside the component, so that the loader runs it once and does not upload again and again. */
+function prepareArtwork(loaded: Texture[]) {
+  for (const texture of loaded) {
+    texture.colorSpace = SRGBColorSpace;
+    // Smaller versions of the atlas would mix neighboring frames.
+    texture.generateMipmaps = false;
+    texture.minFilter = LinearFilter;
+    texture.needsUpdate = true;
+  }
+}
+
 type EffectsLayerProps = {
   subscribe: (listener: (cues: TickCue[]) => void) => () => void;
   /** World position of a point in grid units. */
@@ -59,26 +78,34 @@ function Effects({ subscribe, position }: EffectsLayerProps) {
     () => new EffectPool(window.matchMedia("(pointer: coarse)").matches ? "subtle" : "standard"),
     [],
   );
-  const textures = useTexture(URLS, (loaded) => {
-    for (const texture of loaded) {
-      texture.colorSpace = SRGBColorSpace;
-      // Smaller versions of the atlas would mix neighboring frames.
-      texture.generateMipmaps = false;
-      texture.minFilter = LinearFilter;
-      texture.needsUpdate = true;
-    }
-  });
+  const textures = useTexture(URLS, prepareArtwork);
   const looks = useMemo(
     () => EFFECT_KEYS.map(() => new InstancedBufferAttribute(new Float32Array(EFFECT_CAPACITY * 2), 2)),
     [],
   );
-  const uniforms = useMemo(
+  // Made once: this component renders with every tick, and new ones would be compiled again.
+  const materials = useMemo(
     () =>
-      EFFECTS.map(({ atlas }, index) => ({
-        map: { value: textures[index] },
-        grid: { value: [atlas.columns, atlas.rows] },
-      })),
+      EFFECTS.map(
+        ({ atlas }, index) =>
+          new ShaderMaterial({
+            uniforms: {
+              map: { value: textures[index] },
+              grid: { value: [atlas.columns, atlas.rows] },
+            },
+            vertexShader,
+            fragmentShader,
+            transparent: true,
+            depthWrite: false,
+          }),
+      ),
     [textures],
+  );
+  useEffect(
+    () => () => {
+      for (const material of materials) material.dispose();
+    },
+    [materials],
   );
   const meshes = useRef<(InstancedMesh | null)[]>([]);
   const place = useRef(position);
@@ -122,6 +149,7 @@ function Effects({ subscribe, position }: EffectsLayerProps) {
         meshes.current[index] = mesh;
       }}
       args={[undefined, undefined, EFFECT_CAPACITY]}
+      material={materials[index]}
       raycast={() => undefined}
       frustumCulled={false}
       renderOrder={1}
@@ -130,11 +158,6 @@ function Effects({ subscribe, position }: EffectsLayerProps) {
       <planeGeometry args={[1, 1]}>
         <primitive object={looks[index]} attach="attributes-look" />
       </planeGeometry>
-      <shaderMaterial
-        args={[{ uniforms: uniforms[index], vertexShader, fragmentShader }]}
-        transparent
-        depthWrite={false}
-      />
     </instancedMesh>
   ));
 }
