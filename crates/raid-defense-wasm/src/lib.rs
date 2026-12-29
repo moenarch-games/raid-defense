@@ -2003,6 +2003,22 @@ mod tests {
         }
     }
 
+    /// A lost raid is a setback and not the end (Decision 1.12): a player who lets
+    /// the first raids loot an undefended settlement can still win.
+    #[test]
+    fn a_bad_start_can_be_recovered() {
+        let rules = rules_from_json(SCENARIO_FILES[0]);
+        for seed in [1, 7] {
+            let careful = playthrough::play(rules, seed, PLANS[0]);
+            let late = playthrough::play_from_raid(rules, seed, PLANS[0], 2);
+            // The first goal counts the wood that left the map for good.
+            let lost = |outcome: &playthrough::Outcome| outcome.objectives[0].progress;
+            assert!(lost(&late) > 2 * lost(&careful), "{late:?} {careful:?}");
+            assert_eq!(late.completed_waves, 12, "seed {seed}: {late:?}");
+            assert!(late.town_health > 0, "seed {seed}: {late:?}");
+        }
+    }
+
     /// A scenario's special tools must matter: the same plan with cannons for the
     /// same wood loses at least half as much again to the raiders.
     #[test]
