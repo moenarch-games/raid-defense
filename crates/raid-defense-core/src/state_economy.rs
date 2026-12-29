@@ -223,6 +223,9 @@ impl GameState {
             }
             Command::PlaceHouse { x, z } => self.check_place_house(Cell::new(x, z)).map(|_| ()),
             Command::UpgradeTower { x, z } => self.check_upgrade_tower(Cell::new(x, z)).map(|_| ()),
+            Command::SetRepairPriority { x, z, .. } => {
+                self.check_set_repair_priority(Cell::new(x, z)).map(|_| ())
+            }
             Command::StartWave => self.check_start_wave().map(|_| ()),
             Command::AdvanceTick => Ok(()),
         }
@@ -542,6 +545,10 @@ impl GameState {
             wood_escaped: report.wood_escaped,
             wood_dropped: report.wood_dropped,
             wood_recovered: report.wood_recovered,
+            wood_used_for_repairs: report.wood_used_for_repairs,
+            health_repaired: report.health_repaired,
+            building_damage: report.building_damage,
+            buildings_destroyed: report.buildings_destroyed,
             town_damage: report.town_damage,
             completed_wave,
         }

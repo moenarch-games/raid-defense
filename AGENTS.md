@@ -44,6 +44,9 @@
 - Raiders target the nearest reachable settlement storage that currently contains wood. They may retarget as storage changes; the Town Hall remains the fallback target, and Town Hall damage occurs only through authoritative raid resolution. A raider fills its bags from one store after another, then runs for the nearest gate. Its loot is lost only once it leaves the map; killed on the way, it drops the wood where it died, and workers bring it back as an ordinary day job when a store has room. Every step conserves wood exactly.
 - Raider archetypes have an armor class, and each tower type states in `GameRules` how much of its damage takes effect against each class. Counter relationships belong there, not in combat code or presentation.
 - Economic buildings participate in grid occupancy and path shaping just like defensive buildings.
+- A raider damages a Storage House while looting it (`raids.loot_damage_percent`); the Town Hall only suffers from raiders who find nothing to steal. A building at zero health is removed, and its stored wood stays on the ground as loot.
+- Damaged surviving buildings are repaired by workers who carry real wood and spend work time on each one (`RepairRules`). There is no passive healing, and a destroyed building is never repaired. The player sets the order per building with `SetRepairPriority`.
+- Idle people choose work in one place: the job board in `state_jobs.rs`, in `JOB_ORDER`. A new kind of work posts its open amount there and reports its claim; it does not get its own scheduler.
 - Building placement must preserve required raider routes and worker access to active logistics/construction tasks.
 - Extend generic storage/production/logistics components when adding resources or producers rather than introducing unrelated special-case counters.
 

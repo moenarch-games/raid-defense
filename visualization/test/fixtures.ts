@@ -26,6 +26,8 @@ export function entity(kind: EntityKind, x: number, z: number, overrides: Partia
     production_interval_ticks: 0,
     production_progress_ticks: 0,
     housing_capacity: 0,
+    repair_priority: null,
+    repair_wood_needed: 0,
     person_state: null,
     person_target_entity: null,
     cargo_wood: 0,

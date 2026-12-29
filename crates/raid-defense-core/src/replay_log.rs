@@ -25,6 +25,11 @@ pub enum PlayerAction {
         x: i16,
         z: i16,
     },
+    SetRepairPriority {
+        x: i16,
+        z: i16,
+        priority: RepairPriority,
+    },
     StartWave,
 }
 
@@ -36,6 +41,9 @@ impl From<PlayerAction> for Command {
             PlayerAction::PlaceStorageHouse { x, z } => Self::PlaceStorageHouse { x, z },
             PlayerAction::PlaceHouse { x, z } => Self::PlaceHouse { x, z },
             PlayerAction::UpgradeTower { x, z } => Self::UpgradeTower { x, z },
+            PlayerAction::SetRepairPriority { x, z, priority } => {
+                Self::SetRepairPriority { x, z, priority }
+            }
             PlayerAction::StartWave => Self::StartWave,
         }
     }

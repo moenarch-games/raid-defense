@@ -122,6 +122,10 @@ function quietTick(tick: number): TickEvent {
     wood_escaped: 0,
     wood_dropped: 0,
     wood_recovered: 0,
+    wood_used_for_repairs: 0,
+    health_repaired: 0,
+    building_damage: 0,
+    buildings_destroyed: 0,
     town_damage: 0,
     completed_wave: null,
   };

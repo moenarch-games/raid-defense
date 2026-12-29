@@ -273,8 +273,12 @@ impl GameState {
                     continue 'raiders;
                 }
 
+                let store_gone = self
+                    .buildings
+                    .get(entity_key(raider.target_storage))
+                    .is_none();
                 if raider.escape.is_none()
-                    && self.storage_reached(raider.target_storage, movement.from)
+                    && (store_gone || self.storage_reached(raider.target_storage, movement.from))
                 {
                     let capacity = self.raider_wood_steal_amount(entity);
                     let stolen = self.take_wood_at(
@@ -283,6 +287,13 @@ impl GameState {
                     );
                     raider.cargo_wood = raider.cargo_wood.saturating_add(stolen);
                     report.wood_stolen = report.wood_stolen.saturating_add(saturating_u16(stolen));
+                    let damage = self
+                        .attacks
+                        .get(entity_key(entity))
+                        .map_or(0, |attack| attack.damage);
+                    if stolen > 0 {
+                        self.damage_looted_store(raider.target_storage, damage, report);
+                    }
 
                     let next_storage = if raider.cargo_wood >= capacity {
                         None
@@ -295,10 +306,6 @@ impl GameState {
                         // Bags full, or nothing left to take: run for a gate.
                         raider.escape = Some(self.nearest_exit(movement.from));
                     } else if raider.target_storage == TOWN_ENTITY {
-                        let damage = self
-                            .attacks
-                            .get(entity_key(entity))
-                            .map_or(0, |attack| attack.damage);
                         town_damage = town_damage.saturating_add(damage);
                         finished.push(entity);
                         continue 'raiders;

@@ -7,6 +7,7 @@ import type {
   EntityView,
   RaidDefenseCommand,
   RaidDefenseEvent,
+  RepairPriority,
   SnapshotView,
   TowerArchetype,
 } from "../simulationTypes";
@@ -119,12 +120,19 @@ export function clampCellCoordinate(value: number, size: number) {
   return Math.max(0, Math.min(size - 1, value));
 }
 
-/** The building or resource node occupying the selected cell, if any. */
+/** What stands on the selected cell: a building, a resource node or dropped loot. */
 export function findSelectedBuilding(
   snapshot: SnapshotView,
   cell: CellView | null,
 ): EntityView | undefined {
   if (!cell) return undefined;
+  const center = {
+    x: Math.floor(snapshot.grid_width / 2),
+    z: Math.floor(snapshot.grid_height / 2),
+  };
+  if (Math.abs(cell.x - center.x) <= 1 && Math.abs(cell.z - center.z) <= 1) {
+    return snapshot.entities.find((entity) => entity.kind === "town_hall");
+  }
   const here = snapshot.entities.filter(
     (entity) => entity.cell.x === cell.x && entity.cell.z === cell.z,
   );
@@ -160,8 +168,34 @@ export function describeSelection(
 ): Message {
   if (placement) return message("play.tile.placing", { building: placementName(placement) });
   const building = findSelectedBuilding(snapshot, cell);
-  const stock = { stored: building?.stored_wood ?? 0, capacity: building?.wood_capacity ?? 0 };
-  switch (building?.kind) {
+  if (!building) return message(cell ? "play.tile.empty" : "play.tile.none");
+  return sequence([describeBuilding(snapshot, building), ...describeDamage(snapshot, building)]);
+}
+
+/** Health and repair of a damaged building; nothing for a whole one. */
+function describeDamage(snapshot: SnapshotView, building: EntityView): Message[] {
+  if (building.repair_wood_needed === 0) return [];
+  const at = snapshot.entities.filter((entity) => entity.person_target_entity === building.id);
+  const progress = at.some((entity) => entity.person_state === "repairing")
+    ? "working"
+    : at.some((entity) => entity.person_state?.startsWith("to_repair"))
+      ? "onTheWay"
+      : snapshot.is_night || snapshot.is_rallying
+        ? "afterRaid"
+        : snapshot.wood === 0
+          ? "noWood"
+          : "waiting";
+  return [
+    message("play.repair.health", { health: building.health, max: building.max_health }),
+    message(`play.repair.${progress}`, { wood: building.repair_wood_needed }),
+  ];
+}
+
+function describeBuilding(snapshot: SnapshotView, building: EntityView): Message {
+  const stock = { stored: building.stored_wood, capacity: building.wood_capacity };
+  switch (building.kind) {
+    case "town_hall":
+      return message("play.tile.townHall", { ...stock, health: building.health, max: building.max_health });
     case "tower":
       if (building.tower_archetype) {
         const tower = towerName(building.tower_archetype);
@@ -191,7 +225,7 @@ export function describeSelection(
         inside: countInside(snapshot, building),
       });
   }
-  return message(cell ? "play.tile.empty" : "play.tile.none");
+  return message("play.tile.empty");
 }
 
 export function deriveSettlementStatus(snapshot: SnapshotView): SettlementStatusView {
@@ -298,9 +332,36 @@ function deriveTowerUpgrade(snapshot: SnapshotView, cell: CellView | null): Tile
   return action(priceNote(snapshot, cost), snapshot.wood >= cost && snapshot.town_health > 0);
 }
 
+const NEXT_PRIORITY: Record<RepairPriority, RepairPriority> = {
+  normal: "high",
+  high: "low",
+  low: "normal",
+};
+
+/** Lets the player move a building up or down in the order of repairs. */
+function deriveRepairPriority(snapshot: SnapshotView, cell: CellView | null): TileAction[] {
+  const building = findSelectedBuilding(snapshot, cell);
+  if (!cell || !building?.repair_priority) return [];
+  return [
+    {
+      id: "repair",
+      label: message("play.repair.label"),
+      note: message(`play.repair.priority.${building.repair_priority}`),
+      available: snapshot.town_health > 0,
+      command: {
+        type: "set_repair_priority",
+        x: cell.x,
+        z: cell.z,
+        priority: NEXT_PRIORITY[building.repair_priority],
+      },
+      testId: "repair-priority",
+    },
+  ];
+}
+
 /** What can be done with the selected tile. Upgrading is always listed, so players learn of it. */
 export function deriveTileActions(snapshot: SnapshotView, cell: CellView | null): TileAction[] {
-  return [deriveTowerUpgrade(snapshot, cell)];
+  return [deriveTowerUpgrade(snapshot, cell), ...deriveRepairPriority(snapshot, cell)];
 }
 
 /** How the run ended, or null while it is still going. */
@@ -382,6 +443,10 @@ export function deriveNotice(snapshot: SnapshotView, waveCount: number | null): 
   if (snapshot.wood >= snapshot.wood_capacity) return warning("play.notice.storageFull");
   if (sites > 0 && snapshot.wood === 0) return warning("play.notice.siteWithoutWood");
 
+  if (snapshot.wood === 0 && snapshot.entities.some((entity) => entity.repair_wood_needed > 0)) {
+    return warning("play.notice.repairWithoutWood");
+  }
+
   if (snapshot.completed_waves > 0) return null;
   if (count((entity) => entity.kind === "sawmill") === 0) return next("play.notice.firstSawmill");
   if (towers === 0) return next(sites > 0 ? "play.notice.towerInWork" : "play.notice.firstTower");
@@ -412,6 +477,9 @@ function tickConsequences(event: Extract<RaidDefenseEvent, { type: "tick_advance
     ...amount("woodEscaped", event.wood_escaped),
     ...amount("woodRecovered", event.wood_recovered),
     ...amount("kills", event.kills),
+    ...amount("buildingDamage", event.building_damage),
+    ...amount("buildingsDestroyed", event.buildings_destroyed),
+    ...amount("healthRepaired", event.health_repaired),
     ...amount("townDamage", event.town_damage),
     ...(event.completed_wave === null
       ? []
@@ -448,6 +516,10 @@ export function describeEvent(event: RaidDefenseEvent | null): Message {
         level: event.level,
         wood: event.wood_cost,
       });
+    case "repair_priority_set":
+      return message("play.event.repairPriority", {
+        priority: message(`play.repair.priority.${event.priority}`),
+      });
     case "wave_started":
       return message("play.event.waveStarted", {
         wave: event.wave,
@@ -470,6 +542,7 @@ const KNOWN_ERRORS = new Set([
   "insufficient_wood",
   "no_forest_in_range",
   "house_locked",
+  "no_building",
   "no_tower",
   "max_tower_level",
   "raiders_still_active",

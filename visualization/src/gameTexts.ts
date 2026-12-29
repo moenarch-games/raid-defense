@@ -53,6 +53,7 @@ const en = {
     insufficient_wood: "There is not enough stored wood for that.",
     invalid_command_json: "That did not work.",
     max_tower_level: "That tower already has the highest level.",
+    no_building: "There is no building on that tile that could be repaired.",
     no_forest_in_range: "Workers cannot reach a forest with wood from there.",
     no_tower: "There is no finished tower on that tile.",
     out_of_bounds: "That tile is outside the map.",
@@ -69,6 +70,7 @@ const en = {
     houseBuilt:
       "House built at {{x}}, {{z}}. {{people}} people arrived; capacity is now {{capacity}}.",
     nothing: "Nothing new.",
+    repairPriority: "Repairs of this building: {{priority}}.",
     sawmillBuilt:
       "Sawmill built at {{x}}, {{z}}. People now gather wood from forests, carry it to the sawmill, then haul the mill stock into settlement storage.",
     storageHouseBuilt: "Storage house built at {{x}}, {{z}} with capacity for {{capacity}} wood.",
@@ -117,6 +119,7 @@ const en = {
     raidersWant:
       "Raiders steal stored wood first. When none is left, they attack the Town Hall.",
     rally: "{{raid}} is coming. Workers take shelter.",
+    repairWithoutWood: "A damaged building waits for wood, but storage is empty.",
     siteWithoutWood: "A tower is waiting for wood, but storage is empty.",
     storageFull:
       "Storage is full. Workers can only unload at towers under construction. Spend wood or build a Storage house.",
@@ -136,6 +139,16 @@ const en = {
     advanced: "Advanced raider",
     basic: "Basic raider",
     group: "{{count}} × {{raider}} ({{armor}})",
+  },
+  repair: {
+    afterRaid: "repairs go on after the raid",
+    health: "{{health}}/{{max}} health",
+    label: "Repair order",
+    noWood: "repair waits for {{wood}} wood",
+    onTheWay: "a worker brings wood",
+    priority: { high: "first", low: "last", normal: "after building" },
+    waiting: "needs {{wood}} wood, waits for a free worker",
+    working: "being repaired",
   },
   status: {
     building: "Building",
@@ -165,6 +178,10 @@ const en = {
     woodHint: "Wood in the Town Hall and Storage houses, ready to spend",
   },
   tick: {
+    buildingDamage: "{{count}} damage to buildings",
+    buildingsDestroyed_one: "{{count}} building destroyed",
+    buildingsDestroyed_other: "{{count}} buildings destroyed",
+    healthRepaired: "{{count}} health repaired",
     kills_one: "{{count}} kill",
     kills_other: "{{count}} kills",
     raidOver: "raid {{wave}} is over",
@@ -189,6 +206,7 @@ const en = {
     storageHouse: "Storage house · {{stored}}/{{capacity}} wood",
     tower: "{{tower}} · level {{level}} · {{damage}} damage",
     towerSite: "{{tower}} construction · {{stored}}/{{capacity}} wood delivered",
+    townHall: "Town Hall · {{stored}}/{{capacity}} wood · {{health}}/{{max}} health",
   },
   time: "{{time}}",
   upgrade: {
@@ -260,6 +278,7 @@ const de: typeof en = {
     insufficient_wood: "Dafür ist nicht genug Holz im Lager.",
     invalid_command_json: "Das hat nicht geklappt.",
     max_tower_level: "Dieser Turm hat schon die höchste Stufe.",
+    no_building: "Auf diesem Feld steht kein Gebäude, das man reparieren könnte.",
     no_forest_in_range: "Von dort erreichen Arbeiter keinen Wald mit Holz.",
     no_tower: "Auf diesem Feld steht kein fertiger Turm.",
     out_of_bounds: "Dieses Feld liegt außerhalb der Karte.",
@@ -276,6 +295,7 @@ const de: typeof en = {
     houseBuilt:
       "Wohnhaus auf {{x}}, {{z}} gebaut. {{people}} Leute sind eingezogen, jetzt ist Platz für {{capacity}}.",
     nothing: "Nichts Neues.",
+    repairPriority: "Reparatur dieses Gebäudes: {{priority}}.",
     sawmillBuilt:
       "Sägewerk auf {{x}}, {{z}} gebaut. Arbeiter holen jetzt Holz aus den Wäldern, bringen es zum Sägewerk und tragen es dann ins Lager.",
     storageHouseBuilt: "Lagerhaus auf {{x}}, {{z}} gebaut, mit Platz für {{capacity}} Holz.",
@@ -324,6 +344,7 @@ const de: typeof en = {
     raidersWant:
       "Plünderer stehlen zuerst gelagertes Holz. Ist keines mehr da, greifen sie das Rathaus an.",
     rally: "{{raid}} steht bevor. Die Arbeiter gehen in Deckung.",
+    repairWithoutWood: "Ein beschädigtes Gebäude wartet auf Holz, aber das Lager ist leer.",
     siteWithoutWood: "Ein Turm wartet auf Holz, aber das Lager ist leer.",
     storageFull:
       "Das Lager ist voll. Arbeiter können nur noch an Baustellen abladen. Gib Holz aus oder baue ein Lagerhaus.",
@@ -343,6 +364,16 @@ const de: typeof en = {
     advanced: "Starker Plünderer",
     basic: "Einfacher Plünderer",
     group: "{{count}} × {{raider}} ({{armor}})",
+  },
+  repair: {
+    afterRaid: "Reparatur nach dem Überfall",
+    health: "{{health}}/{{max}} Gesundheit",
+    label: "Reparatur",
+    noWood: "Reparatur wartet auf {{wood}} Holz",
+    onTheWay: "ein Arbeiter bringt Holz",
+    priority: { high: "zuerst", low: "zuletzt", normal: "nach dem Bauen" },
+    waiting: "braucht {{wood}} Holz und einen freien Arbeiter",
+    working: "wird repariert",
   },
   status: {
     building: "Im Bau",
@@ -372,6 +403,10 @@ const de: typeof en = {
     woodHint: "Holz im Rathaus und in Lagerhäusern, das du ausgeben kannst",
   },
   tick: {
+    buildingDamage: "{{count}} Schaden an Gebäuden",
+    buildingsDestroyed_one: "{{count}} Gebäude zerstört",
+    buildingsDestroyed_other: "{{count}} Gebäude zerstört",
+    healthRepaired: "{{count}} Gesundheit repariert",
     kills_one: "{{count}} Plünderer besiegt",
     kills_other: "{{count}} Plünderer besiegt",
     raidOver: "Überfall {{wave}} ist vorbei",
@@ -396,6 +431,7 @@ const de: typeof en = {
     storageHouse: "Lagerhaus · {{stored}}/{{capacity}} Holz",
     tower: "{{tower}} · Stufe {{level}} · {{damage}} Schaden",
     towerSite: "Baustelle: {{tower}} · {{stored}}/{{capacity}} Holz angeliefert",
+    townHall: "Rathaus · {{stored}}/{{capacity}} Holz · {{health}}/{{max}} Gesundheit",
   },
   time: "{{time}}",
   upgrade: {

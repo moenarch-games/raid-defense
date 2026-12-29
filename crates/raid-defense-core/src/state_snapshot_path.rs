@@ -66,6 +66,9 @@ impl GameState {
             production_amount: producer.map_or(0, |producer| producer.amount),
             production_interval_ticks: producer.map_or(0, |producer| producer.interval_ticks),
             production_progress_ticks: producer.map_or(0, |producer| producer.progress_ticks),
+            repair_wood_needed: building.map_or(0, |_| self.repair_wood_needed(entity)),
+            repair_priority: (building.is_some() && health.is_some())
+                .then(|| self.repair_priority(entity)),
             housing_capacity: self.housing.get(key).map_or(0, |housing| housing.capacity),
             person_state: person.map(|person| person.state),
             person_target_entity: person.and_then(|person| person.target_entity),
@@ -197,12 +200,17 @@ impl GameState {
                 PersonState::ToStorage => person.target_entity.map_or_else(Vec::new, |target| {
                     self.storage_goal_cells(target, extra_block)
                 }),
-                PersonState::ToConstructionStorage => {
+                PersonState::ToConstructionStorage | PersonState::ToRepairStorage => {
                     person.target_entity.map_or_else(Vec::new, |site| {
                         self.nearest_storage_with_wood_for_site(site, start)
                             .map_or_else(Vec::new, |storage| {
                                 self.storage_goal_cells(storage, extra_block)
                             })
+                    })
+                }
+                PersonState::ToRepairSite | PersonState::Repairing => {
+                    person.target_entity.map_or_else(Vec::new, |building| {
+                        self.storage_goal_cells(building, extra_block)
                     })
                 }
                 PersonState::ToConstructionSite => {

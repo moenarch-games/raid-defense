@@ -35,6 +35,7 @@ impl GameState {
             producers: SparseMap::new(),
             loot: SparseMap::new(),
             housing: SparseMap::new(),
+            repair_priorities: SparseMap::new(),
             people: SparseMap::new(),
             work_ticks: SparseMap::new(),
             forest_regrowth_ready_tick: BTreeMap::new(),
@@ -220,6 +221,9 @@ impl GameState {
             Command::PlaceStorageHouse { x, z } => self.place_storage_house(Cell::new(x, z)),
             Command::PlaceHouse { x, z } => self.place_house(Cell::new(x, z)),
             Command::UpgradeTower { x, z } => self.upgrade_tower(Cell::new(x, z)),
+            Command::SetRepairPriority { x, z, priority } => {
+                self.set_repair_priority(Cell::new(x, z), priority)
+            }
             Command::StartWave => self.start_wave(),
             Command::AdvanceTick => Ok(self.advance_tick()),
         }
@@ -375,6 +379,11 @@ impl GameState {
             } else {
                 feed_byte(&mut hash, 0);
             }
+
+            feed_byte(
+                &mut hash,
+                repair_priority_code(self.repair_priority(entity.id)),
+            );
 
             if let Some(person) = self.people.get(entity_key(entity.id)) {
                 feed_byte(&mut hash, 1);

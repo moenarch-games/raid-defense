@@ -1,5 +1,5 @@
 /** Shape and behavior version of the WASM boundary; must equal `CONTRACT_VERSION` in the Rust adapter. */
-export const CONTRACT_VERSION = 12;
+export const CONTRACT_VERSION = 13;
 
 import type { ArmorClass, DamageEffectiveness } from "./scenarioOptions";
 
@@ -11,6 +11,8 @@ export type CellView = {
 export type TowerArchetype = "arrow" | "cannon";
 export type RaiderArchetype = "basic" | "advanced";
 export type ResourceKind = "wood";
+/** When people repair a building, compared with their other work. */
+export type RepairPriority = "high" | "normal" | "low";
 export type PersonState =
   | "idle_at_town_hall"
   | "to_forest"
@@ -23,7 +25,10 @@ export type PersonState =
   | "to_town_hall"
   | "to_shelter"
   | "sheltered"
-  | "to_loot";
+  | "to_loot"
+  | "to_repair_storage"
+  | "to_repair_site"
+  | "repairing";
 export type EntityKind =
   | "town_hall"
   | "tower"
@@ -59,6 +64,8 @@ export type EntityView = {
   production_interval_ticks: number;
   production_progress_ticks: number;
   housing_capacity: number;
+  repair_priority: RepairPriority | null;
+  repair_wood_needed: number;
   person_state: PersonState | null;
   person_target_entity: number | null;
   cargo_wood: number;
@@ -117,6 +124,7 @@ export type RaidDefenseCommand =
   | { type: "place_storage_house"; x: number; z: number }
   | { type: "place_house"; x: number; z: number }
   | { type: "upgrade_tower"; x: number; z: number }
+  | { type: "set_repair_priority"; x: number; z: number; priority: RepairPriority }
   | { type: "start_wave" }
   | { type: "advance_tick" };
 
@@ -156,6 +164,7 @@ export type RaidDefenseEvent =
       level: number;
       wood_cost: number;
     }
+  | { type: "repair_priority_set"; entity: number; priority: RepairPriority }
   | { type: "wave_started"; wave: number; raiders: number; rally_ticks: number }
   | {
       type: "tick_advanced";
@@ -171,6 +180,10 @@ export type RaidDefenseEvent =
       wood_escaped: number;
       wood_dropped: number;
       wood_recovered: number;
+      wood_used_for_repairs: number;
+      health_repaired: number;
+      building_damage: number;
+      buildings_destroyed: number;
       town_damage: number;
       completed_wave: number | null;
     };

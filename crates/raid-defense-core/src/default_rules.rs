@@ -1,7 +1,8 @@
 use crate::rules::{
     ArmorClass, BuildingRules, CycleRules, DamageEffectiveness, EconomyRules, GameRules,
-    HouseRules, PopulationRules, RaidRules, RaiderArchetypeRules, SawmillRules, StorageHouseRules,
-    TowerArchetypeRules, TowerLevelRules, TowerRules, TownHallRules, WavePlanRules,
+    HouseRules, PopulationRules, RaidRules, RaiderArchetypeRules, RepairRules, SawmillRules,
+    StorageHouseRules, TowerArchetypeRules, TowerLevelRules, TowerRules, TownHallRules,
+    WavePlanRules,
 };
 
 /// The standard Raid Defense balance profile.
@@ -110,6 +111,10 @@ pub const STANDARD_RULES: GameRules = GameRules {
             ],
         },
     },
+    repairs: RepairRules {
+        health_per_wood: 4,
+        ticks_per_wood: 3,
+    },
     raids: RaidRules {
         raiders_per_wave: 4,
         spawn_interval_ticks: 10,
@@ -121,6 +126,7 @@ pub const STANDARD_RULES: GameRules = GameRules {
         speed_milli: 250,
         base_wood_steal: 15,
         wood_steal_per_wave: 2,
+        loot_damage_percent: 100,
         basic: RaiderArchetypeRules {
             health: 30,
             armor: ArmorClass::Light,
