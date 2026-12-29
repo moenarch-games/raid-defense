@@ -203,6 +203,9 @@ impl GameState {
             Command::PlaceHouse { x, z } => self.check_place_house(Cell::new(x, z)).map(|_| ()),
             Command::PlaceRoad { x, z } => self.check_place_road(Cell::new(x, z)).map(|_| ()),
             Command::PlaceGate { x, z } => self.check_place_gate(Cell::new(x, z)).map(|_| ()),
+            Command::PlaceWorkshop { x, z } => {
+                self.check_place_workshop(Cell::new(x, z)).map(|_| ())
+            }
             Command::SetGate { x, z, open } => {
                 self.check_set_gate(Cell::new(x, z), open).map(|_| ())
             }
@@ -215,7 +218,20 @@ impl GameState {
         }
     }
 
+    /// Whether the scenario offers a building at all.
+    pub(super) fn require_buildable(&self, buildable: Buildable) -> Result<(), GameError> {
+        if self.rules.roster.allows(buildable) {
+            Ok(())
+        } else {
+            Err(GameError::NotInScenario)
+        }
+    }
+
     fn check_place_tower(&self, cell: Cell, archetype: TowerArchetype) -> Result<u32, GameError> {
+        self.require_buildable(Buildable::tower(archetype))?;
+        if self.completed_waves < self.rules.tower(archetype).unlock_completed_waves {
+            return Err(GameError::TowerLocked);
+        }
         self.validate_build_cell(cell)?;
         let cost = self.rules.tower(archetype).build_cost;
         self.require_wood(cost)?;
@@ -227,6 +243,7 @@ impl GameState {
     }
 
     fn check_place_sawmill(&self, cell: Cell) -> Result<u32, GameError> {
+        self.require_buildable(Buildable::Sawmill)?;
         self.validate_build_cell(cell)?;
         let cost = self.rules.buildings.sawmill.wood_cost;
         self.require_wood(cost)?;
@@ -235,6 +252,7 @@ impl GameState {
     }
 
     fn check_place_storage_house(&self, cell: Cell) -> Result<u32, GameError> {
+        self.require_buildable(Buildable::StorageHouse)?;
         self.validate_build_cell(cell)?;
         let cost = self.rules.buildings.storage_house.wood_cost;
         self.require_wood(cost)?;
@@ -243,6 +261,7 @@ impl GameState {
     }
 
     fn check_place_house(&self, cell: Cell) -> Result<u32, GameError> {
+        self.require_buildable(Buildable::House)?;
         if !self.houses_unlocked() {
             return Err(GameError::HouseLocked);
         }
@@ -545,6 +564,8 @@ impl GameState {
             health_repaired: report.health_repaired,
             building_damage: report.building_damage,
             buildings_destroyed: report.buildings_destroyed,
+            ammunition_made: report.ammunition_made,
+            ammunition_delivered: report.ammunition_delivered,
             town_damage: report.town_damage,
             completed_wave,
         }

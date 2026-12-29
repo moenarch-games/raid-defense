@@ -388,3 +388,56 @@
     padding-right: 24px;
   }
 }
+
+.scenario-picker {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.scenario-picker legend {
+  margin-bottom: 8px;
+  color: #a3aa98;
+  font-size: 0.82rem;
+}
+
+.scenario-picker label {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  align-items: start;
+  min-height: 44px;
+  padding: 11px 13px;
+  border: 1px solid #353e34;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.scenario-picker label.selected {
+  border-color: #d1af63;
+}
+
+.scenario-picker label:focus-within {
+  outline: 2px solid #d1af63;
+  outline-offset: 2px;
+}
+
+.scenario-picker input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: #d1af63;
+}
+
+.scenario-picker strong,
+.scenario-picker small {
+  display: block;
+}
+
+.scenario-picker small {
+  margin-top: 3px;
+  color: #a3aa98;
+  line-height: 1.4;
+}

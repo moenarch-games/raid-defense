@@ -17,6 +17,7 @@ import {
   type SnapshotView,
 } from "../../src/simulationTypes";
 import { say, type Message, type Translate } from "../../src/game/message";
+import { createStandardScenarioOptions } from "../../src/scenarioOptions";
 import { translations } from "../../src/translations";
 
 const i18n = await createI18n({ fallbackLocale: "en", locale: "en", resources: translations });
@@ -93,16 +94,24 @@ function makeSnapshot(tick: number, wood: number, townHealth: number): SnapshotV
     road_cost: 2,
     road_speed_percent: 160,
     gate_cost: 20,
+    workshop_cost: 50,
+    roster: ["sawmill", "storage_house", "house", "road", "gate", "arrow", "cannon"],
     person_carry_capacity: 4,
     raid_rally_ticks: 50,
     automatic_raids: true,
     pause_economy_during_raids: true,
     arrow_tower_cost: 25,
     cannon_tower_cost: 45,
-    tower_catalog: [
-      { archetype: "arrow", build_cost: 25, effectiveness: { light_percent: 100, armored_percent: 50 } },
-      { archetype: "cannon", build_cost: 45, effectiveness: { light_percent: 60, armored_percent: 130 } },
-    ],
+    tower_catalog: (["arrow", "cannon", "precision"] as const).map((archetype) => {
+      const tower = createStandardScenarioOptions().towers[archetype];
+      return {
+        archetype,
+        build_cost: tower.build_cost,
+        effectiveness: tower.effectiveness,
+        ammunition_capacity: tower.ammunition_capacity,
+        unlock_completed_waves: tower.unlock_completed_waves,
+      };
+    }),
     announced_raiders: [],
     max_tower_level: 3,
     checksum: `fake-${tick}-${wood}-${townHealth}`,
@@ -130,6 +139,8 @@ function quietTick(tick: number): TickEvent {
     health_repaired: 0,
     building_damage: 0,
     buildings_destroyed: 0,
+    ammunition_made: 0,
+    ammunition_delivered: 0,
     town_damage: 0,
     completed_wave: null,
   };

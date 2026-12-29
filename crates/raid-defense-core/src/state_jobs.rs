@@ -21,6 +21,12 @@ pub(super) enum JobKind {
     Haul,
     /// Cut wood in a forest for a sawmill.
     Forest,
+    /// Bring wood to a workshop.
+    Supply,
+    /// Turn a workshop's wood into ammunition. One person works there at a time.
+    Craft,
+    /// Bring ammunition to the magazine of a tower.
+    Ammunition,
 }
 
 /// One step of the order in which an idle person looks for work.
@@ -30,11 +36,14 @@ enum JobStep {
     Repairs(RepairPriority),
 }
 
-const JOB_ORDER: [JobStep; 7] = [
+const JOB_ORDER: [JobStep; 10] = [
     JobStep::Repairs(RepairPriority::High),
     JobStep::Kind(JobKind::Build),
+    JobStep::Kind(JobKind::Ammunition),
     JobStep::Repairs(RepairPriority::Normal),
     JobStep::Kind(JobKind::Loot),
+    JobStep::Kind(JobKind::Craft),
+    JobStep::Kind(JobKind::Supply),
     JobStep::Kind(JobKind::Haul),
     JobStep::Kind(JobKind::Forest),
     JobStep::Repairs(RepairPriority::Low),
@@ -98,6 +107,14 @@ impl GameState {
             PersonState::ToRepairStorage => (JobKind::Repair, load),
             PersonState::ToRepairSite | PersonState::Repairing => (JobKind::Repair, carried),
             PersonState::ToLoot => (JobKind::Loot, load),
+            PersonState::ToSupplyStorage => (JobKind::Supply, load),
+            PersonState::ToSupplySite => (JobKind::Supply, carried),
+            PersonState::ToWorkshop | PersonState::Crafting => (JobKind::Craft, 1),
+            PersonState::ToAmmunitionPickup => (
+                JobKind::Ammunition,
+                u32::from(self.rules.buildings.workshop.ammunition_per_trip),
+            ),
+            PersonState::ToAmmunitionDelivery => (JobKind::Ammunition, carried),
             PersonState::ToSawmillPickup => (JobKind::Haul, load),
             PersonState::ToForest | PersonState::HarvestingForest => {
                 (JobKind::Forest, self.harvest_batch(person))
@@ -199,6 +216,9 @@ impl GameState {
                     JobKind::Loot => PersonState::ToLoot,
                     JobKind::Haul => PersonState::ToSawmillPickup,
                     JobKind::Forest => PersonState::ToForest,
+                    JobKind::Supply => PersonState::ToSupplyStorage,
+                    JobKind::Craft => PersonState::ToWorkshop,
+                    JobKind::Ammunition => PersonState::ToAmmunitionPickup,
                 },
                 target_entity: Some(target),
                 ..idle
@@ -227,6 +247,37 @@ impl GameState {
                 self.examine_candidate();
                 self.nearest_storage_with_wood_for_site_among(site, start, &board.stocked_storage)?;
                 Some(site)
+            }
+            JobStep::Kind(JobKind::Supply) => {
+                let (workshop, _) = board.targets(JobKind::Supply).next()?;
+                self.examine_candidate();
+                self.nearest_storage_with_wood_for_site_among(
+                    workshop,
+                    start,
+                    &board.stocked_storage,
+                )?;
+                Some(workshop)
+            }
+            JobStep::Kind(JobKind::Craft) => {
+                self.examine_candidate();
+                board
+                    .targets(JobKind::Craft)
+                    .next()
+                    .map(|(workshop, _)| workshop)
+            }
+            // The emptiest magazine first, ties by the lowest entity id.
+            JobStep::Kind(JobKind::Ammunition) => {
+                self.nearest_stocked_workshop(start)?;
+                board
+                    .targets(JobKind::Ammunition)
+                    .map(|(tower, _)| {
+                        self.examine_candidate();
+                        let coming = claimed(claims, JobKind::Ammunition, tower);
+                        let stored = u32::from(self.ammunition_stock(tower).stored);
+                        (stored.saturating_add(coming), tower)
+                    })
+                    .min()
+                    .map(|(_, tower)| tower)
             }
             JobStep::Kind(JobKind::Repair) => None,
             JobStep::Repairs(priority) => self.pick_repair(priority, start, board),
@@ -324,6 +375,18 @@ impl GameState {
                 self.repair_wood_needed(building),
                 claims,
             );
+        }
+        for workshop in self.workshops() {
+            self.examine_candidate();
+            let wood = self.workshop_wood_needed(workshop);
+            board.post(JobKind::Supply, workshop, wood, claims);
+            let batches = u32::from(self.can_craft(workshop));
+            board.post(JobKind::Craft, workshop, batches, claims);
+        }
+        for tower in self.ammunition_towers() {
+            self.examine_candidate();
+            let needed = u32::from(self.ammunition_needed(tower));
+            board.post(JobKind::Ammunition, tower, needed, claims);
         }
         let mut storage_has_room = false;
         for entity in self.settlement_storage_ids() {

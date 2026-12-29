@@ -160,6 +160,7 @@ impl GameState {
         self.attacks.remove(key);
         self.producers.remove(key);
         self.housing.remove(key);
+        self.ammunition.remove(key);
         self.alive.remove(key);
         self.invalidate_navigation();
         if wood > 0 {

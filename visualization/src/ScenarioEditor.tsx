@@ -1,21 +1,24 @@
 import { useTranslation } from "@moritzbrantner/i18n/react";
 import { useState } from "react";
-import type {
-  ArmorClass,
-  RaiderArchetype,
-  RaiderRules,
-  ScenarioOptions,
-  ScenarioTowerRules,
-  ScenarioWave,
-  TowerArchetypeRules,
-  TowerLevelRules,
-  WaveGroup,
+import {
+  ARMOR_CLASSES,
+  RAIDER_ARCHETYPES,
+  TOWER_ARCHETYPES,
+  type ArmorClass,
+  type RaiderArchetype,
+  type RaiderRules,
+  type ScenarioOptions,
+  type ScenarioTowerRules,
+  type ScenarioWave,
+  type TowerArchetypeRules,
+  type TowerLevelRules,
+  type WaveGroup,
 } from "./scenarioOptions";
 import { ScenarioWorldEditor } from "./ScenarioWorldEditor";
 import "./ScenarioEditor.css";
 
 type EditorSection = "waves" | "units" | "towers" | "world";
-type TowerKind = "arrow" | "cannon";
+type TowerKind = (typeof TOWER_ARCHETYPES)[number];
 
 type ScenarioEditorProps = {
   scenario: ScenarioOptions;
@@ -96,8 +99,11 @@ function UnitEditor({
             value={value.armor}
             onChange={(event) => update("armor", event.target.value as ArmorClass)}
           >
-            <option value="light">{t("play.armor.light")}</option>
-            <option value="armored">{t("play.armor.armored")}</option>
+            {ARMOR_CLASSES.map((armor) => (
+              <option key={armor} value={armor}>
+                {t(`play.armor.${armor}`)}
+              </option>
+            ))}
           </select>
         </label>
         <NumberField label={t("editor.unit.health")} value={value.health} min={1} onChange={(next) => update("health", next)} />
@@ -210,7 +216,17 @@ function TowerEditor({
           max={0xffff_ffff}
           onChange={(build_cost) => onChange({ ...value, build_cost })}
         />
-        {(["light", "armored"] as const).map((armor) => (
+        <NumberField
+          label={t("editor.tower.ammunition")}
+          value={value.ammunition_capacity}
+          onChange={(ammunition_capacity) => onChange({ ...value, ammunition_capacity })}
+        />
+        <NumberField
+          label={t("editor.tower.unlock")}
+          value={value.unlock_completed_waves}
+          onChange={(unlock_completed_waves) => onChange({ ...value, unlock_completed_waves })}
+        />
+        {ARMOR_CLASSES.map((armor) => (
           <NumberField
             key={armor}
             label={t(`editor.tower.against.${armor}`)}
@@ -395,8 +411,11 @@ export function ScenarioEditor({ scenario, onChange, hasSave }: ScenarioEditorPr
                       }
                       data-testid={`scenario-wave-group-type-${index}`}
                     >
-                      <option value="basic">{t("play.raider.basic")}</option>
-                      <option value="advanced">{t("play.raider.advanced")}</option>
+                      {RAIDER_ARCHETYPES.map((archetype) => (
+                        <option key={archetype} value={archetype}>
+                          {t(`play.raider.${archetype}`)}
+                        </option>
+                      ))}
                     </select>
                   </label>
                   <NumberField
@@ -427,18 +446,15 @@ export function ScenarioEditor({ scenario, onChange, hasSave }: ScenarioEditorPr
 
       {section === "units" ? (
         <div className="scenario-rule-stack" data-testid="scenario-unit-editor">
-          <UnitEditor
-            name={t("play.raider.basic")}
-            value={scenario.raiders.basic}
-            onChange={(value) => updateUnit("basic", value)}
-            testId="scenario-unit-basic"
-          />
-          <UnitEditor
-            name={t("play.raider.advanced")}
-            value={scenario.raiders.advanced}
-            onChange={(value) => updateUnit("advanced", value)}
-            testId="scenario-unit-advanced"
-          />
+          {RAIDER_ARCHETYPES.map((archetype) => (
+            <UnitEditor
+              key={archetype}
+              name={t(`play.raider.${archetype}`)}
+              value={scenario.raiders[archetype]}
+              onChange={(value) => updateUnit(archetype, value)}
+              testId={`scenario-unit-${archetype}`}
+            />
+          ))}
         </div>
       ) : null}
 
@@ -466,12 +482,16 @@ export function ScenarioEditor({ scenario, onChange, hasSave }: ScenarioEditorPr
             </div>
           </section>
           <div className="tower-kind-tabs" role="group" aria-label={t("editor.tower.kinds")}>
-            <button type="button" className={towerKind === "arrow" ? "active" : ""} onClick={() => setTowerKind("arrow")}>
-              {t("play.building.arrow.name")}
-            </button>
-            <button type="button" className={towerKind === "cannon" ? "active" : ""} onClick={() => setTowerKind("cannon")}>
-              {t("play.building.cannon.name")}
-            </button>
+            {TOWER_ARCHETYPES.map((archetype) => (
+              <button
+                key={archetype}
+                type="button"
+                className={towerKind === archetype ? "active" : ""}
+                onClick={() => setTowerKind(archetype)}
+              >
+                {t(`play.building.${archetype}.name`)}
+              </button>
+            ))}
           </div>
           <TowerEditor
             name={t(`play.building.${towerKind}.name`)}

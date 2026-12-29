@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { createStandardScenarioOptions } from "../src/scenarioOptions";
 import { resumeOpening, selectTile } from "./harness/savedGame";
 
 // A raid damages the Storage house it loots; by day a worker repairs it with real wood.
@@ -7,11 +6,9 @@ test("shows raid damage, takes a repair order and repairs the building by day", 
   test.setTimeout(120_000);
   await resumeOpening(page, {
     seed: 7,
+    world: { automatic_raids: false, starting_wood: 240 },
     scenario: {
-      raid_timing: "manual",
-      starting_supplies: "rich",
       waves: Array.from({ length: 3 }, () => ({ groups: [{ archetype: "advanced", count: 4 }] })),
-      raiders: createStandardScenarioOptions().raiders,
     },
     steps: [
       { type: "place_storage_house", x: 10, z: 4 },

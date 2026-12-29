@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import type { ScenarioOptions } from "../../src/scenarioOptions";
+import type { ScenarioOptions, ScenarioWorldRules } from "../../src/scenarioOptions";
 import type { RaidDefenseCommand, SnapshotView } from "../../src/simulationTypes";
 
 /** One step of a recorded opening. A condition advances the game until it holds. */
@@ -18,11 +18,11 @@ export type OpeningStep =
  */
 export async function resumeOpening(
   page: Page,
-  opening: { seed: number; scenario?: Partial<ScenarioOptions>; steps: OpeningStep[]; query?: string },
+  opening: { seed: number; scenario?: Partial<ScenarioOptions>; world?: Partial<ScenarioWorldRules>; steps: OpeningStep[]; query?: string },
 ) {
   await page.goto(`/?screen=menu${opening.query ?? ""}`);
   await expect(page.getByTestId("start-menu")).toBeVisible();
-  await page.evaluate(async ({ seed, scenario, steps }) => {
+  await page.evaluate(async ({ seed, scenario, world, steps }) => {
     const load = (path: string) => import(/* @vite-ignore */ path);
     const wasm = await load("/src/generated/raid-defense-wasm/raid_defense_wasm.js");
     const { createStandardScenarioOptions } = await load("/src/scenarioOptions.ts");
@@ -31,7 +31,9 @@ export async function resumeOpening(
     );
     await wasm.default();
 
-    const options = { ...createStandardScenarioOptions(), ...scenario };
+    const standard = createStandardScenarioOptions();
+    const options = { ...standard, ...scenario };
+    options.world = { ...options.world, ...world };
     const engine = wasm.create_game(seed, JSON.stringify(options));
     const replay = createReplayRecord(seed, options);
     const read = () => JSON.parse(engine.snapshot()) as SnapshotView;

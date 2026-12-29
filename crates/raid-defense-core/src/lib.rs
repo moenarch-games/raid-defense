@@ -7,6 +7,7 @@ use collection_kernels::{SparseMap, SparseSet};
 mod default_rules;
 mod navigation;
 pub mod rules;
+mod state_ammunition;
 mod state_basic;
 mod state_combat;
 mod state_economy;
@@ -167,6 +168,8 @@ pub enum BuildingKind {
     Road,
     /// Lets everyone through while open and nobody while closed.
     Gate,
+    /// Where workers turn wood into ammunition.
+    Workshop,
 }
 
 impl BuildingKind {
@@ -180,6 +183,7 @@ impl BuildingKind {
             Self::Forest => EntityKind::Forest,
             Self::Road => EntityKind::Road,
             Self::Gate => EntityKind::Gate,
+            Self::Workshop => EntityKind::Workshop,
         }
     }
 }
@@ -194,6 +198,13 @@ pub struct Building {
 pub enum TowerArchetype {
     Arrow,
     Cannon,
+    /// Heavy single shots from its own magazine, against armored elites and
+    /// bosses.
+    Precision,
+}
+
+impl TowerArchetype {
+    pub const ALL: [Self; 3] = [Self::Arrow, Self::Cannon, Self::Precision];
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -202,6 +213,13 @@ pub struct Tower {
     /// Level zero is an authoritative construction site. It becomes active only
     /// after workers have delivered the full build cost to the site.
     pub level: u8,
+}
+
+/// Ammunition in a workshop or in the magazine of one tower.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct AmmunitionStock {
+    pub stored: u16,
+    pub capacity: u16,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -282,6 +300,15 @@ pub enum PersonState {
     ToRepairStorage,
     ToRepairSite,
     Repairing,
+    /// Fetching wood for the workshop in `target_entity`.
+    ToSupplyStorage,
+    ToSupplySite,
+    /// Walking to the workshop in `target_entity` to make ammunition.
+    ToWorkshop,
+    Crafting,
+    /// Fetching ammunition for the tower in `target_entity`.
+    ToAmmunitionPickup,
+    ToAmmunitionDelivery,
     /// Walking to dropped loot in `target_entity` to bring it back.
     ToLoot,
     /// Inside the building in `target_entity` until a job is available again.
@@ -306,6 +333,7 @@ pub enum RepairPriority {
 pub enum CargoKind {
     RawWood,
     Wood,
+    Ammunition,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -341,6 +369,10 @@ pub enum Command {
         z: i16,
     },
     PlaceGate {
+        x: i16,
+        z: i16,
+    },
+    PlaceWorkshop {
         x: i16,
         z: i16,
     },
@@ -398,6 +430,11 @@ pub enum Event {
         cell: Cell,
         wood_required: u32,
     },
+    WorkshopBuilt {
+        entity: EntityId,
+        cell: Cell,
+        wood_cost: u32,
+    },
     GateSet {
         entity: EntityId,
         open: bool,
@@ -441,6 +478,9 @@ pub enum Event {
         /// Damage to buildings other than the Town Hall.
         building_damage: u16,
         buildings_destroyed: u16,
+        ammunition_made: u16,
+        /// Ammunition that arrived in the magazine of a tower.
+        ammunition_delivered: u16,
         town_damage: u16,
         completed_wave: Option<u32>,
     },
@@ -455,6 +495,10 @@ pub enum GameError {
     InsufficientWood,
     NoForestInRange,
     HouseLocked,
+    /// The tower needs more completed waves.
+    TowerLocked,
+    /// The scenario does not offer this building.
+    NotInScenario,
     NoTower,
     NoBuilding,
     NoGate,
@@ -478,6 +522,7 @@ pub enum EntityKind {
     Forest,
     Road,
     Gate,
+    Workshop,
     Person,
     Raider,
     Projectile,
@@ -510,6 +555,9 @@ pub struct EntitySnapshot {
     pub production_progress_ticks: u16,
     /// Set for every building that can be damaged and repaired.
     pub under_construction: bool,
+    /// Ammunition in a workshop or tower.
+    pub ammunition: u16,
+    pub ammunition_capacity: u16,
     pub gate_open: Option<bool>,
     pub repair_priority: Option<RepairPriority>,
     pub repair_wood_needed: u32,
@@ -517,6 +565,7 @@ pub struct EntitySnapshot {
     pub person_state: Option<PersonState>,
     pub person_target_entity: Option<EntityId>,
     pub cargo_wood: u16,
+    pub cargo_ammunition: u16,
     pub cargo_capacity: u16,
 }
 
@@ -557,6 +606,8 @@ struct TickReport {
     health_repaired: u16,
     building_damage: u16,
     buildings_destroyed: u16,
+    ammunition_made: u16,
+    ammunition_delivered: u16,
     town_damage: u16,
 }
 
@@ -587,6 +638,7 @@ pub struct GameState {
     /// Buildings that wait for their wood; the delivered part is in `storage`.
     under_construction: SparseMap<()>,
     gates: SparseMap<Gate>,
+    ammunition: SparseMap<AmmunitionStock>,
     /// Only buildings whose priority the player has changed.
     repair_priorities: SparseMap<RepairPriority>,
     people: SparseMap<Person>,

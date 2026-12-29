@@ -10,7 +10,6 @@ const en = {
   },
   intro:
     "Set up your next new game: who comes in each raid, how strong raiders and towers are, and how much wood there is. Leave everything as it is for the standard game.",
-  loading: "Loading the standard values…",
   saveNote:
     "These changes affect the next new game only. The current save keeps its recorded scenario.",
   tabs: {
@@ -21,7 +20,12 @@ const en = {
     world: "World",
   },
   tower: {
-    against: { armored: "Damage to armored (%)", light: "Damage to light (%)" },
+    against: {
+      armored: "Damage to armored (%)",
+      heavy: "Damage to heavy armor (%)",
+      light: "Damage to light (%)",
+    },
+    ammunition: "Magazine (0: needs no ammunition)",
     buildCost: "Build cost",
     cooldown: "Cooldown ticks",
     damage: "Damage",
@@ -36,6 +40,7 @@ const en = {
     rules: "Tower rules",
     rulesDescription:
       "Shared tower durability and the active level count are part of the scenario.",
+    unlock: "Unlocks after waves",
     upgradeCost: "Upgrade cost",
   },
   unit: {
@@ -76,6 +81,10 @@ const en = {
       label: "Wood per forest tile",
       text: "Initial wood stock available on each forest tile.",
     },
+    houseUnlock: {
+      label: "Houses after waves",
+      text: "Completed waves before Houses can be built.",
+    },
     pauseEconomy: {
       label: "Pause economy during raids",
       text: "When disabled, production and logistics continue during combat.",
@@ -95,6 +104,10 @@ const en = {
     regrowthInterval: {
       label: "Regrowth interval (ticks)",
       text: "Simulation ticks between forest regrowth cycles.",
+    },
+    roster: {
+      label: "Buildings",
+      text: "What the player can build in this scenario.",
     },
     sawmill: {
       label: "Sawmill and forestry",
@@ -116,6 +129,10 @@ const en = {
       label: "Starting resources and forest",
       text: "Set the actual starting reserve and seeded forest quantities used by the simulation.",
     },
+    startingPeople: {
+      label: "Workers at the start",
+      text: "People who live in the Town Hall when the scenario begins.",
+    },
     startingWood: {
       label: "Starting wood",
       text: "Wood stored in the Town Hall when the scenario begins.",
@@ -133,7 +150,6 @@ const de: typeof en = {
   },
   intro:
     "Richte dein nächstes neues Spiel ein: wer bei jedem Überfall kommt, wie stark Plünderer und Türme sind und wie viel Holz es gibt. Für das normale Spiel lässt du alles, wie es ist.",
-  loading: "Die üblichen Werte werden geladen…",
   saveNote:
     "Diese Änderungen gelten erst für das nächste neue Spiel. Der jetzige Spielstand behält sein Szenario.",
   tabs: {
@@ -144,7 +160,12 @@ const de: typeof en = {
     world: "Welt",
   },
   tower: {
-    against: { armored: "Schaden an Gepanzerten (%)", light: "Schaden an Leichten (%)" },
+    against: {
+      armored: "Schaden an Gepanzerten (%)",
+      heavy: "Schaden an schwer Gepanzerten (%)",
+      light: "Schaden an Leichten (%)",
+    },
+    ammunition: "Magazin (0: braucht keine Munition)",
     buildCost: "Baukosten",
     cooldown: "Nachladezeit (Ticks)",
     damage: "Schaden",
@@ -158,6 +179,7 @@ const de: typeof en = {
     range: "Reichweite (Tausendstel Feld)",
     rules: "Regeln für Türme",
     rulesDescription: "Haltbarkeit und Zahl der Stufen gelten für alle Türme des Szenarios.",
+    unlock: "Verfügbar nach Wellen",
     upgradeCost: "Ausbaukosten",
   },
   unit: {
@@ -198,6 +220,10 @@ const de: typeof en = {
       label: "Holz je Waldfeld",
       text: "Holz, das jedes Waldfeld zu Beginn hat.",
     },
+    houseUnlock: {
+      label: "Wohnhäuser nach Wellen",
+      text: "Abgewehrte Wellen, bevor Wohnhäuser gebaut werden können.",
+    },
     pauseEconomy: {
       label: "Arbeit ruht bei Überfällen",
       text: "Wenn aus, wird auch während des Kampfes gearbeitet.",
@@ -218,6 +244,10 @@ const de: typeof en = {
       label: "Abstand (Ticks)",
       text: "Ticks zwischen zwei Abschnitten des Nachwachsens.",
     },
+    roster: {
+      label: "Gebäude",
+      text: "Was in diesem Szenario gebaut werden kann.",
+    },
     sawmill: {
       label: "Sägewerk und Waldarbeit",
       text: "Lege Menge, Arbeitszeit und Zwischenlager fest.",
@@ -237,6 +267,10 @@ const de: typeof en = {
     start: {
       label: "Vorrat und Wald zu Beginn",
       text: "Lege den Anfangsvorrat und die Menge an Wald fest.",
+    },
+    startingPeople: {
+      label: "Arbeiter zu Beginn",
+      text: "Leute, die am Anfang im Rathaus wohnen.",
     },
     startingWood: {
       label: "Holz zu Beginn",

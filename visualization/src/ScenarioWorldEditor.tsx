@@ -1,5 +1,10 @@
 import { useTranslation } from "@moritzbrantner/i18n/react";
-import type { ScenarioOptions, ScenarioWorldRules } from "./scenarioOptions";
+import {
+  BUILDABLES,
+  type Buildable,
+  type ScenarioOptions,
+  type ScenarioWorldRules,
+} from "./scenarioOptions";
 import "./ScenarioWorldEditor.css";
 
 type ScenarioWorldEditorProps = {
@@ -81,30 +86,50 @@ export function ScenarioWorldEditor({ scenario, onChange }: ScenarioWorldEditorP
   const { t } = useTranslation();
   const world = scenario.world;
 
-  if (!world) {
-    return (
-      <div className="scenario-world-rule-stack" data-testid="scenario-world-editor">
-        <section className="scenario-rule-section">
-          <p>{t("editor.loading")}</p>
-        </section>
-      </div>
-    );
-  }
-
-  const explicitWorld = world;
-
   function update<K extends keyof ScenarioWorldRules>(key: K, value: ScenarioWorldRules[K]) {
     onChange({
       ...scenario,
       world: {
-        ...explicitWorld,
+        ...world,
         [key]: value,
       },
     });
   }
 
+  function toggleBuildable(buildable: Buildable, allowed: boolean) {
+    const roster = BUILDABLES.filter((candidate) =>
+      candidate === buildable ? allowed : scenario.roster.includes(candidate),
+    );
+    if (roster.length > 0) onChange({ ...scenario, roster });
+  }
+
   return (
     <div className="scenario-world-rule-stack" data-testid="scenario-world-editor">
+      <section className="scenario-rule-section">
+        <header>
+          <div>
+            <h3>{t("editor.world.roster.label")}</h3>
+            <p>{t("editor.world.roster.text")}</p>
+          </div>
+        </header>
+        <div className="world-toggle-grid">
+          {BUILDABLES.map((buildable) => (
+            <label key={buildable} className="world-toggle-field">
+              <input
+                type="checkbox"
+                checked={scenario.roster.includes(buildable)}
+                onChange={(event) => toggleBuildable(buildable, event.target.checked)}
+                data-testid={`scenario-roster-${buildable}`}
+              />
+              <span>
+                <strong>{t(`play.building.${buildable}.name`)}</strong>
+                <small>{t(`play.building.${buildable}.purpose`)}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+      </section>
+
       <section className="scenario-rule-section">
         <header>
           <div>
@@ -119,6 +144,19 @@ export function ScenarioWorldEditor({ scenario, onChange }: ScenarioWorldEditorP
             max={500}
             onChange={(value) => update("starting_wood", value)}
             testId="scenario-starting-wood"
+          />
+          <NumberField
+            name="startingPeople"
+            value={world.starting_people}
+            min={1}
+            onChange={(value) => update("starting_people", value)}
+            testId="scenario-starting-people"
+          />
+          <NumberField
+            name="houseUnlock"
+            value={world.house_unlock_completed_waves}
+            onChange={(value) => update("house_unlock_completed_waves", value)}
+            testId="scenario-house-unlock"
           />
           <NumberField
             name="forestTiles"

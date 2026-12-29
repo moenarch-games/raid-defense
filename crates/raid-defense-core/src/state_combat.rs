@@ -47,15 +47,25 @@ impl GameState {
             if no_raiders {
                 continue;
             }
-            let index = raider_index.get_or_insert_with(|| self.raider_cell_index());
-            let Some(target) = self.target_for_tower_in(tower, attack.range_milli, index) else {
-                continue;
-            };
             let tower_component = self
                 .towers
                 .get(entity_key(tower))
                 .copied()
                 .expect("tower ids come from the tower component store");
+            let rules = self.rules.tower(tower_component.archetype);
+            // Checked before the search for a target: an empty tower stays silent.
+            if rules.ammunition_capacity > 0 && self.ammunition_stock(tower).stored == 0 {
+                continue;
+            }
+            let index = raider_index.get_or_insert_with(|| self.raider_cell_index());
+            let Some(target) =
+                self.target_for_tower_in(tower, attack.range_milli, rules.targeting, index)
+            else {
+                continue;
+            };
+            if rules.ammunition_capacity > 0 {
+                self.take_ammunition(tower, 1);
+            }
             let tower_position = self
                 .transforms
                 .get(entity_key(tower))
@@ -152,12 +162,7 @@ impl GameState {
     /// Apply one hit, scaled by how well the tower copes with the raider's
     /// armor. Returns whether the raider died of it.
     fn hit_raider(&mut self, raider: EntityId, damage: u16, tower: TowerArchetype) -> bool {
-        let armor = self
-            .raiders
-            .get(entity_key(raider))
-            .map_or(ArmorClass::Light, |raider| {
-                self.rules.raider(raider.archetype).armor
-            });
+        let armor = self.raider_armor(raider);
         let damage = self
             .rules
             .tower(tower)
@@ -188,15 +193,22 @@ impl GameState {
 
     #[cfg(test)]
     pub(super) fn target_for_tower(&self, tower: EntityId, range_milli: i32) -> Option<EntityId> {
-        self.target_for_tower_in(tower, range_milli, &self.raider_cell_index())
+        self.target_for_tower_in(
+            tower,
+            range_milli,
+            Targeting::Nearest,
+            &self.raider_cell_index(),
+        )
     }
 
-    /// Nearest live raider within range (ties by entity id), examining only the
+    /// Best live raider within range for a way of targeting (ties by distance,
+    /// then entity id), examining only the
     /// raiders whose cell overlaps the tower's range square.
     pub(super) fn target_for_tower_in(
         &self,
         tower: EntityId,
         range_milli: i32,
+        targeting: Targeting,
         index: &RaiderCellIndex,
     ) -> Option<EntityId> {
         let tower_position = *self.transforms.get(entity_key(tower))?;
@@ -209,7 +221,7 @@ impl GameState {
         let min_z = grid_axis_cell(tower_z - range, GRID_HEIGHT - 1);
         let max_z = grid_axis_cell(tower_z + range, GRID_HEIGHT - 1);
 
-        let mut best: Option<(i64, EntityId)> = None;
+        let mut best: Option<(std::cmp::Reverse<u8>, i64, EntityId)> = None;
         let mut evaluated = 0_u64;
         for z in min_z..=max_z {
             for x in min_x..=max_x {
@@ -228,16 +240,30 @@ impl GameState {
                     let dx = i64::from(position.x_milli) - tower_x;
                     let dz = i64::from(position.z_milli) - tower_z;
                     let distance_sq = dx * dx + dz * dz;
-                    if distance_sq <= range_sq
-                        && best.is_none_or(|current| (distance_sq, entity) < current)
-                    {
-                        best = Some((distance_sq, entity));
+                    if distance_sq > range_sq {
+                        continue;
+                    }
+                    let weight = match targeting {
+                        Targeting::Nearest => 0,
+                        Targeting::HeaviestArmor => self.raider_armor(entity) as u8,
+                    };
+                    let candidate = (std::cmp::Reverse(weight), distance_sq, entity);
+                    if best.is_none_or(|current| candidate < current) {
+                        best = Some(candidate);
                     }
                 }
             }
         }
         self.count_work(|work| work.target_candidate_evaluations += evaluated);
-        best.map(|(_, entity)| entity)
+        best.map(|(_, _, entity)| entity)
+    }
+
+    fn raider_armor(&self, raider: EntityId) -> ArmorClass {
+        self.raiders
+            .get(entity_key(raider))
+            .map_or(ArmorClass::Light, |raider| {
+                self.rules.raider(raider.archetype).armor
+            })
     }
 
     pub(super) fn run_raider_movement_system(&mut self, report: &mut TickReport) {
@@ -712,7 +738,7 @@ mod tests {
                         .min()
                         .map(|(_, entity)| entity);
                     assert_eq!(
-                        state.target_for_tower_in(tower, range, &index),
+                        state.target_for_tower_in(tower, range, Targeting::Nearest, &index),
                         expected,
                         "tower at {x},{z} range {range}"
                     );
