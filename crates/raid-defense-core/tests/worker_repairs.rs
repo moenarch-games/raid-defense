@@ -37,9 +37,9 @@ fn rules() -> GameRules {
     rules.economy.starting_wood = 400;
     rules.economy.town_wood_capacity = 400;
     rules.raids.wave_plan.wave_count = 2;
-    for wave in 0..2 {
-        rules.raids.wave_plan.waves[wave].group_count = 1;
-        rules.raids.wave_plan.waves[wave].groups[0] = WaveGroupRules {
+    for wave in &mut rules.raids.wave_plan.waves[..2] {
+        wave.group_count = 1;
+        wave.groups[0] = WaveGroupRules {
             archetype: RaiderArchetype::Advanced,
             count: 4,
         };
