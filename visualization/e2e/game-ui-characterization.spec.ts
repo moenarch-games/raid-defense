@@ -145,7 +145,7 @@ test("arming placement clears a stale inspection selection and Escape cancels it
     "Placing Arrow tower · choose a tile on the battlefield",
   );
   await expect(page.getByTestId("event-feedback")).toHaveText(
-    "Arrow tower. Shoots fast at raiders close by. Choose a tile for it.",
+    "Arrow tower. Shoots fast at raiders close by. Best against light raiders. Choose a tile for it.",
   );
 
   await page.keyboard.press("Escape");
