@@ -589,8 +589,7 @@ button:disabled {
   }
 
   .scenario-objectives {
-    top: auto;
-    bottom: 50px;
+    top: 112px;
     left: 8px;
     max-width: calc(100% - 16px);
     padding: 5px 8px;
