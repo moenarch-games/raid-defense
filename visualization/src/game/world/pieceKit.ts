@@ -114,12 +114,12 @@ async function load(): Promise<PieceKit> {
 
 let kit: Promise<PieceKit> | null = null;
 
-/** Loads the kit once per page. A failed download is tried again by the next caller. */
+/**
+ * Loads the kit once per page. A failure is kept as well: React asks again on every try, and only
+ * the same failed promise lets it give up and show the plain blocks.
+ */
 export function loadPieceKit(): Promise<PieceKit> {
-  kit ??= load().catch((error: unknown) => {
-    kit = null;
-    throw error;
-  });
+  kit ??= load();
   return kit;
 }
 
