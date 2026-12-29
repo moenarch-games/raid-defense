@@ -124,7 +124,7 @@ pub(crate) fn play(rules: GameRules, seed: u64, plan: &[Buildable]) -> Outcome {
     let mut state = GameState::with_rules(seed, rules);
     let waves = u32::from(rules.raids.wave_plan.wave_count);
     let mut wood_stolen = 0;
-    let mut plan = plan.iter().copied().collect::<Vec<_>>();
+    let mut plan = plan.to_vec();
     while state.completed_waves() < waves && state.town_health() > 0 {
         assert!(state.tick() < 200_000, "the game must end");
         // Deciding every few ticks is plenty and keeps the test quick.
