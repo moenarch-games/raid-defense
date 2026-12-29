@@ -72,6 +72,11 @@ impl GameState {
             production_progress_ticks: producer.map_or(0, |producer| producer.progress_ticks),
             repair_wood_needed: building.map_or(0, |_| self.repair_wood_needed(entity)),
             under_construction: self.is_under_construction(entity),
+            crew_needed: tower.map_or(0, |tower| self.rules.tower(tower.archetype).crew),
+            crew_assigned: tower.map_or(0, |_| {
+                u16::try_from(self.crew_of(entity).len()).unwrap_or(u16::MAX)
+            }),
+            crew_present: tower.map_or(0, |_| self.crew_present(entity)),
             ammunition: ammunition.stored,
             ammunition_capacity: ammunition.capacity,
             gate_open: self.gates.get(key).map(|gate| gate.open),
@@ -185,7 +190,10 @@ impl GameState {
             let goals = match person.state {
                 PersonState::IdleAtTownHall => return true,
                 // A sheltered person must still be able to leave in the morning.
-                PersonState::ToTownHall | PersonState::Sheltered => town_goal_cells(),
+                PersonState::ToTownHall | PersonState::Sheltered | PersonState::AtPost => {
+                    town_goal_cells()
+                }
+                PersonState::ToPost => self.post_goal_cells(person, extra_block),
                 PersonState::ToShelter => person.target_entity.map_or_else(Vec::new, |house| {
                     self.storage_goal_cells(house, extra_block)
                 }),

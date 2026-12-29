@@ -305,7 +305,9 @@ function TowerModel({ entity, snapshot }: { entity: EntityView; snapshot: Snapsh
         <boxGeometry args={[0.56, 0.58, 0.56]} />
         <meshStandardMaterial color={archetype === "cannon" ? "#8b806f" : "#b6a384"} roughness={0.78} />
       </mesh>
-      {archetype === "precision" ? (
+      {archetype === "siege" ? (
+        <SiegeHead crew={entity.crew_present} needed={entity.crew_needed} />
+      ) : archetype === "precision" ? (
         <PrecisionHead loaded={entity.ammunition > 0} />
       ) : archetype === "cannon" ? (
         <mesh position={[0, 1.03, -0.32]} rotation={[Math.PI / 2, 0, 0]} castShadow>
@@ -318,6 +320,24 @@ function TowerModel({ entity, snapshot }: { entity: EntityView; snapshot: Snapsh
           <meshStandardMaterial color="#5f493f" roughness={0.78} />
         </mesh>
       )}
+    </group>
+  );
+}
+
+/** A stubby mortar with one lit window per crew member who is inside. */
+function SiegeHead({ crew, needed }: { crew: number; needed: number }) {
+  return (
+    <group>
+      <mesh position={[0, 1.24, 0]} rotation={[-0.6, 0, 0]} castShadow>
+        <cylinderGeometry args={[0.24, 0.3, 0.62, 12]} />
+        <meshStandardMaterial color="#33383c" metalness={0.45} roughness={0.5} />
+      </mesh>
+      {Array.from({ length: needed }, (_, index) => (
+        <mesh key={index} position={[-0.14 + index * 0.28, 0.86, 0.29]}>
+          <boxGeometry args={[0.13, 0.16, 0.03]} />
+          <meshBasicMaterial color={index < crew ? "#ffd27a" : "#1c1f1c"} />
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -482,7 +502,7 @@ function GateModel({ entity, snapshot }: { entity: EntityView; snapshot: Snapsho
 function PersonModel({ entity, snapshot }: { entity: EntityView; snapshot: SnapshotView }) {
   const [x, z] = entityPosition(entity, snapshot);
   // Sheltered people are inside a building; selecting the House says how many.
-  if (entity.person_state === "sheltered") return null;
+  if (entity.person_state === "sheltered" || entity.person_state === "at_post") return null;
   return (
     <group position={[x, 0, z]}>
       <mesh position={[0, 0.31, 0]} castShadow>
@@ -593,10 +613,11 @@ function LootModel({ entity, snapshot }: { entity: EntityView; snapshot: Snapsho
 
 function ProjectileModel({ entity, snapshot }: { entity: EntityView; snapshot: SnapshotView }) {
   const [x, z] = entityPosition(entity, snapshot);
-  const cannon = entity.tower_archetype === "cannon";
+  const siege = entity.tower_archetype === "siege";
+  const cannon = siege || entity.tower_archetype === "cannon";
   return (
     <mesh position={[x, cannon ? 0.72 : 0.9, z]} castShadow>
-      <sphereGeometry args={[cannon ? 0.14 : 0.07, 10, 8]} />
+      <sphereGeometry args={[siege ? 0.24 : cannon ? 0.14 : 0.07, 10, 8]} />
       <meshStandardMaterial color={cannon ? "#d58a49" : "#d8c485"} roughness={0.45} />
     </mesh>
   );

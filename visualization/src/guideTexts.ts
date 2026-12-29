@@ -76,6 +76,12 @@ const en: GuideTexts = {
       ],
     },
     {
+      title: "Tower crews",
+      paragraphs: [
+        "A Siege tower hits whole groups, but it needs workers inside. Select the tower and send a crew. They walk there, stay day and night, and are safe inside, but they gather, build and repair nothing until you release them. Send them before the raid: during a raid nobody leaves their shelter.",
+      ],
+    },
+    {
       title: "Roads and gates",
       paragraphs: [
         "Everyone walks faster on a road: workers with their wood, but also raiders on their way in and out. All of them choose the quickest way, not the shortest.",
@@ -169,6 +175,12 @@ const de: GuideTexts = {
       title: "Munition",
       paragraphs: [
         "In manchen Szenarien gibt es den Präzisionsturm. Seine seltenen, schweren Schüsse sind für Elite und Kriegsherren gemacht, aber er verschießt nur, was er hat. Arbeiter bringen Holz in eine Werkstatt, machen dort Munition und tragen sie zu jedem Turm. Fülle die Türme am Tag: Während eines Überfalls bringt niemand etwas.",
+      ],
+    },
+    {
+      title: "Turmmannschaften",
+      paragraphs: [
+        "Ein Belagerungsturm trifft ganze Gruppen, braucht aber Arbeiter im Innern. Wähle den Turm aus und schicke eine Mannschaft. Sie geht hin, bleibt Tag und Nacht und ist dort sicher, sammelt, baut und repariert aber nichts, bis du sie entlässt. Schicke sie vor dem Überfall: Währenddessen verlässt niemand seine Deckung.",
       ],
     },
     {

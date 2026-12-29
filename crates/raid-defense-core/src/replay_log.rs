@@ -42,6 +42,11 @@ pub enum PlayerAction {
         x: i16,
         z: i16,
     },
+    SetTowerCrew {
+        x: i16,
+        z: i16,
+        crew: u16,
+    },
     SetRepairPriority {
         x: i16,
         z: i16,
@@ -62,6 +67,7 @@ impl From<PlayerAction> for Command {
             PlayerAction::PlaceWorkshop { x, z } => Self::PlaceWorkshop { x, z },
             PlayerAction::SetGate { x, z, open } => Self::SetGate { x, z, open },
             PlayerAction::UpgradeTower { x, z } => Self::UpgradeTower { x, z },
+            PlayerAction::SetTowerCrew { x, z, crew } => Self::SetTowerCrew { x, z, crew },
             PlayerAction::SetRepairPriority { x, z, priority } => {
                 Self::SetRepairPriority { x, z, priority }
             }

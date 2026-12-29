@@ -10,6 +10,7 @@ pub mod rules;
 mod state_ammunition;
 mod state_basic;
 mod state_combat;
+mod state_crew;
 mod state_economy;
 mod state_jobs;
 mod state_logistics;
@@ -201,10 +202,12 @@ pub enum TowerArchetype {
     /// Heavy single shots from its own magazine, against armored elites and
     /// bosses.
     Precision,
+    /// Area damage against groups. Needs a crew of workers inside to fire.
+    Siege,
 }
 
 impl TowerArchetype {
-    pub const ALL: [Self; 3] = [Self::Arrow, Self::Cannon, Self::Precision];
+    pub const ALL: [Self; 4] = [Self::Arrow, Self::Cannon, Self::Precision, Self::Siege];
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -309,6 +312,10 @@ pub enum PersonState {
     /// Fetching ammunition for the tower in `target_entity`.
     ToAmmunitionPickup,
     ToAmmunitionDelivery,
+    /// Walking to the place of a standing duty.
+    ToPost,
+    /// Inside the building of a standing duty, by day and by night.
+    AtPost,
     /// Walking to dropped loot in `target_entity` to bring it back.
     ToLoot,
     /// Inside the building in `target_entity` until a job is available again.
@@ -336,9 +343,18 @@ pub enum CargoKind {
     Ammunition,
 }
 
+/// A task the player gave someone until further notice. It takes them out of
+/// the ordinary economy.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Duty {
+    /// Operating a tower.
+    Crew(EntityId),
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Person {
     pub state: PersonState,
+    pub duty: Option<Duty>,
     pub target_entity: Option<EntityId>,
     pub cargo_kind: CargoKind,
     pub cargo: u16,
@@ -384,6 +400,12 @@ pub enum Command {
     UpgradeTower {
         x: i16,
         z: i16,
+    },
+    /// Order how many workers operate a tower.
+    SetTowerCrew {
+        x: i16,
+        z: i16,
+        crew: u16,
     },
     SetRepairPriority {
         x: i16,
@@ -445,6 +467,10 @@ pub enum Event {
         level: u8,
         wood_cost: u32,
     },
+    TowerCrewSet {
+        entity: EntityId,
+        crew: u16,
+    },
     RepairPrioritySet {
         entity: EntityId,
         priority: RepairPriority,
@@ -502,6 +528,12 @@ pub enum GameError {
     NoTower,
     NoBuilding,
     NoGate,
+    NoCrewNeeded,
+    CrewTooLarge,
+    /// Not enough workers without a load or another duty can reach the place.
+    NoFreeWorker,
+    /// Workers take no new duties while raiders are on the map.
+    RaidRunning,
     /// Gates cannot be moved while a raid is running.
     GateLocked,
     /// Closing the gate would leave raiders or workers without a way.
@@ -555,6 +587,10 @@ pub struct EntitySnapshot {
     pub production_progress_ticks: u16,
     /// Set for every building that can be damaged and repaired.
     pub under_construction: bool,
+    /// Workers a tower needs, has been given, and has inside.
+    pub crew_needed: u16,
+    pub crew_assigned: u16,
+    pub crew_present: u16,
     /// Ammunition in a workshop or tower.
     pub ammunition: u16,
     pub ammunition_capacity: u16,

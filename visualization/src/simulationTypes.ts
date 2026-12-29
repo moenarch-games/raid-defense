@@ -1,5 +1,5 @@
 /** Shape and behavior version of the WASM boundary; must equal `CONTRACT_VERSION` in the Rust adapter. */
-export const CONTRACT_VERSION = 15;
+export const CONTRACT_VERSION = 16;
 
 import type {
   ArmorClass,
@@ -40,7 +40,9 @@ export type PersonState =
   | "to_workshop"
   | "crafting"
   | "to_ammunition_pickup"
-  | "to_ammunition_delivery";
+  | "to_ammunition_delivery"
+  | "to_post"
+  | "at_post";
 export type EntityKind =
   | "town_hall"
   | "tower"
@@ -80,6 +82,10 @@ export type EntityView = {
   production_progress_ticks: number;
   housing_capacity: number;
   under_construction: boolean;
+  /** Workers a tower needs, has been given, and has inside. */
+  crew_needed: number;
+  crew_assigned: number;
+  crew_present: number;
   ammunition: number;
   ammunition_capacity: number;
   gate_open: boolean | null;
@@ -141,6 +147,8 @@ export type SnapshotView = {
     build_cost: number;
     effectiveness: DamageEffectiveness;
     ammunition_capacity: number;
+    crew: number;
+    splash_radius_milli: number;
     unlock_completed_waves: number;
   }[];
   /** Raider groups of the running raid or, by day, of the next one. */
@@ -160,6 +168,7 @@ export type RaidDefenseCommand =
   | { type: "place_workshop"; x: number; z: number }
   | { type: "set_gate"; x: number; z: number; open: boolean }
   | { type: "upgrade_tower"; x: number; z: number }
+  | { type: "set_tower_crew"; x: number; z: number; crew: number }
   | { type: "set_repair_priority"; x: number; z: number; priority: RepairPriority }
   | { type: "start_wave" }
   | { type: "advance_tick" };
@@ -204,6 +213,7 @@ export type RaidDefenseEvent =
   | { type: "gate_construction_started"; entity: number; cell: CellView; wood_required: number }
   | { type: "workshop_built"; entity: number; cell: CellView; wood_cost: number }
   | { type: "gate_set"; entity: number; open: boolean }
+  | { type: "tower_crew_set"; entity: number; crew: number }
   | { type: "repair_priority_set"; entity: number; priority: RepairPriority }
   | { type: "wave_started"; wave: number; raiders: number; rally_ticks: number }
   | {

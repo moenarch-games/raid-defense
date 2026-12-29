@@ -33,6 +33,8 @@ export type SettlementStatusView = {
   woodPercent: number;
   people: number;
   populationCapacity: number;
+  /** People with a standing duty, who do no other work. */
+  onDuty: number;
   hauling: number;
   cycleLabel: Message;
   wave: number;
@@ -155,6 +157,24 @@ export function findSelectedBuilding(
   );
 }
 
+/** Whether a tower that needs a crew has one. */
+function crew(building: EntityView): Message[] {
+  if (building.crew_needed === 0) return [];
+  const state =
+    building.crew_present >= building.crew_needed
+      ? "ready"
+      : building.crew_assigned >= building.crew_needed
+        ? "onTheWay"
+        : "missing";
+  return [
+    message(`play.crew.${state}`, {
+      present: building.crew_present,
+      assigned: building.crew_assigned,
+      needed: building.crew_needed,
+    }),
+  ];
+}
+
 /** The ammunition a tower holds; nothing for towers that need none. */
 function magazine(building: EntityView): Message[] {
   if (building.ammunition_capacity === 0) return [];
@@ -233,6 +253,7 @@ function describeBuilding(snapshot: SnapshotView, building: EntityView): Message
                 damage: building.attack_damage,
               }),
               ...magazine(building),
+              ...crew(building),
               ...towerCounter(snapshot, building.tower_archetype),
             ]);
       }
@@ -282,6 +303,7 @@ export function deriveSettlementStatus(snapshot: SnapshotView): SettlementStatus
     woodPercent: clampPercent(snapshot.wood, snapshot.wood_capacity),
     people: snapshot.people,
     populationCapacity: snapshot.population_capacity,
+    onDuty: count((entity) => entity.person_state === "to_post" || entity.person_state === "at_post"),
     hauling: count((entity) => entity.kind === "person" && entity.cargo_wood > 0),
     cycleLabel,
     wave: snapshot.wave,
@@ -429,10 +451,36 @@ function deriveGate(snapshot: SnapshotView, cell: CellView | null): TileAction[]
   ];
 }
 
+/** Sends a crew to the selected tower or calls it back. */
+function deriveCrew(snapshot: SnapshotView, cell: CellView | null): TileAction[] {
+  const building = findSelectedBuilding(snapshot, cell);
+  if (!cell || !building || building.crew_needed === 0 || building.under_construction) return [];
+  const release = building.crew_assigned >= building.crew_needed;
+  return [
+    {
+      id: "crew",
+      label: message(release ? "play.crew.release" : "play.crew.assign"),
+      note: message("play.crew.count", {
+        assigned: building.crew_assigned,
+        needed: building.crew_needed,
+      }),
+      available: snapshot.town_health > 0 && !snapshot.is_night,
+      command: {
+        type: "set_tower_crew",
+        x: cell.x,
+        z: cell.z,
+        crew: release ? 0 : building.crew_needed,
+      },
+      testId: "tower-crew",
+    },
+  ];
+}
+
 /** What can be done with the selected tile. Upgrading is always listed, so players learn of it. */
 export function deriveTileActions(snapshot: SnapshotView, cell: CellView | null): TileAction[] {
   return [
     ...deriveGate(snapshot, cell),
+    ...deriveCrew(snapshot, cell),
     deriveTowerUpgrade(snapshot, cell),
     ...deriveRepairPriority(snapshot, cell),
   ];
@@ -532,6 +580,11 @@ export function deriveNotice(snapshot: SnapshotView, waveCount: number | null): 
     );
   }
 
+  const unmanned = snapshot.entities.some(
+    (entity) => !entity.under_construction && entity.crew_assigned < entity.crew_needed,
+  );
+  if (unmanned) return warning("play.notice.noCrew");
+
   if (snapshot.completed_waves > 0) return null;
   if (count((entity) => entity.kind === "sawmill") === 0) return next("play.notice.firstSawmill");
   if (towers === 0) return next(sites > 0 ? "play.notice.towerInWork" : "play.notice.firstTower");
@@ -612,6 +665,10 @@ export function describeEvent(event: RaidDefenseEvent | null): Message {
       return message("play.event.workshopBuilt", { ...event.cell });
     case "gate_set":
       return message(event.open ? "play.event.gateOpened" : "play.event.gateClosed");
+    case "tower_crew_set":
+      return message(event.crew === 0 ? "play.event.crewReleased" : "play.event.crewSent", {
+        count: event.crew,
+      });
     case "repair_priority_set":
       return message("play.event.repairPriority", {
         priority: message(`play.repair.priority.${event.priority}`),
@@ -643,6 +700,10 @@ const KNOWN_ERRORS = new Set([
   "no_building",
   "no_gate",
   "gate_locked",
+  "no_crew_needed",
+  "crew_too_large",
+  "no_free_worker",
+  "raid_running",
   "gate_seals_route",
   "no_tower",
   "max_tower_level",

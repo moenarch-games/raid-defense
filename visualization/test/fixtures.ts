@@ -1,4 +1,4 @@
-import { createStandardScenarioOptions } from "../src/scenarioOptions";
+import { createStandardScenarioOptions, TOWER_ARCHETYPES } from "../src/scenarioOptions";
 import { CONTRACT_VERSION, type EntityKind, type EntityView, type SnapshotView } from "../src/simulationTypes";
 
 let nextId = 1;
@@ -28,6 +28,9 @@ export function entity(kind: EntityKind, x: number, z: number, overrides: Partia
     production_progress_ticks: 0,
     housing_capacity: 0,
     under_construction: false,
+    crew_needed: 0,
+    crew_assigned: 0,
+    crew_present: 0,
     ammunition: 0,
     ammunition_capacity: 0,
     gate_open: null,
@@ -86,13 +89,15 @@ export function snapshot(overrides: Partial<SnapshotView> = {}): SnapshotView {
     pause_economy_during_raids: true,
     arrow_tower_cost: 25,
     cannon_tower_cost: 45,
-    tower_catalog: (["arrow", "cannon", "precision"] as const).map((archetype) => {
+    tower_catalog: TOWER_ARCHETYPES.map((archetype) => {
       const tower = createStandardScenarioOptions().towers[archetype];
       return {
         archetype,
         build_cost: tower.build_cost,
         effectiveness: tower.effectiveness,
         ammunition_capacity: tower.ammunition_capacity,
+        crew: tower.crew,
+        splash_radius_milli: tower.splash_radius_milli,
         unlock_completed_waves: tower.unlock_completed_waves,
       };
     }),

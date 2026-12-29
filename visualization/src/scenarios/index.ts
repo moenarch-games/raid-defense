@@ -6,8 +6,9 @@
 import type { ScenarioOptions } from "../scenarioOptions";
 import firstSettlement from "./first-settlement.json" with { type: "json" };
 import ironWarband from "./iron-warband.json" with { type: "json" };
+import theHorde from "./the-horde.json" with { type: "json" };
 
-export const SCENARIOS = [firstSettlement, ironWarband] as unknown as (ScenarioOptions & {
+export const SCENARIOS = [firstSettlement, ironWarband, theHorde] as unknown as (ScenarioOptions & {
   id: string;
 })[];
 

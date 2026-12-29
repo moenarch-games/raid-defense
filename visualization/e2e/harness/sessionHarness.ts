@@ -17,7 +17,7 @@ import {
   type SnapshotView,
 } from "../../src/simulationTypes";
 import { say, type Message, type Translate } from "../../src/game/message";
-import { createStandardScenarioOptions } from "../../src/scenarioOptions";
+import { createStandardScenarioOptions, TOWER_ARCHETYPES } from "../../src/scenarioOptions";
 import { translations } from "../../src/translations";
 
 const i18n = await createI18n({ fallbackLocale: "en", locale: "en", resources: translations });
@@ -102,13 +102,15 @@ function makeSnapshot(tick: number, wood: number, townHealth: number): SnapshotV
     pause_economy_during_raids: true,
     arrow_tower_cost: 25,
     cannon_tower_cost: 45,
-    tower_catalog: (["arrow", "cannon", "precision"] as const).map((archetype) => {
+    tower_catalog: TOWER_ARCHETYPES.map((archetype) => {
       const tower = createStandardScenarioOptions().towers[archetype];
       return {
         archetype,
         build_cost: tower.build_cost,
         effectiveness: tower.effectiveness,
         ammunition_capacity: tower.ammunition_capacity,
+        crew: tower.crew,
+        splash_radius_milli: tower.splash_radius_milli,
         unlock_completed_waves: tower.unlock_completed_waves,
       };
     }),

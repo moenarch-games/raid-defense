@@ -1,0 +1,315 @@
+{
+  "id": "the-horde",
+  "starting_supplies": "standard",
+  "forest_density": "standard",
+  "forest_regrowth": "standard",
+  "sawmill_throughput": "standard",
+  "raid_size": "standard",
+  "raider_strength": "standard",
+  "day_length": "standard",
+  "raid_timing": "standard",
+  "raid_economy": "standard",
+  "world": {
+    "starting_wood": 240,
+    "starting_people": 6,
+    "house_unlock_completed_waves": 2,
+    "forest_tile_count": 18,
+    "forest_tile_wood": 80,
+    "forest_regrowth_amount": 1,
+    "forest_regrowth_interval_ticks": 20,
+    "sawmill_output": 4,
+    "sawmill_interval_ticks": 10,
+    "sawmill_local_wood_capacity": 24,
+    "day_length_ticks": 800,
+    "raid_rally_ticks": 50,
+    "automatic_raids": true,
+    "pause_economy_during_raids": true,
+    "raid_spawn_interval_ticks": 1
+  },
+  "roster": [
+    "sawmill",
+    "storage_house",
+    "house",
+    "road",
+    "gate",
+    "arrow",
+    "cannon",
+    "siege"
+  ],
+  "raiders": {
+    "basic": {
+      "armor": "light",
+      "health": 30,
+      "damage": 10,
+      "speed_milli": 250,
+      "wood_steal": 15
+    },
+    "advanced": {
+      "armor": "armored",
+      "health": 60,
+      "damage": 18,
+      "speed_milli": 220,
+      "wood_steal": 25
+    },
+    "elite": {
+      "armor": "heavy",
+      "health": 160,
+      "damage": 25,
+      "speed_milli": 200,
+      "wood_steal": 70
+    },
+    "boss": {
+      "armor": "heavy",
+      "health": 700,
+      "damage": 80,
+      "speed_milli": 150,
+      "wood_steal": 500
+    }
+  },
+  "waves": [
+    {
+      "groups": [
+        {
+          "archetype": "basic",
+          "count": 10
+        },
+        {
+          "archetype": "advanced",
+          "count": 6
+        }
+      ]
+    },
+    {
+      "groups": [
+        {
+          "archetype": "basic",
+          "count": 14
+        },
+        {
+          "archetype": "advanced",
+          "count": 10
+        }
+      ]
+    },
+    {
+      "groups": [
+        {
+          "archetype": "basic",
+          "count": 20
+        },
+        {
+          "archetype": "advanced",
+          "count": 18
+        }
+      ]
+    },
+    {
+      "groups": [
+        {
+          "archetype": "basic",
+          "count": 24
+        },
+        {
+          "archetype": "advanced",
+          "count": 26
+        }
+      ]
+    },
+    {
+      "groups": [
+        {
+          "archetype": "basic",
+          "count": 38
+        },
+        {
+          "archetype": "advanced",
+          "count": 34
+        }
+      ]
+    },
+    {
+      "groups": [
+        {
+          "archetype": "basic",
+          "count": 34
+        },
+        {
+          "archetype": "advanced",
+          "count": 46
+        }
+      ]
+    },
+    {
+      "groups": [
+        {
+          "archetype": "basic",
+          "count": 50
+        },
+        {
+          "archetype": "advanced",
+          "count": 56
+        }
+      ]
+    },
+    {
+      "groups": [
+        {
+          "archetype": "basic",
+          "count": 60
+        },
+        {
+          "archetype": "advanced",
+          "count": 76
+        }
+      ]
+    }
+  ],
+  "towers": {
+    "max_level": 3,
+    "max_health": 100,
+    "arrow": {
+      "build_cost": 25,
+      "effectiveness": {
+        "light_percent": 100,
+        "armored_percent": 50,
+        "heavy_percent": 20
+      },
+      "targeting": "nearest",
+      "ammunition_capacity": 0,
+      "crew": 0,
+      "splash_radius_milli": 0,
+      "unlock_completed_waves": 0,
+      "levels": [
+        {
+          "damage": 8,
+          "range_milli": 3200,
+          "cooldown_ticks": 3,
+          "projectile_speed_milli": 900,
+          "upgrade_cost": 20
+        },
+        {
+          "damage": 12,
+          "range_milli": 3500,
+          "cooldown_ticks": 3,
+          "projectile_speed_milli": 1000,
+          "upgrade_cost": 30
+        },
+        {
+          "damage": 17,
+          "range_milli": 3800,
+          "cooldown_ticks": 2,
+          "projectile_speed_milli": 1100,
+          "upgrade_cost": null
+        }
+      ]
+    },
+    "cannon": {
+      "build_cost": 45,
+      "effectiveness": {
+        "light_percent": 60,
+        "armored_percent": 130,
+        "heavy_percent": 45
+      },
+      "targeting": "nearest",
+      "ammunition_capacity": 0,
+      "crew": 0,
+      "splash_radius_milli": 0,
+      "unlock_completed_waves": 0,
+      "levels": [
+        {
+          "damage": 18,
+          "range_milli": 4200,
+          "cooldown_ticks": 7,
+          "projectile_speed_milli": 500,
+          "upgrade_cost": 30
+        },
+        {
+          "damage": 27,
+          "range_milli": 4500,
+          "cooldown_ticks": 6,
+          "projectile_speed_milli": 550,
+          "upgrade_cost": 45
+        },
+        {
+          "damage": 40,
+          "range_milli": 4800,
+          "cooldown_ticks": 5,
+          "projectile_speed_milli": 600,
+          "upgrade_cost": null
+        }
+      ]
+    },
+    "precision": {
+      "build_cost": 70,
+      "effectiveness": {
+        "light_percent": 40,
+        "armored_percent": 110,
+        "heavy_percent": 200
+      },
+      "targeting": "heaviest_armor",
+      "ammunition_capacity": 12,
+      "crew": 0,
+      "splash_radius_milli": 0,
+      "unlock_completed_waves": 0,
+      "levels": [
+        {
+          "damage": 45,
+          "range_milli": 5200,
+          "cooldown_ticks": 14,
+          "projectile_speed_milli": 1400,
+          "upgrade_cost": 50
+        },
+        {
+          "damage": 65,
+          "range_milli": 5600,
+          "cooldown_ticks": 13,
+          "projectile_speed_milli": 1500,
+          "upgrade_cost": 70
+        },
+        {
+          "damage": 90,
+          "range_milli": 6000,
+          "cooldown_ticks": 12,
+          "projectile_speed_milli": 1600,
+          "upgrade_cost": null
+        }
+      ]
+    },
+    "siege": {
+      "build_cost": 90,
+      "effectiveness": {
+        "light_percent": 100,
+        "armored_percent": 100,
+        "heavy_percent": 30
+      },
+      "targeting": "nearest",
+      "ammunition_capacity": 0,
+      "crew": 2,
+      "splash_radius_milli": 2200,
+      "unlock_completed_waves": 0,
+      "levels": [
+        {
+          "damage": 60,
+          "range_milli": 5000,
+          "cooldown_ticks": 15,
+          "projectile_speed_milli": 450,
+          "upgrade_cost": 60
+        },
+        {
+          "damage": 80,
+          "range_milli": 5400,
+          "cooldown_ticks": 14,
+          "projectile_speed_milli": 500,
+          "upgrade_cost": 80
+        },
+        {
+          "damage": 110,
+          "range_milli": 5800,
+          "cooldown_ticks": 13,
+          "projectile_speed_milli": 550,
+          "upgrade_cost": null
+        }
+      ]
+    }
+  }
+}

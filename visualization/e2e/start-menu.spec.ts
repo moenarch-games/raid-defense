@@ -158,6 +158,7 @@ test("starts and resumes a game with authoritative scenario options", async ({ p
       sawmill_local_wood_capacity: 31,
       day_length_ticks: 875,
       raid_rally_ticks: 43,
+      raid_spawn_interval_ticks: 10,
       automatic_raids: false,
       pause_economy_during_raids: false,
     },

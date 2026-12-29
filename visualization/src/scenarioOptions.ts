@@ -6,7 +6,7 @@ export type ArmorClass = (typeof ARMOR_CLASSES)[number];
 export const RAIDER_ARCHETYPES = ["basic", "advanced", "elite", "boss"] as const;
 export type RaiderArchetype = (typeof RAIDER_ARCHETYPES)[number];
 
-export const TOWER_ARCHETYPES = ["arrow", "cannon", "precision"] as const;
+export const TOWER_ARCHETYPES = ["arrow", "cannon", "precision", "siege"] as const;
 export type TowerArchetype = (typeof TOWER_ARCHETYPES)[number];
 
 /** Everything a scenario can let the player build. */
@@ -59,6 +59,10 @@ export type TowerArchetypeRules = {
   targeting: (typeof TARGETINGS)[number];
   /** Shots the tower can hold; zero means that it needs no ammunition. */
   ammunition_capacity: number;
+  /** Workers who have to be inside before the tower fires. */
+  crew: number;
+  /** Radius in which every raider is hit; zero hits only the target. */
+  splash_radius_milli: number;
   unlock_completed_waves: number;
   levels: [TowerLevelRules, TowerLevelRules, TowerLevelRules];
 };
@@ -82,6 +86,7 @@ export const WORLD_NUMBER_RANGES = {
   sawmill_local_wood_capacity: [1, 0xffff_ffff],
   day_length_ticks: [1, 0xffff],
   raid_rally_ticks: [1, 0xffff],
+  raid_spawn_interval_ticks: [1, 0xffff],
 } as const;
 
 export type ScenarioWorldRules = Record<keyof typeof WORLD_NUMBER_RANGES, number> & {
@@ -173,6 +178,8 @@ function isTowerArchetype(value: unknown): value is TowerArchetypeRules {
     isEffectiveness(value.effectiveness) &&
     isOneOf(value.targeting, TARGETINGS) &&
     isInteger(value.ammunition_capacity, 0, 0xffff) &&
+    isInteger(value.crew, 0, 0xffff) &&
+    isInteger(value.splash_radius_milli, 0, 0x7fff_ffff) &&
     isInteger(value.unlock_completed_waves, 0, 0xffff_ffff) &&
     Array.isArray(value.levels) &&
     value.levels.length === 3 &&

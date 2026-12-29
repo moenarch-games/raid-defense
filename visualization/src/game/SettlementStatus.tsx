@@ -18,6 +18,9 @@ export function SettlementStatus({ status }: SettlementStatusProps) {
     ["raiders", "raider-count", status.raiders],
     ["cleared", "completed-waves-value", status.completedWaves],
     ["hauling", "hauling-value", status.hauling],
+    ...(status.onDuty > 0
+      ? ([["duty", "duty-value", status.onDuty]] satisfies [string, string, number][])
+      : []),
     ["towers", "tower-count", status.towers],
     ["building", "construction-count", status.constructionSites],
     ["sawmills", "sawmill-count", status.sawmills],
