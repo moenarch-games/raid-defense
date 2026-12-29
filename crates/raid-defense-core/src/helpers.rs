@@ -155,6 +155,7 @@ const fn tower_archetype_code(archetype: TowerArchetype) -> u8 {
         TowerArchetype::Arrow => 0,
         TowerArchetype::Cannon => 1,
         TowerArchetype::Precision => 2,
+        TowerArchetype::Siege => 3,
     }
 }
 
@@ -213,6 +214,8 @@ const fn person_state_code(state: PersonState) -> u8 {
         PersonState::Crafting => 18,
         PersonState::ToAmmunitionPickup => 19,
         PersonState::ToAmmunitionDelivery => 20,
+        PersonState::ToPost => 21,
+        PersonState::AtPost => 22,
     }
 }
 

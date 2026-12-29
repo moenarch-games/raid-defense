@@ -21,7 +21,7 @@ impl GameState {
             }
             if matches!(
                 person.state,
-                PersonState::IdleAtTownHall | PersonState::Sheltered
+                PersonState::IdleAtTownHall | PersonState::Sheltered | PersonState::AtPost
             ) {
                 continue;
             }
@@ -97,7 +97,8 @@ impl GameState {
             };
 
             match person.state {
-                PersonState::IdleAtTownHall | PersonState::Sheltered => {}
+                PersonState::IdleAtTownHall | PersonState::Sheltered | PersonState::AtPost => {}
+                PersonState::ToPost => self.advance_to_post(entity, &mut person, reached),
                 PersonState::ToForest => {
                     let Some(target) = person.target_entity else {
                         self.send_person_home(entity, &mut person, reached);
@@ -354,6 +355,8 @@ impl GameState {
         }
         let start = self.person_cell(entity);
         person.target_entity = None;
+        // The place of a duty is gone, and the duty with it.
+        person.duty = None;
         self.work_ticks.remove(entity_key(entity));
         if person.cargo == 0 || !self.carry_cargo_onward(entity, &mut person, start) {
             self.send_person_home(entity, &mut person, start);
@@ -405,14 +408,18 @@ impl GameState {
             };
             if !matches!(
                 person.state,
-                PersonState::ToTownHall | PersonState::ToShelter
+                PersonState::ToTownHall | PersonState::ToShelter | PersonState::ToPost
             ) {
                 continue;
             }
             let Some(reached) = self.step_person(entity, person) else {
                 continue;
             };
-            self.advance_retreat(entity, &mut person, reached);
+            if person.state == PersonState::ToPost {
+                self.advance_to_post(entity, &mut person, reached);
+            } else {
+                self.advance_retreat(entity, &mut person, reached);
+            }
             self.people.insert(entity_key(entity), person);
         }
     }
@@ -508,6 +515,8 @@ impl GameState {
                     | PersonState::Sheltered
                     | PersonState::ToTownHall
                     | PersonState::ToShelter
+                    | PersonState::ToPost
+                    | PersonState::AtPost
             ) {
                 continue;
             }
@@ -605,7 +614,10 @@ impl GameState {
             ) && person.cargo > 0;
             if matches!(
                 person.state,
-                PersonState::IdleAtTownHall | PersonState::Sheltered
+                PersonState::IdleAtTownHall
+                    | PersonState::Sheltered
+                    | PersonState::ToPost
+                    | PersonState::AtPost
             ) || should_finish_delivery
             {
                 continue;
@@ -727,9 +739,11 @@ impl GameState {
         let goals = match person.state {
             PersonState::IdleAtTownHall
             | PersonState::Sheltered
+            | PersonState::AtPost
             | PersonState::HarvestingForest
             | PersonState::Repairing
             | PersonState::Crafting => return,
+            PersonState::ToPost => self.post_goal_cells(&person, None),
             PersonState::ToTownHall => town_goal_cells(),
             PersonState::ToShelter => person
                 .target_entity

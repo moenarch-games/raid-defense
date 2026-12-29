@@ -23,7 +23,8 @@
     "day_length_ticks": 900,
     "raid_rally_ticks": 50,
     "automatic_raids": true,
-    "pause_economy_during_raids": true
+    "pause_economy_during_raids": true,
+    "raid_spawn_interval_ticks": 10
   },
   "roster": [
     "sawmill",
@@ -168,6 +169,8 @@
       },
       "targeting": "nearest",
       "ammunition_capacity": 0,
+      "crew": 0,
+      "splash_radius_milli": 0,
       "unlock_completed_waves": 0,
       "levels": [
         {
@@ -202,6 +205,8 @@
       },
       "targeting": "nearest",
       "ammunition_capacity": 0,
+      "crew": 0,
+      "splash_radius_milli": 0,
       "unlock_completed_waves": 0,
       "levels": [
         {
@@ -236,6 +241,8 @@
       },
       "targeting": "heaviest_armor",
       "ammunition_capacity": 12,
+      "crew": 0,
+      "splash_radius_milli": 0,
       "unlock_completed_waves": 0,
       "levels": [
         {
@@ -257,6 +264,42 @@
           "range_milli": 6000,
           "cooldown_ticks": 12,
           "projectile_speed_milli": 1600,
+          "upgrade_cost": null
+        }
+      ]
+    },
+    "siege": {
+      "build_cost": 90,
+      "effectiveness": {
+        "light_percent": 100,
+        "armored_percent": 100,
+        "heavy_percent": 30
+      },
+      "targeting": "nearest",
+      "ammunition_capacity": 0,
+      "crew": 2,
+      "splash_radius_milli": 2200,
+      "unlock_completed_waves": 0,
+      "levels": [
+        {
+          "damage": 60,
+          "range_milli": 5000,
+          "cooldown_ticks": 15,
+          "projectile_speed_milli": 450,
+          "upgrade_cost": 60
+        },
+        {
+          "damage": 80,
+          "range_milli": 5400,
+          "cooldown_ticks": 14,
+          "projectile_speed_milli": 500,
+          "upgrade_cost": 80
+        },
+        {
+          "damage": 110,
+          "range_milli": 5800,
+          "cooldown_ticks": 13,
+          "projectile_speed_milli": 550,
           "upgrade_cost": null
         }
       ]

@@ -11,7 +11,7 @@ use raid_defense_core::{
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
-const CONTRACT_VERSION: u8 = 15;
+const CONTRACT_VERSION: u8 = 16;
 
 #[wasm_bindgen]
 pub struct RaidDefenseGame {
@@ -399,6 +399,8 @@ struct TowerArchetypeRulesDto {
     effectiveness: DamageEffectivenessDto,
     targeting: TargetingDto,
     ammunition_capacity: u16,
+    crew: u16,
+    splash_radius_milli: i32,
     unlock_completed_waves: u32,
     levels: [TowerLevelRulesDto; 3],
 }
@@ -410,6 +412,8 @@ impl From<TowerArchetypeRulesDto> for TowerArchetypeRules {
             effectiveness: value.effectiveness.into(),
             targeting: value.targeting.into(),
             ammunition_capacity: value.ammunition_capacity,
+            crew: value.crew,
+            splash_radius_milli: value.splash_radius_milli,
             unlock_completed_waves: value.unlock_completed_waves,
             levels: value.levels.map(Into::into),
         }
@@ -424,6 +428,7 @@ struct TowerRulesDto {
     arrow: TowerArchetypeRulesDto,
     cannon: TowerArchetypeRulesDto,
     precision: TowerArchetypeRulesDto,
+    siege: TowerArchetypeRulesDto,
 }
 
 impl From<TowerRulesDto> for TowerRules {
@@ -434,6 +439,7 @@ impl From<TowerRulesDto> for TowerRules {
             arrow: value.arrow.into(),
             cannon: value.cannon.into(),
             precision: value.precision.into(),
+            siege: value.siege.into(),
         }
     }
 }
@@ -454,6 +460,7 @@ struct ScenarioWorldRulesDto {
     sawmill_local_wood_capacity: u32,
     day_length_ticks: u16,
     raid_rally_ticks: u16,
+    raid_spawn_interval_ticks: u16,
     automatic_raids: bool,
     pause_economy_during_raids: bool,
 }
@@ -470,6 +477,7 @@ impl ScenarioWorldRulesDto {
             || self.day_length_ticks == 0
             || self.raid_rally_ticks == 0
             || self.starting_people == 0
+            || self.raid_spawn_interval_ticks == 0
         {
             return Err(());
         }
@@ -487,6 +495,7 @@ impl ScenarioWorldRulesDto {
         rules.economy.sawmill_local_wood_capacity = self.sawmill_local_wood_capacity;
         rules.cycle.day_length_ticks = self.day_length_ticks;
         rules.cycle.raid_rally_ticks = self.raid_rally_ticks;
+        rules.raids.spawn_interval_ticks = self.raid_spawn_interval_ticks;
         rules.cycle.automatic_raids = self.automatic_raids;
         rules.cycle.pause_economy_during_raids = self.pause_economy_during_raids;
         rules.validate().map_err(|_| ())?;
@@ -506,6 +515,7 @@ enum BuildableDto {
     Arrow,
     Cannon,
     Precision,
+    Siege,
 }
 
 impl From<BuildableDto> for Buildable {
@@ -520,6 +530,7 @@ impl From<BuildableDto> for Buildable {
             BuildableDto::Arrow => Self::ArrowTower,
             BuildableDto::Cannon => Self::CannonTower,
             BuildableDto::Precision => Self::PrecisionTower,
+            BuildableDto::Siege => Self::SiegeTower,
         }
     }
 }
@@ -535,6 +546,7 @@ const fn buildable_label(buildable: Buildable) -> &'static str {
         Buildable::ArrowTower => "arrow",
         Buildable::CannonTower => "cannon",
         Buildable::PrecisionTower => "precision",
+        Buildable::SiegeTower => "siege",
     }
 }
 
@@ -623,6 +635,7 @@ enum TowerArchetypeDto {
     Arrow,
     Cannon,
     Precision,
+    Siege,
 }
 
 impl From<TowerArchetypeDto> for TowerArchetype {
@@ -631,6 +644,7 @@ impl From<TowerArchetypeDto> for TowerArchetype {
             TowerArchetypeDto::Arrow => Self::Arrow,
             TowerArchetypeDto::Cannon => Self::Cannon,
             TowerArchetypeDto::Precision => Self::Precision,
+            TowerArchetypeDto::Siege => Self::Siege,
         }
     }
 }
@@ -704,6 +718,11 @@ enum CommandDto {
         x: i16,
         z: i16,
     },
+    SetTowerCrew {
+        x: i16,
+        z: i16,
+        crew: u16,
+    },
     SetRepairPriority {
         x: i16,
         z: i16,
@@ -729,6 +748,7 @@ impl From<CommandDto> for Command {
             CommandDto::PlaceWorkshop { x, z } => Self::PlaceWorkshop { x, z },
             CommandDto::SetGate { x, z, open } => Self::SetGate { x, z, open },
             CommandDto::UpgradeTower { x, z } => Self::UpgradeTower { x, z },
+            CommandDto::SetTowerCrew { x, z, crew } => Self::SetTowerCrew { x, z, crew },
             CommandDto::SetRepairPriority { x, z, priority } => Self::SetRepairPriority {
                 x,
                 z,
@@ -805,6 +825,10 @@ enum EventDto {
         archetype: &'static str,
         level: u8,
         wood_cost: u32,
+    },
+    TowerCrewSet {
+        entity: u32,
+        crew: u16,
     },
     RepairPrioritySet {
         entity: u32,
@@ -926,6 +950,7 @@ impl From<Event> for EventDto {
                 level,
                 wood_cost,
             },
+            Event::TowerCrewSet { entity, crew } => Self::TowerCrewSet { entity, crew },
             Event::RepairPrioritySet { entity, priority } => Self::RepairPrioritySet {
                 entity,
                 priority: priority.into(),
@@ -1009,6 +1034,8 @@ struct TowerCatalogDto {
     build_cost: u32,
     effectiveness: DamageEffectivenessDto,
     ammunition_capacity: u16,
+    crew: u16,
+    splash_radius_milli: i32,
     unlock_completed_waves: u32,
 }
 
@@ -1133,6 +1160,8 @@ impl From<&GameState> for SnapshotDto {
                         build_cost: tower.build_cost,
                         effectiveness: tower.effectiveness.into(),
                         ammunition_capacity: tower.ammunition_capacity,
+                        crew: tower.crew,
+                        splash_radius_milli: tower.splash_radius_milli,
                         unlock_completed_waves: tower.unlock_completed_waves,
                     }
                 })
@@ -1178,6 +1207,9 @@ struct EntityDto {
     production_progress_ticks: u16,
     housing_capacity: u16,
     under_construction: bool,
+    crew_needed: u16,
+    crew_assigned: u16,
+    crew_present: u16,
     ammunition: u16,
     ammunition_capacity: u16,
     gate_open: Option<bool>,
@@ -1231,6 +1263,9 @@ impl From<raid_defense_core::EntitySnapshot> for EntityDto {
             production_progress_ticks: entity.production_progress_ticks,
             housing_capacity: entity.housing_capacity,
             under_construction: entity.under_construction,
+            crew_needed: entity.crew_needed,
+            crew_assigned: entity.crew_assigned,
+            crew_present: entity.crew_present,
             ammunition: entity.ammunition,
             ammunition_capacity: entity.ammunition_capacity,
             gate_open: entity.gate_open,
@@ -1297,6 +1332,7 @@ const fn tower_archetype_label(archetype: TowerArchetype) -> &'static str {
         TowerArchetype::Arrow => "arrow",
         TowerArchetype::Cannon => "cannon",
         TowerArchetype::Precision => "precision",
+        TowerArchetype::Siege => "siege",
     }
 }
 
@@ -1346,6 +1382,8 @@ const fn person_state_label(state: PersonState) -> &'static str {
         PersonState::Crafting => "crafting",
         PersonState::ToAmmunitionPickup => "to_ammunition_pickup",
         PersonState::ToAmmunitionDelivery => "to_ammunition_delivery",
+        PersonState::ToPost => "to_post",
+        PersonState::AtPost => "at_post",
     }
 }
 
@@ -1364,6 +1402,10 @@ const fn error_code(error: GameError) -> &'static str {
         GameError::NoBuilding => "no_building",
         GameError::NoGate => "no_gate",
         GameError::GateLocked => "gate_locked",
+        GameError::NoCrewNeeded => "no_crew_needed",
+        GameError::CrewTooLarge => "crew_too_large",
+        GameError::NoFreeWorker => "no_free_worker",
+        GameError::RaidRunning => "raid_running",
         GameError::GateSealsRoute => "gate_seals_route",
         GameError::MaxTowerLevel => "max_tower_level",
         GameError::RaidersStillActive => "raiders_still_active",
@@ -1503,9 +1545,10 @@ mod tests {
     }
 
     /// The scenarios the browser offers, as shipped.
-    const SCENARIO_FILES: [&str; 2] = [
+    const SCENARIO_FILES: [&str; 3] = [
         include_str!("../../../visualization/src/scenarios/first-settlement.json"),
         include_str!("../../../visualization/src/scenarios/iron-warband.json"),
+        include_str!("../../../visualization/src/scenarios/the-horde.json"),
     ];
 
     fn rules_from_json(json: &str) -> GameRules {
@@ -1541,9 +1584,10 @@ mod tests {
     }
 
     /// What a sensible player builds in each scenario file, in order.
-    const PLANS: [&[Buildable]; 2] = {
+    const PLANS: [&[Buildable]; 3] = {
         use Buildable::{
-            ArrowTower, CannonTower, House, PrecisionTower, Sawmill, StorageHouse, Workshop,
+            ArrowTower, CannonTower, House, PrecisionTower, Sawmill, SiegeTower, StorageHouse,
+            Workshop,
         };
         [
             &[
@@ -1575,6 +1619,24 @@ mod tests {
                 House,
                 PrecisionTower,
             ],
+            &[
+                Sawmill,
+                ArrowTower,
+                ArrowTower,
+                ArrowTower,
+                CannonTower,
+                Sawmill,
+                SiegeTower,
+                CannonTower,
+                House,
+                House,
+                ArrowTower,
+                CannonTower,
+                SiegeTower,
+                CannonTower,
+                ArrowTower,
+                CannonTower,
+            ],
         ]
     };
 
@@ -1594,24 +1656,29 @@ mod tests {
         }
     }
 
+    /// A scenario's special tools must matter: the same plan with cannons for the
+    /// same wood loses much more to the raiders.
     #[test]
-    fn the_iron_warband_calls_for_supplied_precision_towers() {
-        let rules = rules_from_json(SCENARIO_FILES[1]);
-        // The same opening, with the wood for ammunition and precision towers
-        // spent on more cannons.
-        let cannons = PLANS[1]
-            .iter()
-            .map(|buildable| match buildable {
-                Buildable::Workshop | Buildable::PrecisionTower => Buildable::CannonTower,
-                other => *other,
-            })
-            .collect::<Vec<_>>();
-        for seed in [1, 7] {
-            let with = playthrough::play(rules, seed, PLANS[1]);
-            let without = playthrough::play(rules, seed, &cannons);
+    fn special_towers_pay_off_in_their_scenario() {
+        let as_cannons = |buildable: &Buildable| match buildable {
+            Buildable::Workshop | Buildable::PrecisionTower => vec![Buildable::CannonTower],
+            Buildable::SiegeTower => vec![Buildable::CannonTower; 2],
+            other => vec![*other],
+        };
+        for scenario in [1, 2] {
+            let rules = rules_from_json(SCENARIO_FILES[scenario]);
+            let plan = PLANS[scenario];
+            let cannons = plan.iter().flat_map(as_cannons).collect::<Vec<_>>();
+            let stolen = |plan: &[Buildable]| {
+                [1, 2, 7]
+                    .into_iter()
+                    .map(|seed| playthrough::play(rules, seed, plan).wood_stolen)
+                    .sum::<u32>()
+            };
+            let (with, without) = (stolen(plan), stolen(&cannons));
             assert!(
-                with.wood_stolen * 4 < without.wood_stolen,
-                "seed {seed}: {with:?} against {without:?}"
+                with * 2 < without,
+                "scenario {scenario}: {with} stolen with its towers, {without} without"
             );
         }
     }

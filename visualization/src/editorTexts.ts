@@ -28,6 +28,7 @@ const en = {
     ammunition: "Magazine (0: needs no ammunition)",
     buildCost: "Build cost",
     cooldown: "Cooldown ticks",
+    crew: "Crew (0: needs none)",
     damage: "Damage",
     description: "Price and strength of this tower at each level.",
     finalLevel: "Final level",
@@ -40,6 +41,7 @@ const en = {
     rules: "Tower rules",
     rulesDescription:
       "Shared tower durability and the active level count are part of the scenario.",
+    splash: "Blast radius (milli, 0: one target)",
     unlock: "Unlocks after waves",
     upgradeCost: "Upgrade cost",
   },
@@ -125,6 +127,10 @@ const en = {
       label: "Sawmill output",
       text: "Wood produced by one completed forestry work cycle.",
     },
+    spawnInterval: {
+      label: "Time between raiders (ticks)",
+      text: "Small values bring raiders in packed groups.",
+    },
     start: {
       label: "Starting resources and forest",
       text: "Set the actual starting reserve and seeded forest quantities used by the simulation.",
@@ -168,6 +174,7 @@ const de: typeof en = {
     ammunition: "Magazin (0: braucht keine Munition)",
     buildCost: "Baukosten",
     cooldown: "Nachladezeit (Ticks)",
+    crew: "Mannschaft (0: braucht keine)",
     damage: "Schaden",
     description: "Preis und Stärke dieses Turms auf jeder Stufe.",
     finalLevel: "Letzte Stufe",
@@ -179,6 +186,7 @@ const de: typeof en = {
     range: "Reichweite (Tausendstel Feld)",
     rules: "Regeln für Türme",
     rulesDescription: "Haltbarkeit und Zahl der Stufen gelten für alle Türme des Szenarios.",
+    splash: "Wirkungskreis (Tausendstel Feld, 0: ein Ziel)",
     unlock: "Verfügbar nach Wellen",
     upgradeCost: "Ausbaukosten",
   },
@@ -263,6 +271,10 @@ const de: typeof en = {
     sawmillOutput: {
       label: "Ladung",
       text: "Holz, das ein Arbeitsgang im Wald bringt.",
+    },
+    spawnInterval: {
+      label: "Abstand zwischen Plünderern (Ticks)",
+      text: "Kleine Werte bringen Plünderer in dichten Gruppen.",
     },
     start: {
       label: "Vorrat und Wald zu Beginn",

@@ -124,7 +124,9 @@ impl GameState {
             | PersonState::ToStorage
             | PersonState::ToTownHall
             | PersonState::ToShelter
-            | PersonState::Sheltered => return None,
+            | PersonState::Sheltered
+            | PersonState::ToPost
+            | PersonState::AtPost => return None,
         };
         Some((kind, person.target_entity?, amount))
     }

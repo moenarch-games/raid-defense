@@ -57,6 +57,9 @@ impl GameState {
             if rules.ammunition_capacity > 0 && self.ammunition_stock(tower).stored == 0 {
                 continue;
             }
+            if !self.is_crewed(tower, rules.crew) {
+                continue;
+            }
             let index = raider_index.get_or_insert_with(|| self.raider_cell_index());
             let Some(target) =
                 self.target_for_tower_in(tower, attack.range_milli, rules.targeting, index)
@@ -95,6 +98,8 @@ impl GameState {
         ids.sort_unstable();
         let mut killed = Vec::new();
         let mut despawn = Vec::new();
+        // Raiders stand still while projectiles move, so one index serves all.
+        let mut raider_index = None;
 
         for entity in ids {
             let Some(projectile) = self.projectiles.get(entity_key(entity)).copied() else {
@@ -125,12 +130,19 @@ impl GameState {
             let speed = i64::from(projectile.speed_milli);
 
             if distance_sq <= speed * speed {
-                let target_died =
-                    self.hit_raider(projectile.target, projectile.damage, projectile.archetype);
                 report.impacts = report.impacts.saturating_add(1);
                 despawn.push(entity);
-                if target_died {
-                    killed.push(projectile.target);
+                let radius = self.rules.tower(projectile.archetype).splash_radius_milli;
+                let victims = if radius > 0 {
+                    let index = raider_index.get_or_insert_with(|| self.raider_cell_index());
+                    self.raiders_within(target_position, radius, index)
+                } else {
+                    vec![projectile.target]
+                };
+                for raider in victims {
+                    if self.hit_raider(raider, projectile.damage, projectile.archetype) {
+                        killed.push(raider);
+                    }
                 }
                 continue;
             }
@@ -157,6 +169,39 @@ impl GameState {
         killed.sort_unstable();
         killed.dedup();
         killed
+    }
+
+    /// Live raiders within `radius` of a point, in ascending entity order,
+    /// examining only the cells the circle overlaps.
+    fn raiders_within(
+        &self,
+        center: Transform,
+        radius: i32,
+        index: &RaiderCellIndex,
+    ) -> Vec<EntityId> {
+        let radius = i64::from(radius);
+        let (x, z) = (i64::from(center.x_milli), i64::from(center.z_milli));
+        let mut found = Vec::new();
+        for cell_z in grid_axis_cell(z - radius, GRID_HEIGHT - 1)
+            ..=grid_axis_cell(z + radius, GRID_HEIGHT - 1)
+        {
+            for cell_x in grid_axis_cell(x - radius, GRID_WIDTH - 1)
+                ..=grid_axis_cell(x + radius, GRID_WIDTH - 1)
+            {
+                for &raider in index.cell(cell_x, cell_z) {
+                    let Some(position) = self.transforms.get(entity_key(raider)) else {
+                        continue;
+                    };
+                    let dx = i64::from(position.x_milli) - x;
+                    let dz = i64::from(position.z_milli) - z;
+                    if dx * dx + dz * dz <= radius * radius {
+                        found.push(raider);
+                    }
+                }
+            }
+        }
+        found.sort_unstable();
+        found
     }
 
     /// Apply one hit, scaled by how well the tower copes with the raider's
@@ -519,6 +564,7 @@ impl GameState {
             Person {
                 state: PersonState::IdleAtTownHall,
                 target_entity: None,
+                duty: None,
                 cargo_kind: CargoKind::Wood,
                 cargo: 0,
                 cargo_capacity: self.rules.population.carry_capacity,

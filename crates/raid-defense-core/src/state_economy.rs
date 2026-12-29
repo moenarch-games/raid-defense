@@ -210,6 +210,9 @@ impl GameState {
                 self.check_set_gate(Cell::new(x, z), open).map(|_| ())
             }
             Command::UpgradeTower { x, z } => self.check_upgrade_tower(Cell::new(x, z)).map(|_| ()),
+            Command::SetTowerCrew { x, z, crew } => {
+                self.check_set_tower_crew(Cell::new(x, z), crew).map(|_| ())
+            }
             Command::SetRepairPriority { x, z, .. } => {
                 self.check_set_repair_priority(Cell::new(x, z)).map(|_| ())
             }

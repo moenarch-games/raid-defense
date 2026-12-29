@@ -88,7 +88,9 @@ impl GameRules {
         let mut tower_index = 0_usize;
         while tower_index < TowerArchetype::ALL.len() {
             let tower = self.tower(TowerArchetype::ALL[tower_index]);
-            if has_negative_active_range(tower, self.towers.max_level) {
+            if has_negative_active_range(tower, self.towers.max_level)
+                || tower.splash_radius_milli < 0
+            {
                 return Err(RulesError::NegativeTowerRange);
             }
             if has_zero_effectiveness(tower) {
@@ -176,6 +178,7 @@ impl GameRules {
             TowerArchetype::Arrow => self.towers.arrow,
             TowerArchetype::Cannon => self.towers.cannon,
             TowerArchetype::Precision => self.towers.precision,
+            TowerArchetype::Siege => self.towers.siege,
         }
     }
 
@@ -275,6 +278,7 @@ impl GameRules {
         feed_tower(&mut hash, self.towers.arrow);
         feed_tower(&mut hash, self.towers.cannon);
         feed_tower(&mut hash, self.towers.precision);
+        feed_tower(&mut hash, self.towers.siege);
 
         feed_u16(&mut hash, self.repairs.health_per_wood);
         feed_u16(&mut hash, self.repairs.ticks_per_wood);
@@ -397,10 +401,11 @@ pub enum Buildable {
     ArrowTower,
     CannonTower,
     PrecisionTower,
+    SiegeTower,
 }
 
 impl Buildable {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Sawmill,
         Self::StorageHouse,
         Self::House,
@@ -410,6 +415,7 @@ impl Buildable {
         Self::ArrowTower,
         Self::CannonTower,
         Self::PrecisionTower,
+        Self::SiegeTower,
     ];
 
     #[must_use]
@@ -418,6 +424,7 @@ impl Buildable {
             TowerArchetype::Arrow => Self::ArrowTower,
             TowerArchetype::Cannon => Self::CannonTower,
             TowerArchetype::Precision => Self::PrecisionTower,
+            TowerArchetype::Siege => Self::SiegeTower,
         }
     }
 }
@@ -490,6 +497,7 @@ pub struct TowerRules {
     pub arrow: TowerArchetypeRules,
     pub cannon: TowerArchetypeRules,
     pub precision: TowerArchetypeRules,
+    pub siege: TowerArchetypeRules,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -550,6 +558,11 @@ pub struct TowerArchetypeRules {
     pub targeting: Targeting,
     /// Shots the tower can hold. Zero means that it needs no ammunition.
     pub ammunition_capacity: u16,
+    /// Workers who have to be inside before the tower fires.
+    pub crew: u16,
+    /// Radius around the impact in which every raider is hit. Zero hits only
+    /// the target.
+    pub splash_radius_milli: i32,
     /// Completed waves before the tower can be built.
     pub unlock_completed_waves: u32,
     pub levels: [TowerLevelRules; 3],
@@ -970,6 +983,8 @@ fn feed_tower(hash: &mut u64, tower: TowerArchetypeRules) {
         },
     );
     feed_u16(hash, tower.ammunition_capacity);
+    feed_u16(hash, tower.crew);
+    feed_i32(hash, tower.splash_radius_milli);
     feed_u64(hash, u64::from(tower.unlock_completed_waves));
     for level in tower.levels {
         feed_u16(hash, level.damage);

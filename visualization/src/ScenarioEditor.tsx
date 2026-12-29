@@ -222,6 +222,17 @@ function TowerEditor({
           onChange={(ammunition_capacity) => onChange({ ...value, ammunition_capacity })}
         />
         <NumberField
+          label={t("editor.tower.crew")}
+          value={value.crew}
+          onChange={(crew) => onChange({ ...value, crew })}
+        />
+        <NumberField
+          label={t("editor.tower.splash")}
+          value={value.splash_radius_milli}
+          max={0x7fff_ffff}
+          onChange={(splash_radius_milli) => onChange({ ...value, splash_radius_milli })}
+        />
+        <NumberField
           label={t("editor.tower.unlock")}
           value={value.unlock_completed_waves}
           onChange={(unlock_completed_waves) => onChange({ ...value, unlock_completed_waves })}

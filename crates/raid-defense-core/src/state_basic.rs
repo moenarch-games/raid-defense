@@ -228,6 +228,7 @@ impl GameState {
             Command::PlaceWorkshop { x, z } => self.place_workshop(Cell::new(x, z)),
             Command::SetGate { x, z, open } => self.set_gate(Cell::new(x, z), open),
             Command::UpgradeTower { x, z } => self.upgrade_tower(Cell::new(x, z)),
+            Command::SetTowerCrew { x, z, crew } => self.set_tower_crew(Cell::new(x, z), crew),
             Command::SetRepairPriority { x, z, priority } => {
                 self.set_repair_priority(Cell::new(x, z), priority)
             }
@@ -407,6 +408,13 @@ impl GameState {
                     feed_u64(&mut hash, u64::from(target));
                 } else {
                     feed_byte(&mut hash, 0);
+                }
+                match person.duty {
+                    None => feed_byte(&mut hash, 0),
+                    Some(Duty::Crew(tower)) => {
+                        feed_byte(&mut hash, 1);
+                        feed_u64(&mut hash, u64::from(tower));
+                    }
                 }
                 feed_byte(&mut hash, cargo_kind_code(person.cargo_kind));
                 feed_u16(&mut hash, person.cargo);

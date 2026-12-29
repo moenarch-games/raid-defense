@@ -42,6 +42,7 @@ fn command(buildable: Buildable, cell: Cell) -> Command {
         Buildable::ArrowTower => tower(TowerArchetype::Arrow),
         Buildable::CannonTower => tower(TowerArchetype::Cannon),
         Buildable::PrecisionTower => tower(TowerArchetype::Precision),
+        Buildable::SiegeTower => tower(TowerArchetype::Siege),
     }
 }
 
@@ -56,6 +57,7 @@ fn cost(rules: &GameRules, buildable: Buildable) -> u32 {
         Buildable::ArrowTower => rules.towers.arrow.build_cost,
         Buildable::CannonTower => rules.towers.cannon.build_cost,
         Buildable::PrecisionTower => rules.towers.precision.build_cost,
+        Buildable::SiegeTower => rules.towers.siege.build_cost,
     }
 }
 
@@ -82,7 +84,10 @@ fn best_cell(state: &GameState, buildable: Buildable) -> Option<Cell> {
                 near.sort_unstable();
                 near.iter().take(3).sum::<i32>() * 2 + from_town
             }
-            Buildable::ArrowTower | Buildable::CannonTower | Buildable::PrecisionTower => {
+            Buildable::ArrowTower
+            | Buildable::CannonTower
+            | Buildable::PrecisionTower
+            | Buildable::SiegeTower => {
                 let crowding = towers
                     .iter()
                     .map(|tower| (6 - distance(*cell, tower.cell)).max(0))
@@ -98,28 +103,46 @@ fn best_cell(state: &GameState, buildable: Buildable) -> Option<Cell> {
         .find(|cell| state.validate_command(command(buildable, *cell)).is_ok())
 }
 
+/// Give every tower that needs a crew one, as soon as enough people are free.
+fn staff_siege_towers(state: &mut GameState) {
+    for tower in entities(state, EntityKind::Tower) {
+        if tower.tower_level > 0 && tower.crew_assigned < tower.crew_needed {
+            let order = Command::SetTowerCrew {
+                x: tower.cell.x,
+                z: tower.cell.z,
+                crew: tower.crew_needed,
+            };
+            // Not enough free people yet is an ordinary answer here.
+            let _ = state.apply(order);
+        }
+    }
+}
+
 /// Play one game. Each entry of `plan` is built as soon as it can be paid;
 /// after that, spare wood goes into tower upgrades.
 pub(crate) fn play(rules: GameRules, seed: u64, plan: &[Buildable]) -> Outcome {
     let mut state = GameState::with_rules(seed, rules);
     let waves = u32::from(rules.raids.wave_plan.wave_count);
     let mut wood_stolen = 0;
-    let mut plan = plan.iter().copied().peekable();
+    let mut plan = plan.iter().copied().collect::<Vec<_>>();
     while state.completed_waves() < waves && state.town_health() > 0 {
         assert!(state.tick() < 200_000, "the game must end");
         // Deciding every few ticks is plenty and keeps the test quick.
         if state.tick() % 10 == 0 {
-            if let Some(next) = plan.peek().copied() {
-                let locked = next == Buildable::House && !state.houses_unlocked();
-                if locked {
-                    plan.next();
-                } else if state.wood() >= cost(&rules, next)
+            staff_siege_towers(&mut state);
+            // Locked buildings keep their place in the plan until they unlock.
+            let next = plan
+                .iter()
+                .position(|next| *next != Buildable::House || state.houses_unlocked());
+            if let Some(index) = next {
+                let next = plan[index];
+                if state.wood() >= cost(&rules, next)
                     && let Some(cell) = best_cell(&state, next)
                 {
                     state
                         .apply(command(next, cell))
                         .expect("a validated command must be accepted");
-                    plan.next();
+                    plan.remove(index);
                 }
             } else if let Some(tower) = entities(&state, EntityKind::Tower)
                 .into_iter()

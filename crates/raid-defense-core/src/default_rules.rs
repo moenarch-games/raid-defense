@@ -77,6 +77,8 @@ pub const STANDARD_RULES: GameRules = GameRules {
             },
             targeting: Targeting::Nearest,
             ammunition_capacity: 0,
+            crew: 0,
+            splash_radius_milli: 0,
             unlock_completed_waves: 0,
             levels: [
                 TowerLevelRules {
@@ -111,6 +113,8 @@ pub const STANDARD_RULES: GameRules = GameRules {
             },
             targeting: Targeting::Nearest,
             ammunition_capacity: 0,
+            crew: 0,
+            splash_radius_milli: 0,
             unlock_completed_waves: 0,
             levels: [
                 TowerLevelRules {
@@ -145,6 +149,8 @@ pub const STANDARD_RULES: GameRules = GameRules {
             },
             targeting: Targeting::HeaviestArmor,
             ammunition_capacity: 12,
+            crew: 0,
+            splash_radius_milli: 0,
             unlock_completed_waves: 0,
             levels: [
                 TowerLevelRules {
@@ -166,6 +172,42 @@ pub const STANDARD_RULES: GameRules = GameRules {
                     range_milli: 6_000,
                     cooldown_ticks: 12,
                     projectile_speed_milli: 1_600,
+                    upgrade_cost: None,
+                },
+            ],
+        },
+        siege: TowerArchetypeRules {
+            build_cost: 90,
+            effectiveness: DamageEffectiveness {
+                light_percent: 100,
+                armored_percent: 100,
+                heavy_percent: 30,
+            },
+            targeting: Targeting::Nearest,
+            ammunition_capacity: 0,
+            crew: 2,
+            splash_radius_milli: 2_200,
+            unlock_completed_waves: 0,
+            levels: [
+                TowerLevelRules {
+                    damage: 60,
+                    range_milli: 5_000,
+                    cooldown_ticks: 15,
+                    projectile_speed_milli: 450,
+                    upgrade_cost: Some(60),
+                },
+                TowerLevelRules {
+                    damage: 80,
+                    range_milli: 5_400,
+                    cooldown_ticks: 14,
+                    projectile_speed_milli: 500,
+                    upgrade_cost: Some(80),
+                },
+                TowerLevelRules {
+                    damage: 110,
+                    range_milli: 5_800,
+                    cooldown_ticks: 13,
+                    projectile_speed_milli: 550,
                     upgrade_cost: None,
                 },
             ],

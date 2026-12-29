@@ -257,6 +257,13 @@ export function ScenarioWorldEditor({ scenario, onChange }: ScenarioWorldEditorP
             onChange={(value) => update("raid_rally_ticks", value)}
             testId="scenario-raid-rally-ticks"
           />
+          <NumberField
+            name="spawnInterval"
+            value={world.raid_spawn_interval_ticks}
+            min={1}
+            onChange={(value) => update("raid_spawn_interval_ticks", value)}
+            testId="scenario-raid-spawn-interval"
+          />
         </div>
         <div className="world-toggle-grid">
           <ToggleField
