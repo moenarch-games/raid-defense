@@ -23,9 +23,9 @@ fn rules(archetype: RaiderArchetype, count: u16) -> GameRules {
     rules.economy.starting_wood = 500;
     rules.roster = Roster::of(&Buildable::ALL);
     rules.raids.wave_plan.wave_count = 2;
-    for wave in 0..2 {
-        rules.raids.wave_plan.waves[wave].group_count = 1;
-        rules.raids.wave_plan.waves[wave].groups[0] = WaveGroupRules { archetype, count };
+    for wave in &mut rules.raids.wave_plan.waves[..2] {
+        wave.group_count = 1;
+        wave.groups[0] = WaveGroupRules { archetype, count };
     }
     rules
 }
