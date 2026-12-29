@@ -47,7 +47,7 @@
 - Economic buildings participate in grid occupancy and path shaping just like defensive buildings.
 - A raider damages a Storage House while looting it (`raids.loot_damage_percent`); the Town Hall only suffers from raiders who find nothing to steal. A building at zero health is removed, and its stored wood stays on the ground as loot.
 - Damaged surviving buildings are repaired by workers who carry real wood and spend work time on each one (`RepairRules`). There is no passive healing, and a destroyed building is never repaired. The player sets the order per building with `SetRepairPriority`.
-- Idle people choose work in one place: the job board in `state_jobs.rs`, in `JOB_ORDER`. A new kind of work posts its open amount there and reports its claim; it does not get its own scheduler.
+- Idle people choose work in one place: the job board in `state_jobs.rs`, in `JOB_ORDER`. A new kind of work posts its open amount there and reports its claim; it does not get its own scheduler. Among equally busy forests, a worker takes the one with the shortest whole trip, including the way to a sawmill.
 - Ammunition is real cargo. Workers bring wood to a Workshop, turn it into ammunition there, and carry it to the magazine of one tower at a time; each shot uses one. There is no shared pool, and towers with `ammunition_capacity` 0 need none. Every step conserves ammunition exactly.
 - A duty (`Person::duty`) takes an existing worker out of the ordinary economy until the player ends it. Crew members walk to their tower, stay inside day and night, and count only once they are there; a tower with `crew` above 0 does not fire without all of them. There is no separate soldier population.
 - The scenario roster (`GameRules::roster`) decides what can be built. The core rejects everything else; the browser only hides it.
@@ -101,6 +101,9 @@
 
 - Building placement happens on the authoritative grid.
 - Buildings may shape routes but must not remove all valid routes from any active spawn or moving raider to the Town Hall.
+- Frontier regions lie beyond the 21×21 home map and exist only in scenarios that list them (`FrontierRules`). A region is unknown, discovered, claimed or lost. A worker with an `Explore` duty reveals it; only a finished outpost, supplied by workers, claims it. Ask `cell_is_secured` or `is_active` before letting anything in a region work.
+- When an outpost is destroyed, everything built in its region keeps its place, health and stock but stands idle, and people drop their work there at once. A new outpost restores it; the region does not have to be explored again. Raiders keep using the outer gates.
+- Raid gates come from `raid_entrances`, never from fixed edge cells. The storage grid has room for the largest world; cells a scenario does not have are blocked in `Terrain`.
 - Roads (`BuildingKind::Road`) speed up workers and raiders alike and block nobody. Routes minimize travel time, not steps; the speed ratio comes from `GameRules`. A building may replace a road.
 - Gates are built like towers and start open. The player moves them by day and during the rally; from the first scheduled raider until the raid is over they are frozen, including gaps without live raiders. Nothing moves a gate automatically. Closing one is rejected when it would leave an entrance, an active raider, or required worker logistics without a way.
 - Which cells block and which are roads is decided once per building change in the retained `Terrain`. Ask it instead of scanning buildings.

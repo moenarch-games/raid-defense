@@ -210,6 +210,8 @@ impl GameState {
                 self.check_set_gate(Cell::new(x, z), open).map(|_| ())
             }
             Command::UpgradeTower { x, z } => self.check_upgrade_tower(Cell::new(x, z)).map(|_| ()),
+            Command::ExploreRegion { region } => self.check_explore_region(region).map(|_| ()),
+            Command::PlaceOutpost { x, z } => self.check_place_outpost(Cell::new(x, z)).map(|_| ()),
             Command::SetTowerCrew { x, z, crew } => {
                 self.check_set_tower_crew(Cell::new(x, z), crew).map(|_| ())
             }
@@ -279,9 +281,10 @@ impl GameState {
         if self.town_health() == 0 {
             return Err(GameError::GameOver);
         }
-        if !in_bounds(cell) {
+        if !self.cell_exists(cell) {
             return Err(GameError::OutOfBounds);
         }
+        self.require_secured(cell)?;
         let entity = self.tower_entity_at(cell).ok_or(GameError::NoTower)?;
         let tower = self
             .towers
@@ -313,10 +316,10 @@ impl GameState {
         if self.town_health() == 0 {
             return Err(GameError::GameOver);
         }
-        if !in_bounds(cell) {
+        if !self.cell_exists(cell) {
             return Err(GameError::OutOfBounds);
         }
-        if is_town_cell(cell) || Edge::ALL.into_iter().any(|edge| edge.spawn_cell() == cell) {
+        if is_town_cell(cell) || self.is_entrance_cell(cell) {
             return Err(GameError::ProtectedCell);
         }
         Ok(())
@@ -325,6 +328,23 @@ impl GameState {
     /// Whether a building may stand on `cell`. It may replace a road.
     pub(super) fn validate_build_cell(&self, cell: Cell) -> Result<(), GameError> {
         self.validate_open_cell(cell)?;
+        self.require_secured(cell)?;
+        self.validate_free_cell(cell)
+    }
+
+    /// Whether the settlement may use the land at `cell`.
+    pub(super) fn require_secured(&self, cell: Cell) -> Result<(), GameError> {
+        match self
+            .region_at(cell)
+            .map(|region| self.regions[region].status)
+        {
+            None | Some(RegionStatus::Claimed) => Ok(()),
+            Some(RegionStatus::Unknown) => Err(GameError::RegionUnknown),
+            Some(RegionStatus::Discovered | RegionStatus::Lost) => Err(GameError::RegionNotSecured),
+        }
+    }
+
+    pub(super) fn validate_free_cell(&self, cell: Cell) -> Result<(), GameError> {
         let occupied = self
             .buildings
             .iter()
@@ -470,9 +490,10 @@ impl GameState {
             .scheduled_wave_total()
             .saturating_sub(self.wave_schedule.remaining_raiders);
         let offset = (mix64(self.seed ^ u64::from(self.wave)) % 4) as usize;
-        let edge = Edge::ALL[(usize::from(spawned) + offset) % Edge::ALL.len()];
+        let entrances = self.raid_entrances();
+        let entrance = entrances[(usize::from(spawned) + offset) % entrances.len()];
         let archetype = self.scheduled_raider_archetype();
-        self.spawn_raider_as(edge, archetype);
+        self.spawn_raider_as(entrance, archetype);
         self.wave_schedule.remaining_raiders -= 1;
         self.advance_explicit_wave_group();
         self.wave_schedule.spawn_ticks_remaining = if self.wave_schedule.remaining_raiders == 0 {
@@ -569,6 +590,9 @@ impl GameState {
             buildings_destroyed: report.buildings_destroyed,
             ammunition_made: report.ammunition_made,
             ammunition_delivered: report.ammunition_delivered,
+            regions_discovered: report.regions_discovered,
+            regions_claimed: report.regions_claimed,
+            regions_lost: report.regions_lost,
             town_damage: report.town_damage,
             completed_wave,
         }

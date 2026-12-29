@@ -4,86 +4,26 @@ import { useEffect, useMemo, useState } from "react";
 import type { CellView, EntityView, SnapshotView } from "../simulationTypes";
 import { ForestKitLayer, type ForestTile, preloadForestKit } from "./ForestKitModel";
 import { forestStage, forestTileTurn } from "./forestAppearance";
-import type { PlacementChoice } from "./viewModel";
+import { Ground } from "./Ground";
+import { regionAt, townHall, type PlacementChoice } from "./viewModel";
 
 preloadForestKit();
 
 // The 3D battlefield. Every transform derives from authoritative snapshot positions; the only
 // browser-owned state is the hovered cell used to place the translucent placement ghost.
 
-function worldX(value: number, width: number) {
-  return value - width / 2;
+/** World position of a point in grid units. The Town Hall is the origin, however far the map reaches. */
+function gridPosition(point: CellView, snapshot: SnapshotView): [number, number] {
+  const town = townHall(snapshot)?.cell ?? { x: 0, z: 0 };
+  return [point.x - town.x - 0.5, point.z - town.z - 0.5];
 }
 
-function worldZ(value: number, height: number) {
-  return value - height / 2;
+function cellCenter(cell: CellView, snapshot: SnapshotView) {
+  return gridPosition({ x: cell.x + 0.5, z: cell.z + 0.5 }, snapshot);
 }
 
 function entityPosition(entity: EntityView, snapshot: SnapshotView): [number, number] {
-  return [
-    worldX(entity.x_milli / 1000, snapshot.grid_width),
-    worldZ(entity.z_milli / 1000, snapshot.grid_height),
-  ];
-}
-
-function isTownCell(cell: CellView, snapshot: SnapshotView) {
-  const centerX = Math.floor(snapshot.grid_width / 2);
-  const centerZ = Math.floor(snapshot.grid_height / 2);
-  return Math.abs(cell.x - centerX) <= 1 && Math.abs(cell.z - centerZ) <= 1;
-}
-
-function isGateCell(cell: CellView, snapshot: SnapshotView) {
-  const middleX = Math.floor(snapshot.grid_width / 2);
-  const middleZ = Math.floor(snapshot.grid_height / 2);
-  return (
-    (cell.x === middleX && (cell.z === 0 || cell.z === snapshot.grid_height - 1)) ||
-    (cell.z === middleZ && (cell.x === 0 || cell.x === snapshot.grid_width - 1))
-  );
-}
-
-function GroundTile({
-  cell,
-  snapshot,
-  selected,
-  occupied,
-  onHoverCell,
-  onActivateCell,
-}: {
-  cell: CellView;
-  snapshot: SnapshotView;
-  selected: boolean;
-  occupied: boolean;
-  onHoverCell: (cell: CellView) => void;
-  onActivateCell: (cell: CellView) => void;
-}) {
-  const protectedCell = isTownCell(cell, snapshot) || isGateCell(cell, snapshot);
-  const base = protectedCell ? "#384238" : occupied ? "#3f372e" : "#263129";
-  return (
-    <mesh
-      position={[
-        worldX(cell.x + 0.5, snapshot.grid_width),
-        -0.08,
-        worldZ(cell.z + 0.5, snapshot.grid_height),
-      ]}
-      onPointerMove={(event) => {
-        event.stopPropagation();
-        onHoverCell(cell);
-      }}
-      onPointerOver={(event) => {
-        event.stopPropagation();
-        onHoverCell(cell);
-      }}
-      onClick={(event) => {
-        event.stopPropagation();
-        if (event.delta > 6) return;
-        onActivateCell(cell);
-      }}
-      receiveShadow
-    >
-      <boxGeometry args={[0.94, 0.12, 0.94]} />
-      <meshStandardMaterial color={selected ? "#d1af63" : base} roughness={0.92} />
-    </mesh>
-  );
+  return gridPosition({ x: entity.x_milli / 1000, z: entity.z_milli / 1000 }, snapshot);
 }
 
 function GhostMaterial() {
@@ -106,11 +46,8 @@ function PlacementGhost({
   cell: CellView;
   snapshot: SnapshotView;
 }) {
-  const position: [number, number, number] = [
-    worldX(cell.x + 0.5, snapshot.grid_width),
-    0,
-    worldZ(cell.z + 0.5, snapshot.grid_height),
-  ];
+  const [ghostX, ghostZ] = cellCenter(cell, snapshot);
+  const position: [number, number, number] = [ghostX, 0, ghostZ];
 
   if (placement.kind === "tower") {
     return (
@@ -136,7 +73,7 @@ function PlacementGhost({
     );
   }
 
-  if (placement.kind === "gate") {
+  if (placement.kind === "gate" || placement.kind === "outpost") {
     return (
       <group position={position}>
         {[-0.38, 0.38].map((side) => (
@@ -223,8 +160,8 @@ function TownHallModel({ entity, snapshot }: { entity: EntityView; snapshot: Sna
 
 // Forests stay the same persistent tiles; only their kit stage follows authoritative stock. The
 // tile list is rebuilt only when a forest changes stage, not on every simulation tick.
-function Forests({ snapshot }: { snapshot: SnapshotView }) {
-  const forests = snapshot.entities.filter((entity) => entity.kind === "forest");
+function Forests({ snapshot, entities }: { snapshot: SnapshotView; entities: EntityView[] }) {
+  const forests = entities.filter((entity) => entity.kind === "forest");
   const tiles: ForestTile[] = forests.map((entity) => {
     const [x, z] = entityPosition(entity, snapshot);
     return {
@@ -499,6 +436,45 @@ function GateModel({ entity, snapshot }: { entity: EntityView; snapshot: Snapsho
   );
 }
 
+/** A palisade with a watchtower. The flag goes up when the outpost is finished. */
+function OutpostModel({ entity, snapshot }: { entity: EntityView; snapshot: SnapshotView }) {
+  const [x, z] = entityPosition(entity, snapshot);
+  const built = entity.under_construction
+    ? Math.max(0.2, entity.stored_wood / Math.max(1, entity.wood_capacity))
+    : 1;
+  return (
+    <group position={[x, 0, z]}>
+      {[-0.38, 0.38].flatMap((side) => [
+        <mesh key={`x${side}`} position={[side, 0.2 * built, 0]} castShadow>
+          <boxGeometry args={[0.1, 0.4 * built, 0.86]} />
+          <meshStandardMaterial color="#7a5a38" roughness={0.95} />
+        </mesh>,
+        <mesh key={`z${side}`} position={[0, 0.2 * built, side]} castShadow>
+          <boxGeometry args={[0.86, 0.4 * built, 0.1]} />
+          <meshStandardMaterial color="#7a5a38" roughness={0.95} />
+        </mesh>,
+      ])}
+      <mesh position={[0, 0.55 * built, 0]} castShadow>
+        <boxGeometry args={[0.36, 1.1 * built, 0.36]} />
+        <meshStandardMaterial color="#96774c" roughness={0.9} />
+      </mesh>
+      {entity.under_construction ? null : (
+        <>
+          <mesh position={[0, 1.5, 0]}>
+            <cylinderGeometry args={[0.025, 0.025, 0.8, 6]} />
+            <meshStandardMaterial color="#4a3a2c" />
+          </mesh>
+          <mesh position={[0.2, 1.74, 0]}>
+            <boxGeometry args={[0.38, 0.24, 0.02]} />
+            <meshStandardMaterial color="#d1af63" roughness={0.7} />
+          </mesh>
+        </>
+      )}
+      <DamageBar entity={entity} height={2.1} />
+    </group>
+  );
+}
+
 function PersonModel({ entity, snapshot }: { entity: EntityView; snapshot: SnapshotView }) {
   const [x, z] = entityPosition(entity, snapshot);
   // Sheltered people are inside a building; selecting the House says how many.
@@ -624,14 +600,9 @@ function ProjectileModel({ entity, snapshot }: { entity: EntityView; snapshot: S
 }
 
 function GateMarker({ cell, snapshot }: { cell: CellView; snapshot: SnapshotView }) {
+  const [x, z] = cellCenter(cell, snapshot);
   return (
-    <group
-      position={[
-        worldX(cell.x + 0.5, snapshot.grid_width),
-        0,
-        worldZ(cell.z + 0.5, snapshot.grid_height),
-      ]}
-    >
+    <group position={[x, 0, z]}>
       <mesh position={[-0.3, 0.38, 0]} castShadow>
         <boxGeometry args={[0.16, 0.76, 0.16]} />
         <meshStandardMaterial color="#655d50" />
@@ -647,6 +618,17 @@ function GateMarker({ cell, snapshot }: { cell: CellView; snapshot: SnapshotView
     </group>
   );
 }
+
+/** Everything that stands on its tile and gives it another ground color. */
+const STANDING = new Set<EntityView["kind"]>([
+  "tower",
+  "sawmill",
+  "storage_house",
+  "house",
+  "workshop",
+  "outpost",
+  "forest",
+]);
 
 export function GameWorld({
   snapshot,
@@ -669,32 +651,22 @@ export function GameWorld({
     setHoveredCell(null);
   }, [placement]);
 
-  const cells = useMemo(() => {
-    const result: CellView[] = [];
-    for (let z = 0; z < snapshot.grid_height; z += 1) {
-      for (let x = 0; x < snapshot.grid_width; x += 1) {
-        result.push({ x, z });
-      }
-    }
-    return result;
-  }, [snapshot.grid_height, snapshot.grid_width]);
   const occupied = useMemo(
     () =>
       new Set(
         snapshot.entities
           .filter((entity) =>
-            ["tower", "sawmill", "storage_house", "house", "forest"].includes(entity.kind),
+            STANDING.has(entity.kind),
           )
           .map((entity) => `${entity.cell.x}:${entity.cell.z}`),
       ),
     [snapshot.entities],
   );
-  const gates = [
-    { x: Math.floor(snapshot.grid_width / 2), z: 0 },
-    { x: snapshot.grid_width - 1, z: Math.floor(snapshot.grid_height / 2) },
-    { x: Math.floor(snapshot.grid_width / 2), z: snapshot.grid_height - 1 },
-    { x: 0, z: Math.floor(snapshot.grid_height / 2) },
-  ];
+  // What lies in unknown land is not shown before someone has been there.
+  const visible = snapshot.entities.filter(
+    (entity) =>
+      entity.kind === "person" || regionAt(snapshot, entity.cell)?.status !== "unknown",
+  );
   const ghostCell = hoveredCell ?? selectedCell;
 
   return (
@@ -715,30 +687,22 @@ export function GameWorld({
       <fog attach="fog" args={["#111712", 26, 54]} />
       <ambientLight intensity={1.3} />
       <directionalLight position={[9, 16, 10]} intensity={2.1} castShadow />
-      {cells.map((cell) => (
-        <GroundTile
-          key={`${cell.x}:${cell.z}`}
-          cell={cell}
-          snapshot={snapshot}
-          selected={
-            placement === null &&
-            selectedCell !== null &&
-            cell.x === selectedCell.x &&
-            cell.z === selectedCell.z
-          }
-          occupied={occupied.has(`${cell.x}:${cell.z}`)}
-          onHoverCell={setHoveredCell}
-          onActivateCell={placement ? onPlace : onSelectCell}
-        />
-      ))}
+      <Ground
+        snapshot={snapshot}
+        position={(point) => gridPosition(point, snapshot)}
+        occupied={occupied}
+        selected={placement === null ? selectedCell : null}
+        onHoverCell={setHoveredCell}
+        onActivateCell={placement ? onPlace : onSelectCell}
+      />
       {placement && ghostCell && (
         <PlacementGhost placement={placement} cell={ghostCell} snapshot={snapshot} />
       )}
-      {gates.map((cell) => (
+      {snapshot.entrances.map((cell) => (
         <GateMarker key={`gate-${cell.x}:${cell.z}`} cell={cell} snapshot={snapshot} />
       ))}
-      <Forests snapshot={snapshot} />
-      {snapshot.entities.map((entity) => {
+      <Forests snapshot={snapshot} entities={visible} />
+      {visible.map((entity) => {
         switch (entity.kind) {
           case "town_hall":
             return <TownHallModel key={entity.id} entity={entity} snapshot={snapshot} />;
@@ -758,6 +722,8 @@ export function GameWorld({
             return <GateModel key={entity.id} entity={entity} snapshot={snapshot} />;
           case "workshop":
             return <WorkshopModel key={entity.id} entity={entity} snapshot={snapshot} />;
+          case "outpost":
+            return <OutpostModel key={entity.id} entity={entity} snapshot={snapshot} />;
           case "person":
             return <PersonModel key={entity.id} entity={entity} snapshot={snapshot} />;
           case "raider":

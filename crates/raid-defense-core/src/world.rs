@@ -18,7 +18,8 @@ impl GameState {
             }
         }
         candidates.sort_by_key(|cell| {
-            let index = u64::try_from(cell_index(*cell).unwrap_or_default()).unwrap_or_default();
+            let index = i64::from(cell.z) * i64::from(GRID_WIDTH) + i64::from(cell.x);
+            let index = index.unsigned_abs();
             (
                 mix64(self.seed ^ index.wrapping_mul(0x9e37_79b9)),
                 cell.z,
@@ -26,7 +27,8 @@ impl GameState {
             )
         });
 
-        let primary = self.select_forest_cells(&candidates, desired);
+        let gates = Edge::ALL.map(Edge::spawn_cell);
+        let primary = self.select_forest_cells(&candidates, desired, &gates);
         let selected = if primary.len() == desired {
             primary
         } else {
@@ -40,11 +42,18 @@ impl GameState {
         );
 
         for cell in selected {
-            self.spawn_forest_cell(cell);
+            self.spawn_forest_cell(cell, self.rules.economy.forest_tile_wood);
         }
     }
 
-    fn select_forest_cells(&self, candidates: &[Cell], desired: usize) -> Vec<Cell> {
+    /// Pick well spread cells in the given order that leave every one of
+    /// `starts` connected to the Town Hall.
+    pub(super) fn select_forest_cells(
+        &self,
+        candidates: &[Cell],
+        desired: usize,
+        starts: &[Cell],
+    ) -> Vec<Cell> {
         let mut probe = self.clone();
         let mut selected = Vec::with_capacity(desired);
         for &cell in candidates {
@@ -57,11 +66,11 @@ impl GameState {
             {
                 continue;
             }
-            if !probe.routes_remain_open(Some(cell)) {
+            if !probe.connected_to_town(starts, Some(cell)) {
                 continue;
             }
 
-            probe.spawn_forest_cell(cell);
+            probe.spawn_forest_cell(cell, 0);
             selected.push(cell);
         }
         selected
@@ -85,7 +94,8 @@ impl GameState {
                         && cell.z.rem_euclid(FOREST_LATTICE_PERIOD) == z_residue
                 })
                 .collect::<Vec<_>>();
-            let selected = self.select_forest_cells(&lattice, desired);
+            let selected =
+                self.select_forest_cells(&lattice, desired, &Edge::ALL.map(Edge::spawn_cell));
             if selected.len() == desired {
                 return Some(selected);
             }
@@ -93,7 +103,7 @@ impl GameState {
         None
     }
 
-    fn spawn_forest_cell(&mut self, cell: Cell) {
+    pub(super) fn spawn_forest_cell(&mut self, cell: Cell, wood: u32) {
         let entity = self.allocate_entity();
         self.transforms
             .insert(entity_key(entity), Transform::at_cell(cell));
@@ -108,8 +118,8 @@ impl GameState {
         self.storage.insert(
             entity_key(entity),
             ResourceStorage {
-                wood: self.rules.economy.forest_tile_wood,
-                wood_capacity: self.rules.economy.forest_tile_wood,
+                wood,
+                wood_capacity: wood,
             },
         );
     }
@@ -133,8 +143,9 @@ impl GameState {
             .count()
     }
 
-    pub(super) fn forest_regrowth_duration_ticks(&self) -> u64 {
-        let capacity = u64::from(self.rules.economy.forest_tile_wood);
+    /// Time until a used up forest of this size is back.
+    pub(super) fn forest_regrowth_duration_ticks(&self, forest_wood: u32) -> u64 {
+        let capacity = u64::from(forest_wood);
         let amount = u64::from(self.rules.economy.forest_regrowth_amount);
         let recovery_cycles = capacity.saturating_add(amount - 1) / amount;
         recovery_cycles.saturating_mul(u64::from(self.rules.economy.forest_regrowth_interval_ticks))
@@ -165,11 +176,13 @@ impl GameState {
             .buildings
             .iter()
             .filter_map(|(key, building)| {
-                matches!(
-                    building.kind,
-                    BuildingKind::TownHall | BuildingKind::StorageHouse
-                )
-                .then_some(key_entity(key))
+                let stores = match building.kind {
+                    BuildingKind::TownHall => true,
+                    BuildingKind::StorageHouse => self.is_active_building(building),
+                    BuildingKind::Outpost => self.under_construction.get(key).is_none(),
+                    _ => false,
+                };
+                stores.then_some(key_entity(key))
             })
             .collect::<Vec<_>>();
         ids.sort_unstable();
@@ -223,7 +236,11 @@ impl GameState {
             .buildings
             .get(entity_key(storage_entity))
             .is_some_and(|building| building.kind == BuildingKind::Forest);
-        let regrowth_duration = is_forest.then(|| self.forest_regrowth_duration_ticks());
+        let capacity = self
+            .storage
+            .get(entity_key(storage_entity))
+            .map_or(0, |storage| storage.wood_capacity);
+        let regrowth_duration = is_forest.then(|| self.forest_regrowth_duration_ticks(capacity));
         let Some(storage) = self.storage.get_mut(entity_key(storage_entity)) else {
             return 0;
         };
@@ -365,6 +382,7 @@ impl GameState {
             .under_construction
             .keys()
             .map(key_entity)
+            .filter(|site| self.is_active(*site))
             .collect::<Vec<_>>();
         sites.sort_unstable();
         sites
@@ -413,6 +431,12 @@ impl GameState {
                 );
             }
             report.towers_completed = report.towers_completed.saturating_add(1);
+        } else if self
+            .buildings
+            .get(key)
+            .is_some_and(|building| building.kind == BuildingKind::Outpost)
+        {
+            self.claim_region_with(site, report);
         } else {
             report.buildings_completed = report.buildings_completed.saturating_add(1);
         }

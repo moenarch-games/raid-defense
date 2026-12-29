@@ -12,6 +12,7 @@ mod state_basic;
 mod state_combat;
 mod state_crew;
 mod state_economy;
+mod state_frontier;
 mod state_jobs;
 mod state_logistics;
 mod state_loot;
@@ -31,6 +32,11 @@ pub type EntityId = u32;
 // Topology and deterministic representation are engine invariants, not balance knobs.
 pub const GRID_WIDTH: i16 = 21;
 pub const GRID_HEIGHT: i16 = 21;
+/// Extent of the largest possible world: the home map plus one region on its
+/// east and one on its south side. Scenarios without a frontier use only the
+/// home map; the rest of the grid does not exist for them.
+pub const WORLD_WIDTH: i16 = GRID_WIDTH + 12;
+pub const WORLD_HEIGHT: i16 = GRID_HEIGHT + 12;
 pub const CELL_SCALE: i32 = 1_000;
 
 // Compatibility aliases for callers that use the standard profile. New simulation
@@ -103,6 +109,51 @@ impl Edge {
     }
 }
 
+/// A gate through which raiders come and go.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Entrance {
+    pub edge: Edge,
+    pub cell: Cell,
+}
+
+impl Entrance {
+    #[must_use]
+    pub const fn new(edge: Edge, cell: Cell) -> Self {
+        Self { edge, cell }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RegionStatus {
+    /// Nobody has been there.
+    Unknown,
+    /// Surveyed, but not secured.
+    Discovered,
+    /// Secured by an outpost and usable like the home map.
+    Claimed,
+    /// The outpost was destroyed. Buildings stand idle until a new one is built.
+    Lost,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct Region {
+    status: RegionStatus,
+    survey_ticks_remaining: u16,
+    /// Whether raiders use the region's gates. Stays set after the first claim.
+    opened: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RegionSnapshot {
+    pub id: u8,
+    pub side: FrontierSide,
+    pub status: RegionStatus,
+    pub first: Cell,
+    pub last: Cell,
+    pub survey_ticks_remaining: u16,
+    pub explorer: Option<EntityId>,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Transform {
     pub x_milli: i32,
@@ -171,6 +222,8 @@ pub enum BuildingKind {
     Gate,
     /// Where workers turn wood into ammunition.
     Workshop,
+    /// Secures a frontier region and stores wood there.
+    Outpost,
 }
 
 impl BuildingKind {
@@ -185,6 +238,7 @@ impl BuildingKind {
             Self::Road => EntityKind::Road,
             Self::Gate => EntityKind::Gate,
             Self::Workshop => EntityKind::Workshop,
+            Self::Outpost => EntityKind::Outpost,
         }
     }
 }
@@ -246,7 +300,7 @@ pub struct Raider {
     /// Stolen wood on its back. It counts as lost only once it leaves the map.
     pub cargo_wood: u32,
     /// The gate it is running to with its loot, once it has given up stealing.
-    pub escape: Option<Edge>,
+    pub escape: Option<Cell>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -349,6 +403,8 @@ pub enum CargoKind {
 pub enum Duty {
     /// Operating a tower.
     Crew(EntityId),
+    /// Surveying a frontier region.
+    Explore(u8),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -398,6 +454,14 @@ pub enum Command {
         open: bool,
     },
     UpgradeTower {
+        x: i16,
+        z: i16,
+    },
+    /// Send a worker to survey a frontier region.
+    ExploreRegion {
+        region: u8,
+    },
+    PlaceOutpost {
         x: i16,
         z: i16,
     },
@@ -467,6 +531,15 @@ pub enum Event {
         level: u8,
         wood_cost: u32,
     },
+    ExpeditionStarted {
+        region: u8,
+        explorer: EntityId,
+    },
+    OutpostStarted {
+        entity: EntityId,
+        cell: Cell,
+        wood_required: u32,
+    },
     TowerCrewSet {
         entity: EntityId,
         crew: u16,
@@ -507,6 +580,9 @@ pub enum Event {
         ammunition_made: u16,
         /// Ammunition that arrived in the magazine of a tower.
         ammunition_delivered: u16,
+        regions_discovered: u16,
+        regions_claimed: u16,
+        regions_lost: u16,
         town_damage: u16,
         completed_wave: Option<u32>,
     },
@@ -528,6 +604,15 @@ pub enum GameError {
     NoTower,
     NoBuilding,
     NoGate,
+    /// The land has to be explored first.
+    RegionUnknown,
+    /// The land has to be secured by an outpost first.
+    RegionNotSecured,
+    /// Outposts belong into a frontier region.
+    NotOnFrontier,
+    OutpostExists,
+    /// The region is known already, or someone is on the way.
+    NothingToExplore,
     NoCrewNeeded,
     CrewTooLarge,
     /// Not enough workers without a load or another duty can reach the place.
@@ -555,6 +640,7 @@ pub enum EntityKind {
     Road,
     Gate,
     Workshop,
+    Outpost,
     Person,
     Raider,
     Projectile,
@@ -587,6 +673,8 @@ pub struct EntitySnapshot {
     pub production_progress_ticks: u16,
     /// Set for every building that can be damaged and repaired.
     pub under_construction: bool,
+    /// False for buildings and forests in land that is not secured.
+    pub active: bool,
     /// Workers a tower needs, has been given, and has inside.
     pub crew_needed: u16,
     pub crew_assigned: u16,
@@ -620,6 +708,9 @@ pub struct GameSnapshot {
     pub town_max_health: u16,
     pub grid_width: i16,
     pub grid_height: i16,
+    /// Gates that raiders come through now.
+    pub entrances: Vec<Entrance>,
+    pub regions: Vec<RegionSnapshot>,
     pub entities: Vec<EntitySnapshot>,
 }
 
@@ -644,6 +735,9 @@ struct TickReport {
     buildings_destroyed: u16,
     ammunition_made: u16,
     ammunition_delivered: u16,
+    regions_discovered: u16,
+    regions_claimed: u16,
+    regions_lost: u16,
     town_damage: u16,
 }
 
@@ -675,6 +769,7 @@ pub struct GameState {
     under_construction: SparseMap<()>,
     gates: SparseMap<Gate>,
     ammunition: SparseMap<AmmunitionStock>,
+    regions: Vec<Region>,
     /// Only buildings whose priority the player has changed.
     repair_priorities: SparseMap<RepairPriority>,
     people: SparseMap<Person>,

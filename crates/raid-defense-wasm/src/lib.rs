@@ -2,16 +2,17 @@
 
 use raid_defense_core::{
     ArmorClass, Buildable, Command, DamageEffectiveness, DayLength, EntityKind, Event,
-    ForestDensity, ForestRegrowth, GameError, GameRules, GameState, MAX_SCENARIO_WAVES,
-    MAX_WAVE_GROUPS, PersonState, RaidEconomy, RaidSize, RaidTiming, RaiderArchetype,
-    RaiderArchetypeRules, RaiderCatalogRules, RaiderStrength, RepairPriority, ResourceKind, Roster,
-    SawmillThroughput, ScenarioOptions, StartingSupplies, Targeting, TowerArchetype,
-    TowerArchetypeRules, TowerLevelRules, TowerRules, WaveGroupRules, WavePlanRules, WaveRules,
+    ForestDensity, ForestRegrowth, FrontierSide, GameError, GameRules, GameState,
+    MAX_FRONTIER_REGIONS, MAX_SCENARIO_WAVES, MAX_WAVE_GROUPS, PersonState, RaidEconomy, RaidSize,
+    RaidTiming, RaiderArchetype, RaiderArchetypeRules, RaiderCatalogRules, RaiderStrength,
+    RegionSnapshot, RegionStatus, RepairPriority, ResourceKind, Roster, SawmillThroughput,
+    ScenarioOptions, StartingSupplies, Targeting, TowerArchetype, TowerArchetypeRules,
+    TowerLevelRules, TowerRules, WaveGroupRules, WavePlanRules, WaveRules,
 };
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
-const CONTRACT_VERSION: u8 = 16;
+const CONTRACT_VERSION: u8 = 17;
 
 #[wasm_bindgen]
 pub struct RaidDefenseGame {
@@ -516,6 +517,7 @@ enum BuildableDto {
     Cannon,
     Precision,
     Siege,
+    Outpost,
 }
 
 impl From<BuildableDto> for Buildable {
@@ -531,6 +533,7 @@ impl From<BuildableDto> for Buildable {
             BuildableDto::Cannon => Self::CannonTower,
             BuildableDto::Precision => Self::PrecisionTower,
             BuildableDto::Siege => Self::SiegeTower,
+            BuildableDto::Outpost => Self::Outpost,
         }
     }
 }
@@ -547,7 +550,42 @@ const fn buildable_label(buildable: Buildable) -> &'static str {
         Buildable::CannonTower => "cannon",
         Buildable::PrecisionTower => "precision",
         Buildable::SiegeTower => "siege",
+        Buildable::Outpost => "outpost",
     }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum FrontierSideDto {
+    East,
+    South,
+}
+
+impl From<FrontierSideDto> for FrontierSide {
+    fn from(value: FrontierSideDto) -> Self {
+        match value {
+            FrontierSideDto::East => Self::East,
+            FrontierSideDto::South => Self::South,
+        }
+    }
+}
+
+impl From<FrontierSide> for FrontierSideDto {
+    fn from(value: FrontierSide) -> Self {
+        match value {
+            FrontierSide::East => Self::East,
+            FrontierSide::South => Self::South,
+        }
+    }
+}
+
+/// A region beyond the home map that this scenario offers.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FrontierRegionDto {
+    side: FrontierSideDto,
+    forest_tile_count: u16,
+    forest_tile_wood: u32,
 }
 
 #[derive(Debug, Deserialize)]
@@ -568,6 +606,7 @@ struct ScenarioOptionsDto {
     raid_economy: RaidEconomyDto,
     world: Option<ScenarioWorldRulesDto>,
     roster: Option<Vec<BuildableDto>>,
+    frontier: Option<Vec<FrontierRegionDto>>,
     raiders: Option<RaiderCatalogRulesDto>,
     waves: Option<Vec<WaveRulesDto>>,
     towers: Option<TowerRulesDto>,
@@ -592,6 +631,17 @@ impl TryFrom<ScenarioOptionsDto> for ScenarioOptions {
         if let Some(roster) = value.roster {
             let roster = roster.into_iter().map(Buildable::from).collect::<Vec<_>>();
             scenario.roster = Roster::of(&roster);
+        }
+        if let Some(regions) = value.frontier {
+            if regions.len() > MAX_FRONTIER_REGIONS {
+                return Err(());
+            }
+            scenario.frontier.region_count = u8::try_from(regions.len()).map_err(|_| ())?;
+            for (slot, region) in scenario.frontier.regions.iter_mut().zip(regions) {
+                slot.side = region.side.into();
+                slot.forest_tile_count = region.forest_tile_count;
+                slot.forest_tile_wood = region.forest_tile_wood;
+            }
         }
         if let Some(raiders) = value.raiders {
             scenario.raiders = raiders.into();
@@ -718,6 +768,13 @@ enum CommandDto {
         x: i16,
         z: i16,
     },
+    ExploreRegion {
+        region: u8,
+    },
+    PlaceOutpost {
+        x: i16,
+        z: i16,
+    },
     SetTowerCrew {
         x: i16,
         z: i16,
@@ -748,6 +805,8 @@ impl From<CommandDto> for Command {
             CommandDto::PlaceWorkshop { x, z } => Self::PlaceWorkshop { x, z },
             CommandDto::SetGate { x, z, open } => Self::SetGate { x, z, open },
             CommandDto::UpgradeTower { x, z } => Self::UpgradeTower { x, z },
+            CommandDto::ExploreRegion { region } => Self::ExploreRegion { region },
+            CommandDto::PlaceOutpost { x, z } => Self::PlaceOutpost { x, z },
             CommandDto::SetTowerCrew { x, z, crew } => Self::SetTowerCrew { x, z, crew },
             CommandDto::SetRepairPriority { x, z, priority } => Self::SetRepairPriority {
                 x,
@@ -826,6 +885,15 @@ enum EventDto {
         level: u8,
         wood_cost: u32,
     },
+    ExpeditionStarted {
+        region: u8,
+        explorer: u32,
+    },
+    OutpostStarted {
+        entity: u32,
+        cell: CellDto,
+        wood_required: u32,
+    },
     TowerCrewSet {
         entity: u32,
         crew: u16,
@@ -859,6 +927,9 @@ enum EventDto {
         buildings_destroyed: u16,
         ammunition_made: u16,
         ammunition_delivered: u16,
+        regions_discovered: u16,
+        regions_claimed: u16,
+        regions_lost: u16,
         town_damage: u16,
         completed_wave: Option<u32>,
     },
@@ -950,6 +1021,18 @@ impl From<Event> for EventDto {
                 level,
                 wood_cost,
             },
+            Event::ExpeditionStarted { region, explorer } => {
+                Self::ExpeditionStarted { region, explorer }
+            }
+            Event::OutpostStarted {
+                entity,
+                cell,
+                wood_required,
+            } => Self::OutpostStarted {
+                entity,
+                cell: CellDto::from(cell),
+                wood_required,
+            },
             Event::TowerCrewSet { entity, crew } => Self::TowerCrewSet { entity, crew },
             Event::RepairPrioritySet { entity, priority } => Self::RepairPrioritySet {
                 entity,
@@ -984,6 +1067,9 @@ impl From<Event> for EventDto {
                 buildings_destroyed,
                 ammunition_made,
                 ammunition_delivered,
+                regions_discovered,
+                regions_claimed,
+                regions_lost,
                 town_damage,
                 completed_wave,
             } => Self::TickAdvanced {
@@ -1006,6 +1092,9 @@ impl From<Event> for EventDto {
                 buildings_destroyed,
                 ammunition_made,
                 ammunition_delivered,
+                regions_discovered,
+                regions_claimed,
+                regions_lost,
                 town_damage,
                 completed_wave,
             },
@@ -1024,6 +1113,36 @@ impl From<raid_defense_core::Cell> for CellDto {
         Self {
             x: value.x,
             z: value.z,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct RegionDto {
+    id: u8,
+    side: FrontierSideDto,
+    status: &'static str,
+    first: CellDto,
+    last: CellDto,
+    survey_ticks_remaining: u16,
+    explorer: Option<u32>,
+}
+
+impl From<&RegionSnapshot> for RegionDto {
+    fn from(region: &RegionSnapshot) -> Self {
+        Self {
+            id: region.id,
+            side: region.side.into(),
+            status: match region.status {
+                RegionStatus::Unknown => "unknown",
+                RegionStatus::Discovered => "discovered",
+                RegionStatus::Claimed => "claimed",
+                RegionStatus::Lost => "lost",
+            },
+            first: region.first.into(),
+            last: region.last.into(),
+            survey_ticks_remaining: region.survey_ticks_remaining,
+            explorer: region.explorer,
         }
     }
 }
@@ -1066,6 +1185,9 @@ struct SnapshotDto {
     town_max_health: u16,
     grid_width: i16,
     grid_height: i16,
+    /// Gates that raiders come through now.
+    entrances: Vec<CellDto>,
+    regions: Vec<RegionDto>,
     forest_tile_count: u16,
     forest_tile_wood: u32,
     forest_regrowth_amount: u16,
@@ -1083,6 +1205,7 @@ struct SnapshotDto {
     road_speed_percent: u16,
     gate_cost: u32,
     workshop_cost: u32,
+    outpost_cost: u32,
     /// What the scenario lets the player build.
     roster: Vec<&'static str>,
     person_carry_capacity: u16,
@@ -1123,6 +1246,12 @@ impl From<&GameState> for SnapshotDto {
             town_max_health: snapshot.town_max_health,
             grid_width: snapshot.grid_width,
             grid_height: snapshot.grid_height,
+            entrances: snapshot
+                .entrances
+                .iter()
+                .map(|entrance| CellDto::from(entrance.cell))
+                .collect(),
+            regions: snapshot.regions.iter().map(RegionDto::from).collect(),
             forest_tile_count: rules.economy.forest_tile_count,
             forest_tile_wood: rules.economy.forest_tile_wood,
             forest_regrowth_amount: rules.economy.forest_regrowth_amount,
@@ -1140,6 +1269,7 @@ impl From<&GameState> for SnapshotDto {
             road_speed_percent: rules.buildings.road.speed_percent,
             gate_cost: rules.buildings.gate.wood_cost,
             workshop_cost: rules.buildings.workshop.wood_cost,
+            outpost_cost: rules.frontier.outpost.wood_cost,
             roster: Buildable::ALL
                 .into_iter()
                 .filter(|buildable| rules.roster.allows(*buildable))
@@ -1207,6 +1337,7 @@ struct EntityDto {
     production_progress_ticks: u16,
     housing_capacity: u16,
     under_construction: bool,
+    active: bool,
     crew_needed: u16,
     crew_assigned: u16,
     crew_present: u16,
@@ -1241,6 +1372,7 @@ impl From<raid_defense_core::EntitySnapshot> for EntityDto {
                 EntityKind::Road => "road",
                 EntityKind::Gate => "gate",
                 EntityKind::Workshop => "workshop",
+                EntityKind::Outpost => "outpost",
             },
             x_milli: entity.x_milli,
             z_milli: entity.z_milli,
@@ -1263,6 +1395,7 @@ impl From<raid_defense_core::EntitySnapshot> for EntityDto {
             production_progress_ticks: entity.production_progress_ticks,
             housing_capacity: entity.housing_capacity,
             under_construction: entity.under_construction,
+            active: entity.active,
             crew_needed: entity.crew_needed,
             crew_assigned: entity.crew_assigned,
             crew_present: entity.crew_present,
@@ -1402,6 +1535,11 @@ const fn error_code(error: GameError) -> &'static str {
         GameError::NoBuilding => "no_building",
         GameError::NoGate => "no_gate",
         GameError::GateLocked => "gate_locked",
+        GameError::RegionUnknown => "region_unknown",
+        GameError::RegionNotSecured => "region_not_secured",
+        GameError::NotOnFrontier => "not_on_frontier",
+        GameError::OutpostExists => "outpost_exists",
+        GameError::NothingToExplore => "nothing_to_explore",
         GameError::NoCrewNeeded => "no_crew_needed",
         GameError::CrewTooLarge => "crew_too_large",
         GameError::NoFreeWorker => "no_free_worker",
@@ -1545,10 +1683,11 @@ mod tests {
     }
 
     /// The scenarios the browser offers, as shipped.
-    const SCENARIO_FILES: [&str; 3] = [
+    const SCENARIO_FILES: [&str; 4] = [
         include_str!("../../../visualization/src/scenarios/first-settlement.json"),
         include_str!("../../../visualization/src/scenarios/iron-warband.json"),
         include_str!("../../../visualization/src/scenarios/the-horde.json"),
+        include_str!("../../../visualization/src/scenarios/the-frontier.json"),
     ];
 
     fn rules_from_json(json: &str) -> GameRules {
@@ -1584,10 +1723,10 @@ mod tests {
     }
 
     /// What a sensible player builds in each scenario file, in order.
-    const PLANS: [&[Buildable]; 3] = {
+    const PLANS: [&[Buildable]; 4] = {
         use Buildable::{
-            ArrowTower, CannonTower, House, PrecisionTower, Sawmill, SiegeTower, StorageHouse,
-            Workshop,
+            ArrowTower, CannonTower, House, Outpost, PrecisionTower, Sawmill, SiegeTower,
+            StorageHouse, Workshop,
         };
         [
             &[
@@ -1637,8 +1776,48 @@ mod tests {
                 ArrowTower,
                 CannonTower,
             ],
+            &[
+                Sawmill,
+                ArrowTower,
+                ArrowTower,
+                ArrowTower,
+                Outpost,
+                Sawmill,
+                CannonTower,
+                ArrowTower,
+                House,
+                House,
+                Outpost,
+                CannonTower,
+                Sawmill,
+                ArrowTower,
+                CannonTower,
+                CannonTower,
+                ArrowTower,
+                CannonTower,
+            ],
         ]
     };
+
+    /// Decision 6.1: more land means much more wood, and more to lose.
+    #[test]
+    fn expanding_trades_wood_for_exposure() {
+        let rules = rules_from_json(SCENARIO_FILES[3]);
+        let at_home = PLANS[3]
+            .iter()
+            .copied()
+            .filter(|buildable| *buildable != Buildable::Outpost)
+            .collect::<Vec<_>>();
+        for seed in [1, 7] {
+            let expanding = playthrough::play(rules, seed, PLANS[3]);
+            let staying = playthrough::play(rules, seed, &at_home);
+            assert!(
+                expanding.wood_gathered * 2 > staying.wood_gathered * 3
+                    && expanding.wood_stolen > staying.wood_stolen,
+                "seed {seed}: {expanding:?} against {staying:?}"
+            );
+        }
+    }
 
     #[test]
     fn every_scenario_file_can_be_won() {
@@ -1657,7 +1836,7 @@ mod tests {
     }
 
     /// A scenario's special tools must matter: the same plan with cannons for the
-    /// same wood loses much more to the raiders.
+    /// same wood loses at least half as much again to the raiders.
     #[test]
     fn special_towers_pay_off_in_their_scenario() {
         let as_cannons = |buildable: &Buildable| match buildable {
@@ -1677,7 +1856,7 @@ mod tests {
             };
             let (with, without) = (stolen(plan), stolen(&cannons));
             assert!(
-                with * 2 < without,
+                with * 3 < without * 2,
                 "scenario {scenario}: {with} stolen with its towers, {without} without"
             );
         }

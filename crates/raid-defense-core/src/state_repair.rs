@@ -18,6 +18,7 @@ impl GameState {
         let mut damaged = self
             .buildings
             .iter()
+            .filter(|(_, building)| self.is_active_building(building))
             .filter_map(|(key, _)| {
                 let health = self.health.get(key)?;
                 (health.current > 0 && health.current < health.maximum).then_some(key_entity(key))
@@ -104,7 +105,7 @@ impl GameState {
         if self.town_health() == 0 {
             return Err(GameError::GameOver);
         }
-        if !in_bounds(cell) {
+        if !self.cell_exists(cell) {
             return Err(GameError::OutOfBounds);
         }
         self.building_at(cell)
@@ -140,14 +141,14 @@ impl GameState {
         health.current -= taken;
         report.building_damage = report.building_damage.saturating_add(taken);
         if taken > 0 && health.current == 0 {
-            self.destroy_building(building);
+            self.destroy_building(building, report);
             report.buildings_destroyed = report.buildings_destroyed.saturating_add(1);
         }
     }
 
     /// Remove a building from the world. Its stored wood stays on the ground.
     /// People on their way to it notice on their next step.
-    fn destroy_building(&mut self, entity: EntityId) {
+    fn destroy_building(&mut self, entity: EntityId, report: &mut TickReport) {
         let key = entity_key(entity);
         let Some(building) = self.buildings.remove(key) else {
             return;
@@ -162,9 +163,14 @@ impl GameState {
         self.housing.remove(key);
         self.ammunition.remove(key);
         self.alive.remove(key);
+        self.under_construction.remove(key);
+        self.gates.remove(key);
         self.invalidate_navigation();
         if wood > 0 {
             self.drop_wood(building.cell, wood);
+        }
+        if building.kind == BuildingKind::Outpost {
+            self.lose_region_at(building.cell, report);
         }
     }
 }

@@ -1,10 +1,11 @@
 /** Shape and behavior version of the WASM boundary; must equal `CONTRACT_VERSION` in the Rust adapter. */
-export const CONTRACT_VERSION = 16;
+export const CONTRACT_VERSION = 17;
 
 import type {
   ArmorClass,
   Buildable,
   DamageEffectiveness,
+  FrontierSide,
   RaiderArchetype,
   TowerArchetype,
 } from "./scenarioOptions";
@@ -53,6 +54,7 @@ export type EntityKind =
   | "road"
   | "gate"
   | "workshop"
+  | "outpost"
   | "person"
   | "raider"
   | "projectile"
@@ -82,6 +84,8 @@ export type EntityView = {
   production_progress_ticks: number;
   housing_capacity: number;
   under_construction: boolean;
+  /** False for buildings and forests in land that is not secured. */
+  active: boolean;
   /** Workers a tower needs, has been given, and has inside. */
   crew_needed: number;
   crew_assigned: number;
@@ -96,6 +100,17 @@ export type EntityView = {
   cargo_wood: number;
   cargo_ammunition: number;
   cargo_capacity: number;
+};
+
+/** Land beyond the home map. */
+export type RegionView = {
+  id: number;
+  side: FrontierSide;
+  status: "unknown" | "discovered" | "claimed" | "lost";
+  first: CellView;
+  last: CellView;
+  survey_ticks_remaining: number;
+  explorer: number | null;
 };
 
 export type SnapshotView = {
@@ -117,6 +132,9 @@ export type SnapshotView = {
   town_max_health: number;
   grid_width: number;
   grid_height: number;
+  /** Gates that raiders come through now. */
+  entrances: CellView[];
+  regions: RegionView[];
   forest_tile_count: number;
   forest_tile_wood: number;
   forest_regrowth_amount: number;
@@ -134,6 +152,7 @@ export type SnapshotView = {
   road_speed_percent: number;
   gate_cost: number;
   workshop_cost: number;
+  outpost_cost: number;
   /** What the scenario lets the player build. */
   roster: Buildable[];
   person_carry_capacity: number;
@@ -168,6 +187,8 @@ export type RaidDefenseCommand =
   | { type: "place_workshop"; x: number; z: number }
   | { type: "set_gate"; x: number; z: number; open: boolean }
   | { type: "upgrade_tower"; x: number; z: number }
+  | { type: "explore_region"; region: number }
+  | { type: "place_outpost"; x: number; z: number }
   | { type: "set_tower_crew"; x: number; z: number; crew: number }
   | { type: "set_repair_priority"; x: number; z: number; priority: RepairPriority }
   | { type: "start_wave" }
@@ -213,6 +234,8 @@ export type RaidDefenseEvent =
   | { type: "gate_construction_started"; entity: number; cell: CellView; wood_required: number }
   | { type: "workshop_built"; entity: number; cell: CellView; wood_cost: number }
   | { type: "gate_set"; entity: number; open: boolean }
+  | { type: "expedition_started"; region: number; explorer: number }
+  | { type: "outpost_started"; entity: number; cell: CellView; wood_required: number }
   | { type: "tower_crew_set"; entity: number; crew: number }
   | { type: "repair_priority_set"; entity: number; priority: RepairPriority }
   | { type: "wave_started"; wave: number; raiders: number; rally_ticks: number }
@@ -237,6 +260,9 @@ export type RaidDefenseEvent =
       buildings_destroyed: number;
       ammunition_made: number;
       ammunition_delivered: number;
+      regions_discovered: number;
+      regions_claimed: number;
+      regions_lost: number;
       town_damage: number;
       completed_wave: number | null;
     };

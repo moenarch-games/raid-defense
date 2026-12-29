@@ -1,8 +1,9 @@
-//! People with a standing duty: tower crews.
+//! People with a standing duty: tower crews and expeditions.
 //!
 //! A duty takes a person out of the ordinary economy until the player ends it.
-//! The person walks to their post, stays inside through day and night, and only
-//! counts once they are there.
+//! A crew member walks to the tower, stays inside through day and night, and only
+//! counts once they are there. An explorer shelters with everyone else during a
+//! raid and goes on afterwards.
 
 use super::*;
 
@@ -63,9 +64,10 @@ impl GameState {
         if self.town_health() == 0 {
             return Err(GameError::GameOver);
         }
-        if !in_bounds(cell) {
+        if !self.cell_exists(cell) {
             return Err(GameError::OutOfBounds);
         }
+        self.require_secured(cell)?;
         let tower = self.tower_entity_at(cell).ok_or(GameError::NoTower)?;
         let needed = self
             .towers
@@ -117,10 +119,14 @@ impl GameState {
     fn post_of(&self, person: &Person) -> Option<EntityId> {
         match person.duty? {
             Duty::Crew(tower) => Some(tower),
+            Duty::Explore(_) => None,
         }
     }
 
     pub(super) fn post_goal_cells(&self, person: &Person, extra_block: Option<Cell>) -> Vec<Cell> {
+        if let Some(Duty::Explore(region)) = person.duty {
+            return self.survey_goal_cells(region);
+        }
         self.post_of(person)
             .map_or_else(Vec::new, |post| self.storage_goal_cells(post, extra_block))
     }
@@ -160,6 +166,12 @@ impl GameState {
         let start = self.person_cell(entity);
         self.send_person_home(entity, &mut person, start);
         self.people.insert(entity_key(entity), person);
+    }
+
+    /// Crews stay at their post when everyone else takes shelter.
+    pub(super) fn holds_post(person: &Person) -> bool {
+        matches!(person.duty, Some(Duty::Crew(_)))
+            && matches!(person.state, PersonState::ToPost | PersonState::AtPost)
     }
 
     /// Whether a tower has everyone it needs to fire.

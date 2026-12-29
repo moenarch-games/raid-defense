@@ -42,6 +42,13 @@ pub enum PlayerAction {
         x: i16,
         z: i16,
     },
+    ExploreRegion {
+        region: u8,
+    },
+    PlaceOutpost {
+        x: i16,
+        z: i16,
+    },
     SetTowerCrew {
         x: i16,
         z: i16,
@@ -67,6 +74,8 @@ impl From<PlayerAction> for Command {
             PlayerAction::PlaceWorkshop { x, z } => Self::PlaceWorkshop { x, z },
             PlayerAction::SetGate { x, z, open } => Self::SetGate { x, z, open },
             PlayerAction::UpgradeTower { x, z } => Self::UpgradeTower { x, z },
+            PlayerAction::ExploreRegion { region } => Self::ExploreRegion { region },
+            PlayerAction::PlaceOutpost { x, z } => Self::PlaceOutpost { x, z },
             PlayerAction::SetTowerCrew { x, z, crew } => Self::SetTowerCrew { x, z, crew },
             PlayerAction::SetRepairPriority { x, z, priority } => {
                 Self::SetRepairPriority { x, z, priority }
