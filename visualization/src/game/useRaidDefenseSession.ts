@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GameFilesError, RaidDefenseSimulationClient, SavedGameError } from "../simulationClient";
 import type { DispatchResponse, RaidDefenseCommand, SnapshotView } from "../simulationTypes";
+import { message, type Message } from "./message";
 import { describeError, describeEvent, isConsequentialTick, TICK_INTERVAL_MS } from "./viewModel";
 
 const DEFAULT_SEED = 0x5eed;
 /** Most ticks one clock callback may catch up after a slow frame (1 s at the 100 ms cadence). */
 const MAX_CATCH_UP_TICKS = 10;
-const INITIALIZING_FEEDBACK = "Loading the game…";
-const READY_FEEDBACK =
-  "Choose a building below, then the tile to put it on. Drag turns the view; scroll or pinch zooms.";
+const INITIALIZING_FEEDBACK = message("play.feedback.loading");
+const READY_FEEDBACK = message("play.feedback.ready");
 
 /** The part of the simulation client the session needs: one query, one clock step, one command path. */
 export type SimulationSessionClient = {
@@ -25,7 +25,7 @@ export type SessionFailure = { kind: "files" | "save" | "other"; detail: string 
 export type RaidDefenseSessionOptions = {
   createClient?: () => Promise<SimulationSessionClient>;
   tickIntervalMs?: number;
-  /** Stops the live clock, for example while the field guide covers the battlefield. */
+  /** Stops the live clock and holds back commands, for example while the player has paused. */
   paused?: boolean;
 };
 
@@ -33,17 +33,17 @@ export type RaidDefenseSession = {
   /** Latest authoritative snapshot, or null until the simulation has started. */
   snapshot: SnapshotView | null;
   /** Latest player-facing feedback message. */
-  feedback: string;
+  feedback: Message;
   /** Whether the latest feedback says that a player command was refused. */
   refused: boolean;
   /** Set when the session could not start. */
   failure: SessionFailure | null;
   /** Raids in this scenario, or null when unknown. */
   waveCount: number | null;
-  /** The single player-command path. Returns null while no simulation is running. */
+  /** The single player-command path. Returns null while no simulation is running or it is paused. */
   issue: (command: RaidDefenseCommand) => DispatchResponse | null;
   /** Reports a presentation-only event (such as arming or cancelling placement) as feedback. */
-  announce: (message: string) => void;
+  announce: (text: Message) => void;
 };
 
 function createDefaultClient(): Promise<SimulationSessionClient> {
@@ -66,7 +66,7 @@ export function useRaidDefenseSession(options: RaidDefenseSessionOptions = {}): 
   const [client, setClient] = useState<SimulationSessionClient | null>(null);
   const [snapshot, setSnapshot] = useState<SnapshotView | null>(null);
   const paused = options.paused ?? false;
-  const [feedback, setFeedback] = useState(INITIALIZING_FEEDBACK);
+  const [feedback, setFeedback] = useState<Message>(INITIALIZING_FEEDBACK);
   const [refused, setRefused] = useState(false);
   const [failure, setFailure] = useState<SessionFailure | null>(null);
 
@@ -83,8 +83,9 @@ export function useRaidDefenseSession(options: RaidDefenseSessionOptions = {}): 
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          setFailure(describeFailure(error));
-          setFeedback(error instanceof Error ? error.message : "The game could not start.");
+          const reason = describeFailure(error);
+          setFailure(reason);
+          setFeedback(message("play.feedback.startFailed", { detail: reason.detail }));
         }
       });
     return () => {
@@ -112,7 +113,7 @@ export function useRaidDefenseSession(options: RaidDefenseSessionOptions = {}): 
       }
       due += tickIntervalMs;
       let latest: DispatchResponse | null = null;
-      let event: string | null = null;
+      let event: Message | null = null;
       for (let step = 0; step < steps; step += 1) {
         latest = client.advanceTick();
         if (!latest.ok) {
@@ -134,6 +135,12 @@ export function useRaidDefenseSession(options: RaidDefenseSessionOptions = {}): 
   const issue = useCallback(
     (command: RaidDefenseCommand) => {
       if (!client) return null;
+      // Orders wait while the clock stands still, so pausing gives no extra time to build.
+      if (paused) {
+        setRefused(true);
+        setFeedback(describeError("paused"));
+        return null;
+      }
       const response = client.dispatch(command);
       setSnapshot(response.snapshot);
       setRefused(!response.ok);
@@ -144,11 +151,11 @@ export function useRaidDefenseSession(options: RaidDefenseSessionOptions = {}): 
       );
       return response;
     },
-    [client],
+    [client, paused],
   );
 
-  const announce = useCallback((message: string) => {
-    setFeedback(message);
+  const announce = useCallback((text: Message) => {
+    setFeedback(text);
     setRefused(false);
   }, []);
 

@@ -6,6 +6,7 @@
 // of the rendered UI. It is acceptance infrastructure: changing the fake's semantics requires
 // independent acceptance re-verification.
 
+import { createI18n } from "@moritzbrantner/i18n";
 import { createElement, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
@@ -15,11 +16,20 @@ import {
   type RaidDefenseEvent,
   type SnapshotView,
 } from "../../src/simulationTypes";
+import { say, type Message, type Translate } from "../../src/game/message";
+import { translations } from "../../src/translations";
+
+const i18n = await createI18n({ fallbackLocale: "en", locale: "en", resources: translations });
+
+/** The session reports feedback as a message; the harness observes it as English text. */
+function inEnglish(text: Message) {
+  return say(i18n.t as unknown as Translate, text);
+}
 
 type TickEvent = Extract<RaidDefenseEvent, { type: "tick_advanced" }>;
 type Session = {
   snapshot: SnapshotView | null;
-  feedback: string;
+  feedback: Message;
   issue: (command: RaidDefenseCommand) => DispatchResponse | null;
 };
 type SessionOptions = {
@@ -260,7 +270,7 @@ const harness = {
       snapshotTick: latest?.snapshot?.tick ?? null,
       snapshotWood: latest?.snapshot?.wood ?? null,
       snapshotTownHealth: latest?.snapshot?.town_health ?? null,
-      feedback: latest?.feedback ?? null,
+      feedback: latest ? inEnglish(latest.feedback) : null,
       clientTick: client?.tick ?? 0,
       advanceTickCalls: calls.filter((call) => call.method === "advanceTick").length,
       dispatchedCommands: calls.flatMap((call) => (call.method === "dispatch" ? [call.command] : [])),

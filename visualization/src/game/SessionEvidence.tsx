@@ -1,3 +1,5 @@
+import { useTranslation } from "@moritzbrantner/i18n/react";
+
 type SessionEvidenceProps = {
   seed: string;
   gridWidth: number;
@@ -16,15 +18,16 @@ export function SessionEvidence({
   projectiles,
   checksum,
 }: SessionEvidenceProps) {
+  const { t } = useTranslation();
   return (
     <footer className="evidence-line">
-      <span>Seed {seed}</span>
-      <span>
-        Map {gridWidth}×{gridHeight}
+      <span>{t("play.evidence.seed", { value: seed })}</span>
+      <span>{t("play.evidence.map", { width: gridWidth, height: gridHeight })}</span>
+      <span>{t("play.evidence.contract", { value: contractVersion })}</span>
+      <span data-testid="projectile-count">
+        {t("play.evidence.projectiles", { value: projectiles })}
       </span>
-      <span>Contract v{contractVersion}</span>
-      <span data-testid="projectile-count">Projectiles {projectiles}</span>
-      <span data-testid="checksum">Checksum {checksum}</span>
+      <span data-testid="checksum">{t("play.evidence.checksum", { value: checksum })}</span>
     </footer>
   );
 }

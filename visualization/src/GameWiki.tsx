@@ -1,9 +1,38 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useLocale, useTranslation } from "@moritzbrantner/i18n/react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { guideTexts, type GuideSection as GuideSectionTexts } from "./guideTexts";
+import type { AppLocale } from "./translations";
 import "./GameWiki.css";
 
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function GuideSection({ section }: { section: GuideSectionTexts }) {
+  return (
+    <section>
+      <h3>{section.title}</h3>
+      {section.paragraphs?.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+      {section.steps ? (
+        <ol>
+          {section.steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      ) : null}
+      {section.terms ? (
+        <dl>
+          {section.terms.map(({ term, text }) => (
+            <Fragment key={term}>
+              <dt>{term}</dt>
+              <dd>{text}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      ) : null}
+    </section>
+  );
+}
 
 /** The button that opens the field guide, and the guide itself. */
 export function GameWiki({
@@ -16,6 +45,8 @@ export function GameWiki({
   onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale<AppLocale>();
   const [open, setOpen] = useState(false);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
@@ -100,113 +131,25 @@ export function GameWiki({
           >
             <header className="wiki-header">
               <div>
-                <h2 id="wiki-title">Raid Defense field guide</h2>
-                {onOpenChange ? <p>The game is paused while you read.</p> : null}
+                <h2 id="wiki-title">{t("guide.title")}</h2>
+                {onOpenChange ? <p>{t("guide.paused")}</p> : null}
               </div>
               <button
                 className="wiki-close"
                 type="button"
                 onClick={() => setOpen(false)}
                 autoFocus
-                aria-label="Close field guide"
+                aria-label={t("guide.closeLabel")}
                 data-testid="close-wiki"
               >
-                Close
+                {t("guide.close")}
               </button>
             </header>
 
             <div className="wiki-content">
-              <section>
-                <h3>How to play</h3>
-                <p>
-                  Hold the Town Hall until the last raid is over. By day your workers gather wood
-                  and you build. When the day ends, raiders come in through the gates at the edges
-                  of the map.
-                </p>
-                <ol>
-                  <li>Build a Sawmill near trees. It is your source of wood.</li>
-                  <li>Build an Arrow tower between a gate and the Town Hall.</li>
-                  <li>Keep adding towers and upgrades. Each raid brings different raiders.</li>
-                </ol>
-              </section>
-
-              <section>
-                <h3>Controls</h3>
-                <dl>
-                  <dt>Build</dt>
-                  <dd>
-                    Choose a building, then a tile. Cancel or Escape stops placing. You can also set
-                    the tile with X and Z, or with the arrows on a phone.
-                  </dd>
-                  <dt>Look around</dt>
-                  <dd>Drag to turn the view. Scroll or pinch to zoom.</dd>
-                  <dt>Inspect and upgrade</dt>
-                  <dd>Click or tap a tile to see what is on it. Select a tower to upgrade it.</dd>
-                  <dt>Start raid now</dt>
-                  <dd>Calls the next raid early. You do not have to: raids also come on their own.</dd>
-                  <dt>Take a break</dt>
-                  <dd>Time stands still in the menu. The game saves itself in this browser.</dd>
-                </dl>
-              </section>
-
-              <section>
-                <h3>Forests, sawmills, and storage</h3>
-                <p>
-                  Workers walk to a forest, cut wood and carry it to a Sawmill, however far away it
-                  is. From there they carry it to the Town Hall or a Storage house. Only wood that
-                  has arrived there can be spent, so short ways pay off.
-                </p>
-                <p>
-                  A forest that is used up grows back completely after a while. When storage is full,
-                  workers cannot unload: spend wood or build a Storage house.
-                </p>
-              </section>
-
-              <section>
-                <h3>Workers and construction</h3>
-                <p>
-                  Workers do their jobs on their own. A new tower is a building site until they have
-                  carried enough wood to it, and it does not shoot before that. Other buildings are
-                  ready at once. During a raid all work stops, so finish towers by day. If storage is
-                  full, workers carry their wood straight to a building site.
-                </p>
-              </section>
-
-              <section>
-                <h3>Defenses</h3>
-                <p>
-                  Arrow towers shoot fast at raiders close by. Cannon towers shoot slowly, hit hard
-                  and reach farther. Buildings block the way, so you can lead raiders along your
-                  towers, but one way through must stay open for raiders and workers.
-                </p>
-              </section>
-
-              <section>
-                <h3>Raiders</h3>
-                <p>
-                  Raiders go to the nearest Storage house or Town Hall that holds wood and steal from
-                  it. When there is no stored wood left, they attack the Town Hall. The game is lost
-                  when its health reaches zero.
-                </p>
-              </section>
-
-              <section>
-                <h3>Houses</h3>
-                <p>
-                  Houses bring more workers, and workers shelter in the nearest one during raids. Houses
-                  unlock after you have held off a number of raids;
-                  the House button shows how many.
-                </p>
-              </section>
-
-              <section>
-                <h3>Deterministic simulation</h3>
-                <p>
-                  For the curious: the same start and the same moves always lead to the same game. A
-                  saved game is stored as your moves and played again when you resume. The seed and
-                  checksum below the game identify a run.
-                </p>
-              </section>
+              {guideTexts[locale].sections.map((section) => (
+                <GuideSection key={section.title} section={section} />
+              ))}
             </div>
           </section>
         </div>,

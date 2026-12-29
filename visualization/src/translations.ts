@@ -1,10 +1,13 @@
 import type { TranslationResources } from "@moritzbrantner/i18n";
+import { editorTexts } from "./editorTexts";
+import { playTexts } from "./gameTexts";
 
 export const supportedLocales = ["en", "de"] as const;
 export type AppLocale = (typeof supportedLocales)[number];
 
 export const translations = {
   en: {
+    editor: editorTexts.en,
     game: {
       defeat: {
         body: "Raiders broke in and destroyed it. They attack the Town Hall when there is no stored wood left for them to steal.",
@@ -27,6 +30,12 @@ export const translations = {
         lostBody: "The browser took the graphics memory away. The game is paused and goes on as soon as the view is back. If it stays like this, reload the page and choose Resume.",
         lostTitle: "The 3D view was interrupted",
       },
+    },
+    guide: {
+      close: "Close",
+      closeLabel: "Close field guide",
+      paused: "The game is paused while you read.",
+      title: "Raid Defense field guide",
     },
     menu: {
       cancel: "Cancel",
@@ -53,6 +62,7 @@ export const translations = {
       technicalNote: "Free, no account. The game runs in your browser on a Rust simulation.",
       title: "Raid Defense",
     },
+    play: playTexts.en,
     problem: {
       crash: {
         body: "The game stopped because of an error. Your game was saved up to the last second before it. Reload the page and choose Resume.",
@@ -94,7 +104,7 @@ export const translations = {
       intro:
         "These settings change how the game looks, not how it plays. They also apply to a saved game.",
       language: {
-        description: "The menu and settings are translated. The game itself is in English.",
+        description: "Applies to the menu, the game and the scenario editor.",
         german: "Deutsch",
         english: "English",
         title: "Language",
@@ -114,6 +124,7 @@ export const translations = {
     },
   },
   de: {
+    editor: editorTexts.de,
     game: {
       defeat: {
         body: "Plünderer sind eingedrungen und haben es zerstört. Sie greifen das Rathaus an, wenn kein gelagertes Holz mehr zu stehlen ist.",
@@ -137,11 +148,17 @@ export const translations = {
         lostTitle: "Die 3D-Ansicht wurde unterbrochen",
       },
     },
+    guide: {
+      close: "Schließen",
+      closeLabel: "Handbuch schließen",
+      paused: "Das Spiel ist angehalten, während du liest.",
+      title: "Handbuch zu Raid Defense",
+    },
     menu: {
       cancel: "Abbrechen",
       description:
         "Deine Arbeiter holen Holz. Baue damit Türme und halte Plünderer von deinen Lagern und dem Rathaus fern. Sie kommen am Ende jedes Tages.",
-      howToPlay: "So wird gespielt (Englisch)",
+      howToPlay: "So wird gespielt",
       kicker: "Siedlungsverteidigung",
       newGame: "Neues Spiel",
       replaceAndStart: "Ersetzen und starten",
@@ -162,6 +179,7 @@ export const translations = {
       technicalNote: "Kostenlos, ohne Konto. Das Spiel läuft in deinem Browser auf einer Rust-Simulation.",
       title: "Raid Defense",
     },
+    play: playTexts.de,
     problem: {
       crash: {
         body: "Das Spiel wurde durch einen Fehler beendet. Es ist bis zur letzten Sekunde davor gespeichert. Lade die Seite neu und wähle Fortsetzen.",
@@ -203,7 +221,7 @@ export const translations = {
       intro:
         "Diese Einstellungen ändern, wie das Spiel aussieht, nicht wie es sich spielt. Sie gelten auch für einen Spielstand.",
       language: {
-        description: "Menü und Einstellungen sind übersetzt. Das Spiel selbst ist auf Englisch.",
+        description: "Gilt für das Menü, das Spiel und den Szenarioeditor.",
         german: "Deutsch",
         english: "English",
         title: "Sprache",

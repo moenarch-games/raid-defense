@@ -6,6 +6,7 @@ import { BuildActions } from "./game/BuildActions";
 import { GameFeedback } from "./game/GameFeedback";
 import { GameOutcome } from "./game/GameOutcome";
 import { GameWorld } from "./game/GameWorld";
+import { PauseControl } from "./game/PauseControl";
 import { SelectedCellControls } from "./game/SelectedCellControls";
 import { SessionEvidence } from "./game/SessionEvidence";
 import { SettlementStatus } from "./game/SettlementStatus";
@@ -16,8 +17,9 @@ import {
   deriveNotice,
   deriveOutcome,
   deriveSettlementStatus,
-  deriveTowerUpgrade,
+  deriveTileActions,
   describeSelection,
+  PAUSED_NOTICE,
   placementName,
 } from "./game/viewModel";
 import { WaveControl } from "./game/WaveControl";
@@ -37,8 +39,9 @@ function App({ paused, actions, onNewGame, onMenu }: AppProps) {
   const { t } = useTranslation();
   const [viewLost, setViewLost] = useState(false);
   const [viewFailed, setViewFailed] = useState(false);
+  const [stopped, setStopped] = useState(false);
   const { snapshot, feedback, refused, failure, waveCount, issue, announce } = useRaidDefenseSession({
-    paused: paused || viewLost || viewFailed,
+    paused: paused || stopped || viewLost || viewFailed,
   });
   const selection = useBattlefieldSelection({
     grid: snapshot ? { width: snapshot.grid_width, height: snapshot.grid_height } : null,
@@ -84,9 +87,10 @@ function App({ paused, actions, onNewGame, onMenu }: AppProps) {
         <SettlementStatus status={status} />
         <div className="top-actions">
           {actions}
+          <PauseControl paused={stopped} enabled={outcome === null} onChange={setStopped} />
           <WaveControl
             label={status.waveActionLabel}
-            canStart={status.canStartWave && outcome === null}
+            canStart={status.canStartWave && outcome === null && !stopped}
             onStartWave={() => issue({ type: "start_wave" })}
           />
         </div>
@@ -95,7 +99,7 @@ function App({ paused, actions, onNewGame, onMenu }: AppProps) {
       <BattlefieldPanel
         meters={status}
         armedBuildingName={armedBuildingName}
-        notice={deriveNotice(snapshot, waveCount)}
+        notice={stopped ? PAUSED_NOTICE : deriveNotice(snapshot, waveCount)}
       >
         <BattlefieldView lost={viewLost} onFailed={() => setViewFailed(true)}>
           <GameWorld
@@ -118,12 +122,12 @@ function App({ paused, actions, onNewGame, onMenu }: AppProps) {
         ) : null}
       </BattlefieldPanel>
 
-      <section className="build-bar" aria-label="Build controls" data-testid="mobile-command-dock">
+      <section className="build-bar" aria-label={t("play.controls.build")} data-testid="mobile-command-dock">
         <SelectedCellControls
           grid={grid}
           selectedCell={selectedCell}
           draft={selection.coordinateDraft}
-          armedBuildingName={armedBuildingName}
+          placing={placement !== null}
           description={describeSelection(snapshot, selectedCell, placement)}
           onEditCoordinate={selection.editCoordinate}
           onSelectCell={selection.inspectCell}
@@ -133,11 +137,10 @@ function App({ paused, actions, onNewGame, onMenu }: AppProps) {
         <BuildActions
           options={deriveBuildOptions(snapshot)}
           armed={placement}
-          upgrade={deriveTowerUpgrade(snapshot, selectedCell)}
+          tileActions={deriveTileActions(snapshot, selectedCell)}
+          paused={stopped}
           onArm={selection.armPlacement}
-          onUpgrade={() =>
-            selectedCell && issue({ type: "upgrade_tower", x: selectedCell.x, z: selectedCell.z })
-          }
+          onCommand={issue}
         />
         <GameFeedback message={feedback} refused={refused} />
       </section>

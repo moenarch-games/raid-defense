@@ -292,7 +292,7 @@ export default function RootApp() {
               {t("game.menu")}
             </button>
             <GameWiki className="bar-button" onOpenChange={setGuideOpen}>
-              Field guide
+              {t("play.controls.fieldGuide")}
             </GameWiki>
           </>
         }
