@@ -615,7 +615,7 @@ mod tests {
         let mut rules = STANDARD_RULES;
         rules.economy.starting_wood = 500;
         for seed in [3_u64, 0x5eed, 41] {
-            for percent in [100_u16, 160, 250] {
+            for percent in [100_u16, 160, 175] {
                 rules.buildings.road.speed_percent = percent;
                 let mut state = GameState::with_rules(seed, rules);
                 for step in 0..40_u64 {

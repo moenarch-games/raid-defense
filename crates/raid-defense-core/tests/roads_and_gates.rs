@@ -1,9 +1,11 @@
 //! Roads speed up workers and raiders alike. Gates redirect raids, but only by
 //! day, and never by closing the last way.
 
+use std::collections::BTreeMap;
+
 use raid_defense_core::{
-    Cell, Command, EntityKind, EntitySnapshot, Event, GameError, GameRules, GameState, RulesError,
-    STANDARD_RULES,
+    Cell, Command, EntityKind, EntitySnapshot, Event, GameError, GameRules, GameState, PersonState,
+    RulesError, STANDARD_RULES,
 };
 
 const SEED: u64 = 7;
@@ -41,7 +43,7 @@ fn build_road(state: &mut GameState, cells: impl IntoIterator<Item = Cell>) -> u
         .count()
 }
 
-/// Ticks until workers have brought 200 wood from a sawmill to the Town Hall.
+/// Ticks of the quickest loaded walk from a sawmill to the Town Hall.
 fn delivery_time(with_road: bool) -> u64 {
     let mut rules = rules();
     rules.economy.starting_wood = 100;
@@ -52,12 +54,19 @@ fn delivery_time(with_road: bool) -> u64 {
     if with_road {
         assert!(build_road(&mut state, (3..9).map(|z| Cell::new(10, z))) >= 4);
     }
-    let goal = state.wood() + 200;
-    while state.wood() < goal {
+    let mut started = BTreeMap::new();
+    let mut quickest = u64::MAX;
+    for _ in 0..2_000 {
         state.advance_tick();
-        assert!(state.tick() < 20_000);
+        for person in entities(&state, EntityKind::Person) {
+            if person.person_state == Some(PersonState::ToStorage) {
+                started.entry(person.id).or_insert(state.tick());
+            } else if let Some(start) = started.remove(&person.id) {
+                quickest = quickest.min(state.tick() - start);
+            }
+        }
     }
-    state.tick()
+    quickest
 }
 
 /// Tick at which the first raider steals something.
@@ -87,7 +96,10 @@ fn theft_time(with_roads: bool) -> u64 {
 #[test]
 fn roads_speed_up_workers_and_raiders() {
     let (path, road) = (delivery_time(false), delivery_time(true));
-    assert!(road < path, "workers: {road} with a road, {path} without");
+    assert!(
+        road * 4 < path * 3,
+        "workers: {road} with a road, {path} without"
+    );
     let (path, road) = (theft_time(false), theft_time(true));
     assert!(road < path, "raiders: {road} with roads, {path} without");
 }
