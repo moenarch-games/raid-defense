@@ -1,5 +1,9 @@
 use super::*;
 
+/// Speed of a movement whose person has just reached the next cell and has not
+/// been given a new step yet.
+const ARRIVED: u16 = 0;
+
 impl GameState {
     pub(super) fn run_person_logistics_system(&mut self, report: &mut TickReport) {
         if !self.is_rallying() {
@@ -361,7 +365,13 @@ impl GameState {
     /// Move a person along their route. Returns the cell they just reached, or
     /// `None` while they are between cells or have no route yet.
     fn step_person(&mut self, entity: EntityId, person: Person) -> Option<Cell> {
-        let Some(mut movement) = self.movements.get(entity_key(entity)).copied() else {
+        let on_the_way = |movement: &Movement| movement.speed_milli != ARRIVED;
+        let Some(mut movement) = self
+            .movements
+            .get(entity_key(entity))
+            .copied()
+            .filter(on_the_way)
+        else {
             self.rebuild_person_movement(entity, person);
             return None;
         };
@@ -375,9 +385,11 @@ impl GameState {
         self.transforms
             .insert(entity_key(entity), Transform::at_cell(movement.to));
         // Callers replace or remove the movement; keep it at the reached cell so
-        // that every position query in between sees where the person stands.
-        movement.progress_milli = 0;
+        // that every position query in between sees where the person stands. What
+        // is left of this tick's walk counts towards the next cell.
+        movement.progress_milli -= CELL_SCALE as u16;
         movement.from = movement.to;
+        movement.speed_milli = ARRIVED;
         self.movements.insert(entity_key(entity), movement);
         Some(movement.from)
     }
@@ -691,12 +703,17 @@ impl GameState {
     pub(super) fn route_person_to_goals(&mut self, entity: EntityId, start: Cell, goals: &[Cell]) {
         if let Some(next) = self.next_path_step_to_any(start, goals, None) {
             let speed_milli = self.speed_into(next, self.rules.population.speed_milli);
+            let progress_milli = self
+                .movements
+                .get(entity_key(entity))
+                .filter(|movement| movement.speed_milli == ARRIVED && movement.from == start)
+                .map_or(0, |movement| movement.progress_milli);
             self.movements.insert(
                 entity_key(entity),
                 Movement {
                     from: start,
                     to: next,
-                    progress_milli: 0,
+                    progress_milli,
                     speed_milli,
                 },
             );

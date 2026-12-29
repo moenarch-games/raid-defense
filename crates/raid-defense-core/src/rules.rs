@@ -99,7 +99,10 @@ impl GameRules {
         if !self.buildings.workshop.is_valid() {
             return Err(RulesError::InvalidWorkshop);
         }
-        if self.buildings.road.speed_percent < 100 || self.buildings.road.speed_percent > 1_000 {
+        // A person enters at most one new cell per tick, also on a road.
+        let road_speed =
+            self.population.speed_milli as u32 * self.buildings.road.speed_percent as u32 / 100;
+        if self.buildings.road.speed_percent < 100 || road_speed > 1_000 {
             return Err(RulesError::InvalidRoadSpeed);
         }
         if self.repairs.health_per_wood == 0 || self.repairs.ticks_per_wood == 0 {
