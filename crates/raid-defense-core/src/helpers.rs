@@ -70,7 +70,13 @@ fn town_goal_cells() -> Vec<Cell> {
     cells
 }
 
+/// Whether a cell fits into the largest possible world. Cells that a scenario
+/// does not have are blocked in its terrain.
 const fn in_bounds(cell: Cell) -> bool {
+    cell.x >= 0 && cell.x < WORLD_WIDTH && cell.z >= 0 && cell.z < WORLD_HEIGHT
+}
+
+const fn is_home_cell(cell: Cell) -> bool {
     cell.x >= 0 && cell.x < GRID_WIDTH && cell.z >= 0 && cell.z < GRID_HEIGHT
 }
 
@@ -80,12 +86,12 @@ fn cell_index(cell: Cell) -> Option<usize> {
     }
     let x = usize::try_from(cell.x).ok()?;
     let z = usize::try_from(cell.z).ok()?;
-    let width = usize::try_from(GRID_WIDTH).ok()?;
+    let width = usize::try_from(WORLD_WIDTH).ok()?;
     Some(z * width + x)
 }
 
 const fn grid_cell_count() -> usize {
-    GRID_WIDTH as usize * GRID_HEIGHT as usize
+    WORLD_WIDTH as usize * WORLD_HEIGHT as usize
 }
 
 fn neighbors(cell: Cell) -> impl Iterator<Item = Cell> {
@@ -115,11 +121,11 @@ fn cell_for_transform(transform: Transform) -> Cell {
     let x = transform
         .x_milli
         .div_euclid(CELL_SCALE)
-        .clamp(0, i32::from(GRID_WIDTH - 1));
+        .clamp(0, i32::from(WORLD_WIDTH - 1));
     let z = transform
         .z_milli
         .div_euclid(CELL_SCALE)
-        .clamp(0, i32::from(GRID_HEIGHT - 1));
+        .clamp(0, i32::from(WORLD_HEIGHT - 1));
     Cell::new(x as i16, z as i16)
 }
 

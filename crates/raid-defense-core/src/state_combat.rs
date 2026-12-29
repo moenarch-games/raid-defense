@@ -27,7 +27,9 @@ impl GameState {
         let mut tower_ids = self
             .towers
             .iter()
-            .filter_map(|(key, tower)| (tower.level > 0).then_some(key_entity(key)))
+            .filter_map(|(key, tower)| {
+                (tower.level > 0 && self.is_active(key_entity(key))).then_some(key_entity(key))
+            })
             .collect::<Vec<_>>();
         tower_ids.sort_unstable();
 
@@ -182,11 +184,11 @@ impl GameState {
         let radius = i64::from(radius);
         let (x, z) = (i64::from(center.x_milli), i64::from(center.z_milli));
         let mut found = Vec::new();
-        for cell_z in grid_axis_cell(z - radius, GRID_HEIGHT - 1)
-            ..=grid_axis_cell(z + radius, GRID_HEIGHT - 1)
+        for cell_z in grid_axis_cell(z - radius, WORLD_HEIGHT - 1)
+            ..=grid_axis_cell(z + radius, WORLD_HEIGHT - 1)
         {
-            for cell_x in grid_axis_cell(x - radius, GRID_WIDTH - 1)
-                ..=grid_axis_cell(x + radius, GRID_WIDTH - 1)
+            for cell_x in grid_axis_cell(x - radius, WORLD_WIDTH - 1)
+                ..=grid_axis_cell(x + radius, WORLD_WIDTH - 1)
             {
                 for &raider in index.cell(cell_x, cell_z) {
                     let Some(position) = self.transforms.get(entity_key(raider)) else {
@@ -222,9 +224,7 @@ impl GameState {
     }
 
     pub(super) fn raider_cell_index(&self) -> RaiderCellIndex {
-        let cell_count = usize::try_from(GRID_WIDTH).unwrap_or_default()
-            * usize::try_from(GRID_HEIGHT).unwrap_or_default();
-        let mut cells = vec![Vec::new(); cell_count];
+        let mut cells = vec![Vec::new(); grid_cell_count()];
         for key in self.raiders.keys() {
             let Some(transform) = self.transforms.get(key) else {
                 continue;
@@ -261,10 +261,10 @@ impl GameState {
         let range_sq = range * range;
         let tower_x = i64::from(tower_position.x_milli);
         let tower_z = i64::from(tower_position.z_milli);
-        let min_x = grid_axis_cell(tower_x - range, GRID_WIDTH - 1);
-        let max_x = grid_axis_cell(tower_x + range, GRID_WIDTH - 1);
-        let min_z = grid_axis_cell(tower_z - range, GRID_HEIGHT - 1);
-        let max_z = grid_axis_cell(tower_z + range, GRID_HEIGHT - 1);
+        let min_x = grid_axis_cell(tower_x - range, WORLD_WIDTH - 1);
+        let max_x = grid_axis_cell(tower_x + range, WORLD_WIDTH - 1);
+        let min_z = grid_axis_cell(tower_z - range, WORLD_HEIGHT - 1);
+        let max_z = grid_axis_cell(tower_z + range, WORLD_HEIGHT - 1);
 
         let mut best: Option<(std::cmp::Reverse<u8>, i64, EntityId)> = None;
         let mut evaluated = 0_u64;
@@ -333,10 +333,7 @@ impl GameState {
                     .copied()
                     .expect("raider ids come from the raider store");
 
-                if raider
-                    .escape
-                    .is_some_and(|edge| edge.spawn_cell() == movement.from)
-                {
+                if raider.escape.is_some_and(|exit| exit == movement.from) {
                     report.wood_escaped = report
                         .wood_escaped
                         .saturating_add(saturating_u16(raider.cargo_wood));
@@ -426,7 +423,7 @@ impl GameState {
         self.count_work(|work| work.path_follow_steps += 1);
         let goals = raider.escape.map_or_else(
             || self.storage_goal_cells(raider.target_storage, None),
-            |edge| vec![edge.spawn_cell()],
+            |exit| vec![exit],
         );
         self.with_distance_field(&goals, None, |field| field?.next_step(from))
     }
@@ -476,11 +473,14 @@ impl GameState {
 
     #[cfg(test)]
     pub(super) fn spawn_raider(&mut self, edge: Edge) {
-        self.spawn_raider_as(edge, RaiderArchetype::Basic);
+        self.spawn_raider_as(
+            Entrance::new(edge, edge.spawn_cell()),
+            RaiderArchetype::Basic,
+        );
     }
 
-    pub(super) fn spawn_raider_as(&mut self, edge: Edge, archetype: RaiderArchetype) {
-        let from = edge.spawn_cell();
+    pub(super) fn spawn_raider_as(&mut self, entrance: Entrance, archetype: RaiderArchetype) {
+        let from = entrance.cell;
         let target_storage = self.nearest_raider_storage(from);
         let goals = self.storage_goal_cells(target_storage, None);
         let to = self
@@ -531,7 +531,7 @@ impl GameState {
             entity_key(entity),
             Raider {
                 archetype,
-                edge,
+                edge: entrance.edge,
                 target_storage,
                 cargo_wood: 0,
                 escape: None,
@@ -697,8 +697,8 @@ mod tests {
     #[test]
     fn field_retargeting_matches_existing_bfs_storage_choice() {
         let mut state = GameState::new(17);
-        let storage_cell = (1..GRID_HEIGHT - 1)
-            .flat_map(|z| (1..GRID_WIDTH - 1).map(move |x| Cell::new(x, z)))
+        let storage_cell = (1..WORLD_HEIGHT - 1)
+            .flat_map(|z| (1..WORLD_WIDTH - 1).map(move |x| Cell::new(x, z)))
             .find(|cell| {
                 state
                     .validate_command(Command::PlaceStorageHouse {

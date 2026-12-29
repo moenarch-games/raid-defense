@@ -30,6 +30,7 @@ impl GameState {
     pub(super) fn check_place_road(&self, cell: Cell) -> Result<u32, GameError> {
         self.require_buildable(Buildable::Road)?;
         self.validate_open_cell(cell)?;
+        self.require_secured(cell)?;
         if self.cell_has_building(cell) {
             return Err(GameError::CellOccupied);
         }
@@ -78,9 +79,10 @@ impl GameState {
         if self.town_health() == 0 {
             return Err(GameError::GameOver);
         }
-        if !in_bounds(cell) {
+        if !self.cell_exists(cell) {
             return Err(GameError::OutOfBounds);
         }
+        self.require_secured(cell)?;
         let entity = self
             .building_at(cell)
             .filter(|entity| self.gates.get(entity_key(*entity)).is_some())

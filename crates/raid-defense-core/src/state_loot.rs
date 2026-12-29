@@ -80,17 +80,17 @@ impl GameState {
         }
     }
 
-    /// The gate a loaded raider reaches first, ties in edge order.
-    pub(super) fn nearest_exit(&self, start: Cell) -> Edge {
-        Edge::ALL
+    /// The gate a loaded raider reaches first, ties in gate order.
+    pub(super) fn nearest_exit(&self, start: Cell) -> Cell {
+        self.raid_entrances()
             .into_iter()
-            .filter_map(|edge| {
-                let distance = self.with_distance_field(&[edge.spawn_cell()], None, |field| {
-                    field?.distance(start)
-                })?;
-                Some((distance, edge_code(edge), edge))
+            .enumerate()
+            .filter_map(|(order, entrance)| {
+                let distance = self
+                    .with_distance_field(&[entrance.cell], None, |field| field?.distance(start))?;
+                Some((distance, order, entrance.cell))
             })
-            .min_by_key(|(distance, code, _)| (*distance, *code))
-            .map_or(Edge::North, |(_, _, edge)| edge)
+            .min()
+            .map_or(Edge::North.spawn_cell(), |(_, _, cell)| cell)
     }
 }

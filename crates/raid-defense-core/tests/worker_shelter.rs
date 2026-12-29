@@ -43,6 +43,18 @@ fn shelter_rules() -> GameRules {
     rules
 }
 
+/// Advance until someone with empty hands is close to the house.
+fn wait_for_a_free_worker_near(state: &mut GameState, house: Cell) {
+    let start = state.tick();
+    while !people(state).iter().any(|person| {
+        person.cargo_wood == 0
+            && (person.cell.x - house.x).abs() + (person.cell.z - house.z).abs() <= 3
+    }) {
+        state.advance_tick();
+        assert!(state.tick() < start + 2_000, "nobody ever came near");
+    }
+}
+
 /// A sawmill in the west with a House beside it, both far from the Town Hall.
 fn settlement_with_house(rules: GameRules) -> (GameState, Cell) {
     let mut state = GameState::with_rules(SEED, rules);
@@ -88,7 +100,7 @@ fn a_tower_is_built_while_settlement_storage_is_full() {
 #[test]
 fn workers_shelter_in_the_nearest_house_and_go_back_to_work_after_the_raid() {
     let (mut state, house) = settlement_with_house(shelter_rules());
-    advance(&mut state, 200);
+    wait_for_a_free_worker_near(&mut state, house);
     state.apply(Command::StartWave).expect("rally should start");
     let mut entered = false;
     for _ in 0..state.rules().cycle.raid_rally_ticks {
@@ -185,7 +197,7 @@ fn late_workers_walk_on_during_the_raid_and_keep_their_cargo() {
 #[test]
 fn a_house_with_someone_inside_cannot_be_sealed_and_the_run_replays() {
     let (mut state, house) = settlement_with_house(shelter_rules());
-    advance(&mut state, 200);
+    wait_for_a_free_worker_near(&mut state, house);
     state.apply(Command::StartWave).expect("rally should start");
     advance(&mut state, 49);
     let inside = people(&state)
@@ -207,8 +219,8 @@ fn a_house_with_someone_inside_cannot_be_sealed_and_the_run_replays() {
     }
     assert!(accepted < 4, "the last way out must stay open");
 
-    let (mut again, _) = settlement_with_house(shelter_rules());
-    advance(&mut again, 200);
+    let (mut again, house) = settlement_with_house(shelter_rules());
+    wait_for_a_free_worker_near(&mut again, house);
     again.apply(Command::StartWave).expect("rally should start");
     advance(&mut again, 49);
     for command in commands {

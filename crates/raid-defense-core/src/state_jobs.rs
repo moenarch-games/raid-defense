@@ -59,6 +59,8 @@ struct JobBoard {
     stocked_storage: Vec<EntityId>,
     /// Sawmills with free local capacity, in ascending entity order.
     sawmills_with_capacity: Vec<EntityId>,
+    /// Travel time from each open forest to the nearest sawmill with room.
+    forest_to_sawmill: BTreeMap<EntityId, u32>,
 }
 
 type Claims = BTreeMap<(JobKind, EntityId), u32>;
@@ -166,6 +168,12 @@ impl GameState {
                 continue;
             }
             let start = self.person_cell(entity);
+            if matches!(person.duty, Some(Duty::Explore(_))) && person.cargo == 0 {
+                // The raid interrupted the expedition. It goes on where it stopped.
+                self.send_to_post(entity, &mut person, start);
+                self.people.insert(entity_key(entity), person);
+                continue;
+            }
             if person.cargo > 0 {
                 // The raid interrupted this delivery. Take it up again, or wait
                 // at the Town Hall until something can take the cargo.
@@ -326,7 +334,9 @@ impl GameState {
         Some(building)
     }
 
-    /// Spread people over stocked forests before doubling up on one.
+    /// Spread people over stocked forests before doubling up on one. Among equally
+    /// busy forests the shortest whole trip wins: to the forest and on to a
+    /// sawmill with room.
     fn pick_forest(
         &self,
         person: &Person,
@@ -343,8 +353,9 @@ impl GameState {
                 let claimed_wood = claimed(claims, JobKind::Forest, forest);
                 let goals = self.forest_goal_cells(forest, None);
                 let distance = self.path_distance_to_any(start, &goals, None)?;
+                let trip = distance.saturating_add(*board.forest_to_sawmill.get(&forest)?);
                 let claimed_batches = claimed_wood.checked_div(batch).unwrap_or(0);
-                Some((claimed_batches, claimed_wood, distance, forest))
+                Some((claimed_batches, claimed_wood, trip, forest))
             })
             .min()
             .map(|(_, _, _, forest)| forest)
@@ -403,13 +414,21 @@ impl GameState {
         }
         // Loot waits where it lies until some storage can take it.
         if storage_has_room {
-            for key in self.loot.keys() {
+            for (key, cell) in self.loot.iter() {
+                if !self.cell_is_secured(*cell) {
+                    continue;
+                }
                 self.examine_candidate();
                 let amount = self.storage.get(key).map_or(0, |storage| storage.wood);
                 board.post(JobKind::Loot, key_entity(key), amount, claims);
             }
         }
-        let mut sawmills = self.producers.keys().map(key_entity).collect::<Vec<_>>();
+        let mut sawmills = self
+            .producers
+            .keys()
+            .map(key_entity)
+            .filter(|sawmill| self.is_active(*sawmill))
+            .collect::<Vec<_>>();
         sawmills.sort_unstable();
         for entity in sawmills {
             self.examine_candidate();
@@ -422,12 +441,25 @@ impl GameState {
             board.post(JobKind::Haul, entity, storage.wood, claims);
         }
         if !board.sawmills_with_capacity.is_empty() {
+            let sawmill_cells = board
+                .sawmills_with_capacity
+                .iter()
+                .flat_map(|sawmill| self.storage_goal_cells(*sawmill, None))
+                .collect::<Vec<_>>();
             for (key, building) in self.buildings.iter() {
                 if building.kind == BuildingKind::Forest
+                    && self.is_active_building(building)
                     && let Some(storage) = self.storage.get(key)
                 {
                     self.examine_candidate();
-                    board.post(JobKind::Forest, key_entity(key), storage.wood, claims);
+                    let forest = key_entity(key);
+                    let forest_cells = self.adjacent_walkable_cells(building.cell, None);
+                    if let Some(time) =
+                        self.distance_between_goal_sets(&forest_cells, &sawmill_cells)
+                    {
+                        board.forest_to_sawmill.insert(forest, time);
+                        board.post(JobKind::Forest, forest, storage.wood, claims);
+                    }
                 }
             }
         }

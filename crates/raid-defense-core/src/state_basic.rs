@@ -38,6 +38,7 @@ impl GameState {
             under_construction: SparseMap::new(),
             gates: SparseMap::new(),
             ammunition: SparseMap::new(),
+            regions: Vec::new(),
             repair_priorities: SparseMap::new(),
             people: SparseMap::new(),
             work_ticks: SparseMap::new(),
@@ -83,6 +84,7 @@ impl GameState {
             state.spawn_person();
         }
         state.spawn_seeded_forests();
+        state.spawn_regions();
         Ok(state)
     }
 
@@ -228,6 +230,8 @@ impl GameState {
             Command::PlaceWorkshop { x, z } => self.place_workshop(Cell::new(x, z)),
             Command::SetGate { x, z, open } => self.set_gate(Cell::new(x, z), open),
             Command::UpgradeTower { x, z } => self.upgrade_tower(Cell::new(x, z)),
+            Command::ExploreRegion { region } => self.explore_region(region),
+            Command::PlaceOutpost { x, z } => self.place_outpost(Cell::new(x, z)),
             Command::SetTowerCrew { x, z, crew } => self.set_tower_crew(Cell::new(x, z), crew),
             Command::SetRepairPriority { x, z, priority } => {
                 self.set_repair_priority(Cell::new(x, z), priority)
@@ -258,8 +262,10 @@ impl GameState {
             houses_unlocked: self.houses_unlocked(),
             town_health: self.town_health(),
             town_max_health: self.rules.buildings.town_hall.max_health,
-            grid_width: GRID_WIDTH,
-            grid_height: GRID_HEIGHT,
+            grid_width: self.world_extent().0,
+            grid_height: self.world_extent().1,
+            entrances: self.raid_entrances(),
+            regions: self.region_snapshots(),
             entities,
         }
     }
@@ -280,6 +286,20 @@ impl GameState {
         feed_u16(&mut hash, self.wave_schedule.remaining_in_group);
         feed_u64(&mut hash, u64::from(self.next_entity));
 
+        for region in &self.regions {
+            feed_byte(
+                &mut hash,
+                match region.status {
+                    RegionStatus::Unknown => 0,
+                    RegionStatus::Discovered => 1,
+                    RegionStatus::Claimed => 2,
+                    RegionStatus::Lost => 3,
+                },
+            );
+            feed_u16(&mut hash, region.survey_ticks_remaining);
+            feed_byte(&mut hash, u8::from(region.opened));
+        }
+
         for entity in &self.snapshot().entities {
             feed_u64(&mut hash, u64::from(entity.id));
             feed_byte(
@@ -298,6 +318,7 @@ impl GameState {
                     EntityKind::Road => 10,
                     EntityKind::Gate => 11,
                     EntityKind::Workshop => 12,
+                    EntityKind::Outpost => 13,
                 },
             );
             feed_i32(&mut hash, entity.x_milli);
@@ -344,7 +365,9 @@ impl GameState {
                 feed_byte(&mut hash, edge_code(raider.edge));
                 feed_u64(&mut hash, u64::from(raider.target_storage));
                 feed_u64(&mut hash, u64::from(raider.cargo_wood));
-                feed_byte(&mut hash, raider.escape.map_or(4, edge_code));
+                let exit = raider.escape.unwrap_or(Cell::new(-1, -1));
+                feed_i16(&mut hash, exit.x);
+                feed_i16(&mut hash, exit.z);
             } else {
                 feed_byte(&mut hash, 0);
             }
@@ -414,6 +437,10 @@ impl GameState {
                     Some(Duty::Crew(tower)) => {
                         feed_byte(&mut hash, 1);
                         feed_u64(&mut hash, u64::from(tower));
+                    }
+                    Some(Duty::Explore(region)) => {
+                        feed_byte(&mut hash, 2);
+                        feed_byte(&mut hash, region);
                     }
                 }
                 feed_byte(&mut hash, cargo_kind_code(person.cargo_kind));

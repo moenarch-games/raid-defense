@@ -6,7 +6,7 @@
 
 use raid_defense_core::{
     Buildable, Cell, Command, EntityKind, EntitySnapshot, Event, GameRules, GameState,
-    TowerArchetype, is_town_cell, town_center,
+    RegionStatus, TowerArchetype, is_town_cell, town_center,
 };
 
 #[derive(Debug)]
@@ -14,6 +14,7 @@ pub(crate) struct Outcome {
     pub(crate) completed_waves: u32,
     pub(crate) town_health: u16,
     pub(crate) wood_stolen: u32,
+    pub(crate) wood_gathered: u32,
 }
 
 fn distance(a: Cell, b: Cell) -> i32 {
@@ -39,6 +40,7 @@ fn command(buildable: Buildable, cell: Cell) -> Command {
         Buildable::Road => Command::PlaceRoad { x, z },
         Buildable::Gate => Command::PlaceGate { x, z },
         Buildable::Workshop => Command::PlaceWorkshop { x, z },
+        Buildable::Outpost => Command::PlaceOutpost { x, z },
         Buildable::ArrowTower => tower(TowerArchetype::Arrow),
         Buildable::CannonTower => tower(TowerArchetype::Cannon),
         Buildable::PrecisionTower => tower(TowerArchetype::Precision),
@@ -54,6 +56,7 @@ fn cost(rules: &GameRules, buildable: Buildable) -> u32 {
         Buildable::Road => rules.buildings.road.wood_cost,
         Buildable::Gate => rules.buildings.gate.wood_cost,
         Buildable::Workshop => rules.buildings.workshop.wood_cost,
+        Buildable::Outpost => rules.frontier.outpost.wood_cost,
         Buildable::ArrowTower => rules.towers.arrow.build_cost,
         Buildable::CannonTower => rules.towers.cannon.build_cost,
         Buildable::PrecisionTower => rules.towers.precision.build_cost,
@@ -118,22 +121,45 @@ fn staff_siege_towers(state: &mut GameState) {
     }
 }
 
+/// Look at the next unknown region once the settlement stands on its own feet.
+fn explore_next_region(state: &mut GameState) {
+    let regions = state.snapshot().regions;
+    let settled = regions
+        .iter()
+        .all(|region| matches!(region.status, RegionStatus::Unknown | RegionStatus::Claimed));
+    if settled
+        && state.tower_count() >= 3
+        && let Some(region) = regions
+            .iter()
+            .find(|region| region.status == RegionStatus::Unknown)
+    {
+        // Everyone being busy is an ordinary answer here, too.
+        let _ = state.apply(Command::ExploreRegion { region: region.id });
+    }
+}
+
 /// Play one game. Each entry of `plan` is built as soon as it can be paid;
 /// after that, spare wood goes into tower upgrades.
 pub(crate) fn play(rules: GameRules, seed: u64, plan: &[Buildable]) -> Outcome {
     let mut state = GameState::with_rules(seed, rules);
     let waves = u32::from(rules.raids.wave_plan.wave_count);
     let mut wood_stolen = 0;
+    let mut wood_gathered = 0;
     let mut plan = plan.to_vec();
     while state.completed_waves() < waves && state.town_health() > 0 {
         assert!(state.tick() < 200_000, "the game must end");
         // Deciding every few ticks is plenty and keeps the test quick.
         if state.tick() % 10 == 0 {
             staff_siege_towers(&mut state);
+            explore_next_region(&mut state);
             // Locked buildings keep their place in the plan until they unlock.
-            let next = plan
-                .iter()
-                .position(|next| *next != Buildable::House || state.houses_unlocked());
+            let next = plan.iter().position(|next| match next {
+                Buildable::House => state.houses_unlocked(),
+                Buildable::Outpost => state.snapshot().regions.iter().any(|region| {
+                    matches!(region.status, RegionStatus::Discovered | RegionStatus::Lost)
+                }),
+                _ => true,
+            });
             if let Some(index) = next {
                 let next = plan[index];
                 if state.wood() >= cost(&rules, next)
@@ -162,15 +188,19 @@ pub(crate) fn play(rules: GameRules, seed: u64, plan: &[Buildable]) -> Outcome {
             }
         }
         if let Event::TickAdvanced {
-            wood_stolen: taken, ..
+            wood_stolen: taken,
+            wood_produced,
+            ..
         } = state.advance_tick()
         {
             wood_stolen += u32::from(taken);
+            wood_gathered += u32::from(wood_produced);
         }
     }
     Outcome {
         completed_waves: state.completed_waves(),
         town_health: state.town_health(),
         wood_stolen,
+        wood_gathered,
     }
 }

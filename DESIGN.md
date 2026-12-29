@@ -125,6 +125,8 @@ The Precision tower is the first defense that depends on the economy during prep
 
 The Siege tower is the first that depends on people. Its shells hit whole groups, but two workers have to sit inside, and they are missing in the forest and at the building sites. It appears in the scenario whose raiders come in packed crowds.
 
+The frontier trades safety for wood. Exploring costs a worker, an outpost costs wood carried a long way, and the claimed land has the rich forests but also more gates. Losing the outpost is a setback, not the end: what was built there waits, idle, for a new one.
+
 Roads change how long a step takes, for workers and raiders alike, so both choose the quickest route. Gates let the player commit to a layout before a raid: open for short worker routes by day, closed to send the raid the long way round. They cannot be moved while a raid is running, and they never close the last way.
 
 Equal rules, seeds, and ordered commands replay to equal ECS state and equal checksums. Rally progress, worker forestry progress, and pending wave-spawn state are part of that deterministic identity, so resume cannot change when a worker finishes gathering or when the next raider appears. Different rules intentionally produce a different checksum identity even if a changed rule has not yet affected an entity.

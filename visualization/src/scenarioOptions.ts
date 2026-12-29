@@ -17,9 +17,20 @@ export const BUILDABLES = [
   "road",
   "gate",
   "workshop",
+  "outpost",
   ...TOWER_ARCHETYPES,
 ] as const;
 export type Buildable = (typeof BUILDABLES)[number];
+
+export const FRONTIER_SIDES = ["east", "south"] as const;
+export type FrontierSide = (typeof FRONTIER_SIDES)[number];
+
+/** A region beyond the home map that the scenario offers. */
+export type FrontierRegionRules = {
+  side: FrontierSide;
+  forest_tile_count: number;
+  forest_tile_wood: number;
+};
 
 const TARGETINGS = ["nearest", "heaviest_armor"] as const;
 
@@ -110,6 +121,7 @@ export type ScenarioOptions = {
   raid_economy: "standard" | "continuous";
   world: ScenarioWorldRules;
   roster: Buildable[];
+  frontier: FrontierRegionRules[];
   raiders: RaiderCatalog;
   waves: ScenarioWave[];
   towers: ScenarioTowerRules;
@@ -207,6 +219,21 @@ function isWorldRules(value: unknown): value is ScenarioWorldRules {
   );
 }
 
+function isFrontier(value: unknown): value is FrontierRegionRules[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= FRONTIER_SIDES.length &&
+    new Set(value.map((region) => (isObject(region) ? region.side : null))).size === value.length &&
+    value.every(
+      (region) =>
+        isObject(region) &&
+        isOneOf(region.side, FRONTIER_SIDES) &&
+        isInteger(region.forest_tile_count, 0, 12) &&
+        isInteger(region.forest_tile_wood, 1, 0xffff_ffff),
+    )
+  );
+}
+
 export function isScenarioOptions(value: unknown): value is ScenarioOptions {
   if (!isObject(value)) return false;
   const { raiders, roster, waves } = value;
@@ -225,6 +252,7 @@ export function isScenarioOptions(value: unknown): value is ScenarioOptions {
     Array.isArray(roster) &&
     roster.length > 0 &&
     roster.every((buildable) => isOneOf(buildable, BUILDABLES)) &&
+    isFrontier(value.frontier) &&
     isObject(raiders) &&
     RAIDER_ARCHETYPES.every((archetype) => isRaiderRules(raiders[archetype])) &&
     Array.isArray(waves) &&

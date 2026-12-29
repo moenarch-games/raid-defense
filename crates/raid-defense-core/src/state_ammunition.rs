@@ -51,9 +51,9 @@ impl GameState {
             .ammunition
             .keys()
             .filter(|key| {
-                self.buildings
-                    .get(*key)
-                    .is_some_and(|building| building.kind == kind)
+                self.buildings.get(*key).is_some_and(|building| {
+                    building.kind == kind && self.is_active_building(building)
+                })
             })
             .map(key_entity)
             .collect::<Vec<_>>();

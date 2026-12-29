@@ -62,6 +62,14 @@ impl Terrain {
         let cell_count = grid_cell_count();
         let mut blocked = vec![false; cell_count];
         let mut road = vec![false; cell_count];
+        for z in 0..WORLD_HEIGHT {
+            for x in 0..WORLD_WIDTH {
+                let cell = Cell::new(x, z);
+                if let Some(index) = cell_index(cell) {
+                    blocked[index] = !state.cell_exists(cell);
+                }
+            }
+        }
         for (key, building) in state.buildings.iter() {
             let Some(index) = cell_index(building.cell) else {
                 continue;
@@ -450,7 +458,7 @@ mod tests {
         if !in_bounds(start) || goals.is_empty() {
             return None;
         }
-        let cell_count = usize::try_from(GRID_WIDTH).ok()? * usize::try_from(GRID_HEIGHT).ok()?;
+        let cell_count = grid_cell_count();
         let mut visited = vec![false; cell_count];
         let mut parent = vec![None; cell_count];
         let mut queue = VecDeque::new();
@@ -494,7 +502,7 @@ mod tests {
         if !in_bounds(start) || goals.is_empty() {
             return None;
         }
-        let cell_count = usize::try_from(GRID_WIDTH).ok()? * usize::try_from(GRID_HEIGHT).ok()?;
+        let cell_count = grid_cell_count();
         let mut visited = vec![false; cell_count];
         let mut queue = VecDeque::new();
         visited[cell_index(start)?] = true;

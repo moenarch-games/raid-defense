@@ -8,7 +8,9 @@ export type OpeningStep =
   | { advance: number }
   | { until: "night" | "day" | "built" }
   | { until: "completed_waves"; value: number }
-  | { until: "wood"; value: number };
+  | { until: "wood"; value: number }
+  | { until: "region"; value: SnapshotView["regions"][number]["status"] }
+  | { until: "outpost_stock"; value: number };
 
 /**
  * Plays an opening through the real engine inside the page, stores it like the game does, and
@@ -49,6 +51,12 @@ export async function resumeOpening(
           return now.completed_waves >= step.value;
         case "wood":
           return now.wood >= step.value;
+        case "region":
+          return now.regions[0]?.status === step.value;
+        case "outpost_stock":
+          return now.entities.some(
+            (entity) => entity.kind === "outpost" && entity.stored_wood >= step.value,
+          );
       }
     };
 

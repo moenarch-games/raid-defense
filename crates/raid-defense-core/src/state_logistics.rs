@@ -19,6 +19,12 @@ impl GameState {
             if self.release_from_missing_target(entity, person) {
                 continue;
             }
+            if person.state == PersonState::AtPost
+                && let Some(Duty::Explore(region)) = person.duty
+            {
+                self.work_on_survey(entity, region, report);
+                continue;
+            }
             if matches!(
                 person.state,
                 PersonState::IdleAtTownHall | PersonState::Sheltered | PersonState::AtPost
@@ -353,16 +359,28 @@ impl GameState {
         {
             return false;
         }
-        let start = self.person_cell(entity);
-        person.target_entity = None;
         // The place of a duty is gone, and the duty with it.
         person.duty = None;
+        self.people.insert(entity_key(entity), person);
+        self.drop_job(entity);
+        true
+    }
+
+    /// Take someone off what they are doing. They keep their cargo and bring it
+    /// to the next place that takes it, or go home.
+    pub(super) fn drop_job(&mut self, entity: EntityId) {
+        let Some(mut person) = self.people.get(entity_key(entity)).copied() else {
+            return;
+        };
+        let start = self.person_cell(entity);
+        person.target_entity = None;
         self.work_ticks.remove(entity_key(entity));
-        if person.cargo == 0 || !self.carry_cargo_onward(entity, &mut person, start) {
+        if self.is_night() && self.rules.cycle.pause_economy_during_raids {
+            self.retreat_person(entity, &mut person, start);
+        } else if person.cargo == 0 || !self.carry_cargo_onward(entity, &mut person, start) {
             self.send_person_home(entity, &mut person, start);
         }
         self.people.insert(entity_key(entity), person);
-        true
     }
 
     /// Move a person along their route. Returns the cell they just reached, or
@@ -472,6 +490,9 @@ impl GameState {
             .filter_map(|(key, housing)| {
                 let entity = key_entity(key);
                 self.examine_candidate();
+                if !self.is_active(entity) {
+                    return None;
+                }
                 if entity != TOWN_ENTITY
                     && taken.get(&entity).copied().unwrap_or(0) >= housing.capacity
                 {
@@ -515,9 +536,8 @@ impl GameState {
                     | PersonState::Sheltered
                     | PersonState::ToTownHall
                     | PersonState::ToShelter
-                    | PersonState::ToPost
-                    | PersonState::AtPost
-            ) {
+            ) || Self::holds_post(&person)
+            {
                 continue;
             }
             let start = self.person_cell(entity);
@@ -614,11 +634,9 @@ impl GameState {
             ) && person.cargo > 0;
             if matches!(
                 person.state,
-                PersonState::IdleAtTownHall
-                    | PersonState::Sheltered
-                    | PersonState::ToPost
-                    | PersonState::AtPost
-            ) || should_finish_delivery
+                PersonState::IdleAtTownHall | PersonState::Sheltered
+            ) || Self::holds_post(&person)
+                || should_finish_delivery
             {
                 continue;
             }
@@ -636,7 +654,12 @@ impl GameState {
     }
 
     fn nearest_sawmill_matching(&self, start: Cell, require_capacity: bool) -> Option<EntityId> {
-        let sawmills = self.producers.keys().map(key_entity).collect::<Vec<_>>();
+        let sawmills = self
+            .producers
+            .keys()
+            .map(key_entity)
+            .filter(|sawmill| self.is_active(*sawmill))
+            .collect::<Vec<_>>();
         self.nearest_sawmill_among(start, require_capacity, &sawmills)
     }
 

@@ -70,7 +70,7 @@ The roadmap is vertical: every milestone should leave GitHub Pages more playable
 ## G. Game progression
 
 - [ ] Add build menus, unlocks, tower tech trees, and wave goals.
-- [ ] Add deterministic scenarios/maps with different grid shapes, gates, resource layouts, and town layouts.
+- [x] Add deterministic scenarios with different rosters, raids, gates and frontier land.
 - [ ] Add score/replay persistence only after the combat loop is strong.
 - [ ] Add multiplayer/co-op authority boundaries only after deterministic local simulation is mature.
 

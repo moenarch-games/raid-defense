@@ -76,6 +76,13 @@ const en: GuideTexts = {
       ],
     },
     {
+      title: "New land",
+      paragraphs: [
+        "Some scenarios have land beyond the home map. Select a tile there and send a worker to explore it. Then build an Outpost: once workers have carried its wood there, the land is yours, with rich forests, but raiders also come from further out and on more ways.",
+        "Raiders loot an Outpost that holds wood, and damage it. If it falls, the land is lost: everything built there stays, but stands idle until you build a new Outpost.",
+      ],
+    },
+    {
       title: "Tower crews",
       paragraphs: [
         "A Siege tower hits whole groups, but it needs workers inside. Select the tower and send a crew. They walk there, stay day and night, and are safe inside, but they gather, build and repair nothing until you release them. Send them before the raid: during a raid nobody leaves their shelter.",
@@ -175,6 +182,13 @@ const de: GuideTexts = {
       title: "Munition",
       paragraphs: [
         "In manchen Szenarien gibt es den Präzisionsturm. Seine seltenen, schweren Schüsse sind für Elite und Kriegsherren gemacht, aber er verschießt nur, was er hat. Arbeiter bringen Holz in eine Werkstatt, machen dort Munition und tragen sie zu jedem Turm. Fülle die Türme am Tag: Während eines Überfalls bringt niemand etwas.",
+      ],
+    },
+    {
+      title: "Neues Land",
+      paragraphs: [
+        "In manchen Szenarien gibt es Land jenseits der Heimatkarte. Wähle dort ein Feld aus und schicke einen Arbeiter zum Erkunden. Baue dann einen Außenposten: Haben Arbeiter sein Holz dorthin getragen, gehört das Land dir, mit reichen Wäldern. Plünderer kommen dann aber auch von weiter außen und auf mehr Wegen.",
+        "Plünderer räumen einen Außenposten aus, in dem Holz liegt, und beschädigen ihn. Fällt er, ist das Land verloren: Alles dort bleibt stehen, steht aber still, bis du einen neuen Außenposten baust.",
       ],
     },
     {

@@ -72,6 +72,7 @@ impl GameState {
             production_progress_ticks: producer.map_or(0, |producer| producer.progress_ticks),
             repair_wood_needed: building.map_or(0, |_| self.repair_wood_needed(entity)),
             under_construction: self.is_under_construction(entity),
+            active: self.is_active(entity),
             crew_needed: tower.map_or(0, |tower| self.rules.tower(tower.archetype).crew),
             crew_assigned: tower.map_or(0, |_| {
                 u16::try_from(self.crew_of(entity).len()).unwrap_or(u16::MAX)
@@ -115,17 +116,29 @@ impl GameState {
             .any(|(_, movement)| movement.from == cell || movement.to == cell)
     }
 
+    /// Whether raiders could walk from every one of `cells` to the Town Hall.
+    pub(super) fn connected_to_town(&self, cells: &[Cell], extra_block: Option<Cell>) -> bool {
+        let goals = town_goal_cells();
+        cells.iter().all(|cell| {
+            self.next_path_step_to_any(*cell, &goals, extra_block)
+                .is_some()
+        })
+    }
+
     pub(super) fn routes_remain_open(&self, extra_block: Option<Cell>) -> bool {
         let goals = town_goal_cells();
-        Edge::ALL.into_iter().all(|edge| {
-            self.next_path_step_to_any(edge.spawn_cell(), &goals, extra_block)
-                .is_some()
-        }) && self.raiders.iter().all(|(key, _)| {
-            self.movements.get(key).is_some_and(|movement| {
-                self.next_path_step_to_any(movement.from, &goals, extra_block)
-                    .is_some()
+        let entrances = self
+            .raid_entrances()
+            .into_iter()
+            .map(|entrance| entrance.cell)
+            .collect::<Vec<_>>();
+        self.connected_to_town(&entrances, extra_block)
+            && self.raiders.iter().all(|(key, _)| {
+                self.movements.get(key).is_some_and(|movement| {
+                    self.next_path_step_to_any(movement.from, &goals, extra_block)
+                        .is_some()
+                })
             })
-        })
     }
 
     pub(super) fn all_sawmills_accessible(

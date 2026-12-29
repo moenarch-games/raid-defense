@@ -8,6 +8,7 @@ import type {
   EntityView,
   RaidDefenseCommand,
   RaidDefenseEvent,
+  RegionView,
   RepairPriority,
   SnapshotView,
   TowerArchetype,
@@ -25,6 +26,7 @@ export type PlacementChoice =
   | { kind: "road" }
   | { kind: "gate" }
   | { kind: "workshop" }
+  | { kind: "outpost" }
   | { kind: "tower"; archetype: TowerArchetype };
 
 export type SettlementStatusView = {
@@ -94,6 +96,7 @@ const BUILDING_KINDS = new Set([
   "road",
   "gate",
   "workshop",
+  "outpost",
 ]);
 
 export function towerName(archetype: TowerArchetype) {
@@ -135,19 +138,31 @@ export function clampCellCoordinate(value: number, size: number) {
   return Math.max(0, Math.min(size - 1, value));
 }
 
+export function townHall(snapshot: SnapshotView): EntityView | undefined {
+  return snapshot.entities.find((entity) => entity.kind === "town_hall");
+}
+
+/** The Town Hall covers its own cell and the eight around it. */
+export function isTownCell(cell: CellView, town: CellView) {
+  return Math.abs(cell.x - town.x) <= 1 && Math.abs(cell.z - town.z) <= 1;
+}
+
+/** The frontier region a cell belongs to, or undefined on the home map. */
+export function regionAt(snapshot: SnapshotView, cell: CellView): RegionView | undefined {
+  return snapshot.regions.find(
+    ({ first, last }) =>
+      cell.x >= first.x && cell.x <= last.x && cell.z >= first.z && cell.z <= last.z,
+  );
+}
+
 /** What stands on the selected cell: a building, a resource node or dropped loot. */
 export function findSelectedBuilding(
   snapshot: SnapshotView,
   cell: CellView | null,
 ): EntityView | undefined {
   if (!cell) return undefined;
-  const center = {
-    x: Math.floor(snapshot.grid_width / 2),
-    z: Math.floor(snapshot.grid_height / 2),
-  };
-  if (Math.abs(cell.x - center.x) <= 1 && Math.abs(cell.z - center.z) <= 1) {
-    return snapshot.entities.find((entity) => entity.kind === "town_hall");
-  }
+  const town = townHall(snapshot);
+  if (town && isTownCell(cell, town.cell)) return town;
   const here = snapshot.entities.filter(
     (entity) => entity.cell.x === cell.x && entity.cell.z === cell.z,
   );
@@ -213,8 +228,20 @@ export function describeSelection(
 ): Message {
   if (placement) return message("play.tile.placing", { building: placementName(placement) });
   const building = findSelectedBuilding(snapshot, cell);
-  if (!building) return message(cell ? "play.tile.empty" : "play.tile.none");
-  return sequence([describeBuilding(snapshot, building), ...describeDamage(snapshot, building)]);
+  if (!cell) return message("play.tile.none");
+  const region = regionAt(snapshot, cell);
+  if (region?.status === "unknown") {
+    return message(region.explorer === null ? "play.region.unknown" : "play.region.surveying");
+  }
+  const land = region && region.status !== "claimed" ? [message(`play.region.${region.status}`)] : [];
+  if (!building) return sequence([message("play.tile.empty"), ...land]);
+  const idle = building.active ? [] : [message("play.region.idle")];
+  return sequence([
+    describeBuilding(snapshot, building),
+    ...describeDamage(snapshot, building),
+    ...idle,
+    ...land,
+  ]);
 }
 
 /** Health and repair of a damaged building; nothing for a whole one. */
@@ -276,6 +303,8 @@ function describeBuilding(snapshot: SnapshotView, building: EntityView): Message
         ammunition: building.ammunition,
         ammunitionCapacity: building.ammunition_capacity,
       });
+    case "outpost":
+      return message(building.under_construction ? "play.tile.outpostSite" : "play.tile.outpost", stock);
     case "loot":
       return message("play.tile.loot", stock);
     case "house":
@@ -309,7 +338,10 @@ export function deriveSettlementStatus(snapshot: SnapshotView): SettlementStatus
     wave: snapshot.wave,
     completedWaves: snapshot.completed_waves,
     raiders: count((entity) => entity.kind === "raider"),
-    forests: count((entity) => entity.kind === "forest"),
+    forests: count(
+      (entity) =>
+        entity.kind === "forest" && regionAt(snapshot, entity.cell)?.status !== "unknown",
+    ),
     storageHouses: count((entity) => entity.kind === "storage_house"),
     sawmills: count((entity) => entity.kind === "sawmill"),
     constructionSites: count((entity) => entity.under_construction),
@@ -366,6 +398,7 @@ export function deriveBuildOptions(snapshot: SnapshotView): BuildOption[] {
     road: snapshot.road_cost,
     gate: snapshot.gate_cost,
     workshop: snapshot.workshop_cost,
+    outpost: snapshot.outpost_cost,
   };
   const unlock = (waves: number) =>
     snapshot.completed_waves >= waves ? null : message("play.price.unlocksAfter", { count: waves });
@@ -476,9 +509,33 @@ function deriveCrew(snapshot: SnapshotView, cell: CellView | null): TileAction[]
   ];
 }
 
+/** Sends a worker to survey the unknown region the selected tile lies in. */
+function deriveExploration(snapshot: SnapshotView, cell: CellView | null): TileAction[] {
+  const region = cell ? regionAt(snapshot, cell) : undefined;
+  if (region?.status !== "unknown") return [];
+  const quiet = !snapshot.is_night && !snapshot.is_rallying;
+  return [
+    {
+      id: "explore",
+      label: message("play.region.explore"),
+      note: message(
+        region.explorer !== null
+          ? "play.region.onTheWay"
+          : quiet
+            ? "play.region.oneWorker"
+            : "play.region.afterRaid",
+      ),
+      available: snapshot.town_health > 0 && quiet && region.explorer === null,
+      command: { type: "explore_region", region: region.id },
+      testId: "explore-region",
+    },
+  ];
+}
+
 /** What can be done with the selected tile. Upgrading is always listed, so players learn of it. */
 export function deriveTileActions(snapshot: SnapshotView, cell: CellView | null): TileAction[] {
   return [
+    ...deriveExploration(snapshot, cell),
     ...deriveGate(snapshot, cell),
     ...deriveCrew(snapshot, cell),
     deriveTowerUpgrade(snapshot, cell),
@@ -580,6 +637,14 @@ export function deriveNotice(snapshot: SnapshotView, waveCount: number | null): 
     );
   }
 
+  const outposts = snapshot.entities.filter((entity) => entity.kind === "outpost");
+  const needsOutpost = snapshot.regions.find(
+    (region) =>
+      (region.status === "lost" || region.status === "discovered") &&
+      !outposts.some((outpost) => regionAt(snapshot, outpost.cell)?.id === region.id),
+  );
+  if (needsOutpost) return warning(`play.notice.region_${needsOutpost.status}`);
+
   const unmanned = snapshot.entities.some(
     (entity) => !entity.under_construction && entity.crew_assigned < entity.crew_needed,
   );
@@ -613,6 +678,9 @@ function tickConsequences(event: Extract<RaidDefenseEvent, { type: "tick_advance
     ...amount("buildingsCompleted", event.buildings_completed),
     ...amount("ammunitionMade", event.ammunition_made),
     ...amount("ammunitionDelivered", event.ammunition_delivered),
+    ...amount("regionsDiscovered", event.regions_discovered),
+    ...amount("regionsClaimed", event.regions_claimed),
+    ...amount("regionsLost", event.regions_lost),
     ...amount("woodStolen", event.wood_stolen),
     ...amount("woodDropped", event.wood_dropped),
     ...amount("woodEscaped", event.wood_escaped),
@@ -665,6 +733,10 @@ export function describeEvent(event: RaidDefenseEvent | null): Message {
       return message("play.event.workshopBuilt", { ...event.cell });
     case "gate_set":
       return message(event.open ? "play.event.gateOpened" : "play.event.gateClosed");
+    case "expedition_started":
+      return message("play.event.expeditionStarted");
+    case "outpost_started":
+      return message("play.event.outpostStarted", { ...event.cell, wood: event.wood_required });
     case "tower_crew_set":
       return message(event.crew === 0 ? "play.event.crewReleased" : "play.event.crewSent", {
         count: event.crew,
@@ -700,6 +772,11 @@ const KNOWN_ERRORS = new Set([
   "no_building",
   "no_gate",
   "gate_locked",
+  "region_unknown",
+  "region_not_secured",
+  "not_on_frontier",
+  "outpost_exists",
+  "nothing_to_explore",
   "no_crew_needed",
   "crew_too_large",
   "no_free_worker",

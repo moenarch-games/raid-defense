@@ -14,6 +14,7 @@ pub struct GameRules {
     pub raids: RaidRules,
     pub cycle: CycleRules,
     pub roster: Roster,
+    pub frontier: FrontierRules,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -35,6 +36,7 @@ pub enum RulesError {
     InvalidRoadSpeed,
     InvalidWorkshop,
     EmptyRoster,
+    InvalidFrontier,
     ZeroRaidersPerWave,
     ZeroRaidSpawnInterval,
     ZeroRaidDamageInterval,
@@ -159,6 +161,9 @@ impl GameRules {
                 return Err(RulesError::TooManyRaidersInWave);
             }
             wave_index += 1;
+        }
+        if !self.frontier.is_valid() {
+            return Err(RulesError::InvalidFrontier);
         }
         if self.roster.0 == 0 {
             return Err(RulesError::EmptyRoster);
@@ -317,6 +322,22 @@ impl GameRules {
         }
 
         feed_u64(&mut hash, u64::from(self.roster.0));
+        feed_byte(&mut hash, self.frontier.region_count);
+        for region in &self.frontier.regions[..usize::from(self.frontier.region_count)] {
+            feed_byte(
+                &mut hash,
+                match region.side {
+                    FrontierSide::East => 0,
+                    FrontierSide::South => 1,
+                },
+            );
+            feed_u16(&mut hash, region.forest_tile_count);
+            feed_u64(&mut hash, u64::from(region.forest_tile_wood));
+        }
+        feed_u16(&mut hash, self.frontier.survey_ticks);
+        feed_u64(&mut hash, u64::from(self.frontier.outpost.wood_cost));
+        feed_u16(&mut hash, self.frontier.outpost.max_health);
+        feed_u64(&mut hash, u64::from(self.frontier.outpost.wood_capacity));
         feed_u16(&mut hash, self.cycle.day_length_ticks);
         feed_u16(&mut hash, self.cycle.raid_rally_ticks);
         feed_bool(&mut hash, self.cycle.automatic_raids);
@@ -402,10 +423,11 @@ pub enum Buildable {
     CannonTower,
     PrecisionTower,
     SiegeTower,
+    Outpost,
 }
 
 impl Buildable {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Sawmill,
         Self::StorageHouse,
         Self::House,
@@ -416,6 +438,7 @@ impl Buildable {
         Self::CannonTower,
         Self::PrecisionTower,
         Self::SiegeTower,
+        Self::Outpost,
     ];
 
     #[must_use]
@@ -488,6 +511,62 @@ pub struct HouseRules {
     pub unlock_completed_waves: u32,
     pub population_capacity: u16,
     pub people_added: u16,
+}
+
+/// On which side of the home map a frontier region lies.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FrontierSide {
+    East,
+    South,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct FrontierRegionRules {
+    pub side: FrontierSide,
+    pub forest_tile_count: u16,
+    pub forest_tile_wood: u32,
+}
+
+/// An outpost secures the region it stands in.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct OutpostRules {
+    pub wood_cost: u32,
+    pub max_health: u16,
+    pub wood_capacity: u32,
+}
+
+pub const MAX_FRONTIER_REGIONS: usize = 2;
+
+/// Land beyond the home map that the player can explore and claim.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct FrontierRules {
+    pub regions: [FrontierRegionRules; MAX_FRONTIER_REGIONS],
+    pub region_count: u8,
+    /// Time a worker spends surveying a region.
+    pub survey_ticks: u16,
+    pub outpost: OutpostRules,
+}
+
+impl FrontierRules {
+    const fn is_valid(self) -> bool {
+        if self.region_count as usize > MAX_FRONTIER_REGIONS
+            || self.survey_ticks == 0
+            || self.outpost.wood_cost == 0
+            || self.outpost.max_health == 0
+            || self.outpost.wood_capacity == 0
+        {
+            return false;
+        }
+        let mut index = 0_usize;
+        while index < self.region_count as usize {
+            let region = self.regions[index];
+            if region.forest_tile_wood == 0 || region.forest_tile_count > 12 {
+                return false;
+            }
+            index += 1;
+        }
+        self.region_count < 2 || self.regions[0].side as u8 != self.regions[1].side as u8
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -806,6 +885,7 @@ pub struct ScenarioOptions {
     pub wave_plan: WavePlanRules,
     pub towers: TowerRules,
     pub roster: Roster,
+    pub frontier: FrontierRules,
 }
 
 impl ScenarioOptions {
@@ -825,6 +905,7 @@ impl ScenarioOptions {
             wave_plan: crate::STANDARD_RULES.raids.wave_plan,
             towers: crate::STANDARD_RULES.towers,
             roster: crate::STANDARD_RULES.roster,
+            frontier: crate::STANDARD_RULES.frontier,
         }
     }
 
@@ -929,6 +1010,7 @@ impl ScenarioOptions {
         rules.raids.wave_plan = self.wave_plan;
         rules.towers = self.towers;
         rules.roster = self.roster;
+        rules.frontier = self.frontier;
 
         rules.validate()?;
         Ok(rules)

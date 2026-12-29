@@ -23,6 +23,8 @@ function placementCommand(placement: PlacementChoice, cell: CellView): RaidDefen
       return { type: "place_gate", x: cell.x, z: cell.z };
     case "workshop":
       return { type: "place_workshop", x: cell.x, z: cell.z };
+    case "outpost":
+      return { type: "place_outpost", x: cell.x, z: cell.z };
   }
 }
 
