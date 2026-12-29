@@ -1,0 +1,6 @@
+{
+  "release": "raid-settlement",
+  "filesUrl": "https://github.com/moritzbrantner/asset-tooling/releases/download/raid-settlement-v1/SHA256SUMS",
+  "filesSha256": "79c6eea21040d189753d459d19056438572e2c2bc808642c90dd222d9d2f5fa6",
+  "files": ["raid-settlement.descriptor.json", "raid-settlement.pieces.glb"]
+}

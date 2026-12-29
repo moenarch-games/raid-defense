@@ -10,7 +10,8 @@ export default defineConfig({
     // the JS into `.vite/deps` without the wasm asset, so the settings session never initializes.
     // Excluding the package also serves its `/react` entry unbundled, so its shared UI import
     // (which pulls CommonJS-only transitive dependencies) must still be pre-bundled explicitly.
-    exclude: ["@moritzbrantner/settings-browser"],
+    // KTX2Loader finds its transcoder beside itself in the same way.
+    exclude: ["@moritzbrantner/settings-browser", "three/examples/jsm/loaders/KTX2Loader.js"],
     include: ["@moritzbrantner/ui/stable"],
   },
 });

@@ -161,6 +161,6 @@ The strongest next mechanics remain vertical rather than content-heavy:
 1. further kinds of resources, which new land should bring over time;
 2. movement and status effects and further projectile variants;
 3. tower sale and rebuild, and a preview of the routes that a building would change;
-4. animation and richer models for towers, buildings and people without moving simulation authority out of Rust.
+4. sound for work, raids and shots.
 
 Scenario files are JSON that the WASM adapter turns into the typed Rust profile, so there is still one authoritative configuration surface. Loading files from outside the repository can be added if there is a concrete need.
