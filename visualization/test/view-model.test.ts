@@ -24,6 +24,7 @@ const {
   describeSelection,
   deriveSettlementStatus,
   deriveBuildOptions,
+  deriveTileActions,
   deriveNotice,
   deriveOutcome,
 } = viewModel;
@@ -53,6 +54,15 @@ const raiderA = entity("raider", 0, 10);
 const raiderB = entity("raider", 1, 10);
 const projectile = entity("projectile", 7, 3, { tower_archetype: "cannon" });
 const townHall = entity("town_hall", 10, 10);
+
+const damagedStore = entity("storage_house", 12, 3, {
+  stored_wood: 5,
+  wood_capacity: 160,
+  health: 70,
+  max_health: 110,
+  repair_priority: "normal",
+  repair_wood_needed: 10,
+});
 
 const world = snapshot({
   people: 2,
@@ -127,6 +137,31 @@ describe("describeSelection", () => {
     expect(inEnglish(describeSelection(world, { x: 12, z: 12 }, null))).toBe("Empty tile");
     expect(inEnglish(describeSelection(world, { x: 8, z: 8 }, null))).toBe("Empty tile");
     expect(inEnglish(describeSelection(world, null, null))).toBe("No tile selected");
+  });
+});
+
+describe("damage and repairs", () => {
+  const at = { x: 12, z: 3 };
+  const text = (overrides: Parameters<typeof snapshot>[0]) =>
+    inEnglish(describeSelection(snapshot({ entities: [damagedStore], ...overrides }), at, null));
+
+  test("says how bad the damage is and what the repair waits for", () => {
+    expect(text({})).toBe(
+      "Storage house · 5/160 wood · 70/110 health · needs 10 wood, waits for a free worker",
+    );
+    expect(text({ wood: 0 })).toContain("repair waits for 10 wood");
+    expect(text({ is_night: true })).toContain("repairs go on after the raid");
+    const mason = entity("person", 12, 4, {
+      person_state: "repairing",
+      person_target_entity: damagedStore.id,
+    });
+    expect(text({ entities: [damagedStore, mason] })).toContain("being repaired");
+  });
+
+  test("offers the next repair order for the selected building", () => {
+    const actions = deriveTileActions(snapshot({ entities: [damagedStore] }), at);
+    expect(actions.map((action) => action.id)).toEqual(["upgrade", "repair"]);
+    expect(actions[1]?.command).toEqual({ type: "set_repair_priority", ...at, priority: "high" });
   });
 });
 

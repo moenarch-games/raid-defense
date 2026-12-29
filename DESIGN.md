@@ -45,6 +45,7 @@ Wood is the first material resource.
 - Raider kills do not mint resources.
 - Raiders target reachable settlement storage containing wood, fill their bags, and run for the nearest gate. They fall back toward Town Hall damage when there is nothing to steal.
 - Stolen wood stays in the world until its carrier leaves the map. A raider killed on the way out drops it, and workers carry it back into storage by day.
+- Looting damages a Storage House. Workers repair surviving buildings by day with real wood and work time, in the order the player sets; a destroyed building is gone, but its wood stays on the ground.
 
 The existing `sawmill_output` and `sawmill_interval_ticks` balance fields intentionally remain useful after removing passive production: they now describe how much a person can gather in one forestry work cycle and how long that work takes. This keeps scenario tuning stable while removing the hidden autonomous producer.
 

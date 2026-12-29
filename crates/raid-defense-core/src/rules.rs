@@ -10,6 +10,7 @@ pub struct GameRules {
     pub population: PopulationRules,
     pub buildings: BuildingRules,
     pub towers: TowerRules,
+    pub repairs: RepairRules,
     pub raids: RaidRules,
     pub cycle: CycleRules,
 }
@@ -29,6 +30,7 @@ pub enum RulesError {
     InvalidTowerLevelCount,
     NegativeTowerRange,
     ZeroDamageEffectiveness,
+    ZeroRepairRate,
     ZeroRaidersPerWave,
     ZeroRaidSpawnInterval,
     ZeroRaidDamageInterval,
@@ -86,6 +88,9 @@ impl GameRules {
         }
         if has_zero_effectiveness(self.towers.arrow) || has_zero_effectiveness(self.towers.cannon) {
             return Err(RulesError::ZeroDamageEffectiveness);
+        }
+        if self.repairs.health_per_wood == 0 || self.repairs.ticks_per_wood == 0 {
+            return Err(RulesError::ZeroRepairRate);
         }
         if self.raids.raiders_per_wave == 0 {
             return Err(RulesError::ZeroRaidersPerWave);
@@ -230,6 +235,9 @@ impl GameRules {
         feed_tower(&mut hash, self.towers.arrow);
         feed_tower(&mut hash, self.towers.cannon);
 
+        feed_u16(&mut hash, self.repairs.health_per_wood);
+        feed_u16(&mut hash, self.repairs.ticks_per_wood);
+
         feed_u16(&mut hash, self.raids.raiders_per_wave);
         feed_u16(&mut hash, self.raids.spawn_interval_ticks);
         feed_u16(&mut hash, self.raids.base_health);
@@ -240,6 +248,7 @@ impl GameRules {
         feed_u16(&mut hash, self.raids.speed_milli);
         feed_u64(&mut hash, u64::from(self.raids.base_wood_steal));
         feed_u64(&mut hash, u64::from(self.raids.wood_steal_per_wave));
+        feed_u16(&mut hash, self.raids.loot_damage_percent);
         feed_raider(&mut hash, self.raids.basic);
         feed_raider(&mut hash, self.raids.advanced);
         feed_byte(&mut hash, self.raids.wave_plan.wave_count);
@@ -332,6 +341,14 @@ pub struct TowerRules {
     pub max_health: u16,
     pub arrow: TowerArchetypeRules,
     pub cannon: TowerArchetypeRules,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RepairRules {
+    /// Health one wood restores.
+    pub health_per_wood: u16,
+    /// Work a person spends on each wood.
+    pub ticks_per_wood: u16,
 }
 
 /// How much of a raider archetype the attacker has to get through. Towers are
@@ -494,6 +511,8 @@ pub struct RaidRules {
     /// Legacy generated-wave theft used when `wave_plan` is empty.
     pub base_wood_steal: u32,
     pub wood_steal_per_wave: u32,
+    /// Share of a raider's damage that hits a Storage House while looting it.
+    pub loot_damage_percent: u16,
     pub basic: RaiderArchetypeRules,
     pub advanced: RaiderArchetypeRules,
     pub wave_plan: WavePlanRules,

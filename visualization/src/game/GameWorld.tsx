@@ -156,6 +156,24 @@ function PlacementGhost({
   );
 }
 
+/** Health over a damaged building. Whole buildings show nothing. */
+function DamageBar({ entity, height, width = 0.8 }: { entity: EntityView; height: number; width?: number }) {
+  if (entity.repair_wood_needed === 0 || entity.max_health === 0) return null;
+  const ratio = entity.health / entity.max_health;
+  return (
+    <group position={[0, height, 0]}>
+      <mesh>
+        <boxGeometry args={[width, 0.09, 0.09]} />
+        <meshBasicMaterial color="#171b18" />
+      </mesh>
+      <mesh position={[(-width * (1 - ratio)) / 2, 0, 0]}>
+        <boxGeometry args={[Math.max(0.02, width * ratio), 0.1, 0.1]} />
+        <meshBasicMaterial color={ratio < 0.4 ? "#c4573f" : "#d1a24a"} />
+      </mesh>
+    </group>
+  );
+}
+
 function TownHallModel({ entity, snapshot }: { entity: EntityView; snapshot: SnapshotView }) {
   const [x, z] = entityPosition(entity, snapshot);
   return (
@@ -172,6 +190,7 @@ function TownHallModel({ entity, snapshot }: { entity: EntityView; snapshot: Sna
         <coneGeometry args={[1.35, 1.05, 4]} />
         <meshStandardMaterial color="#725246" roughness={0.8} />
       </mesh>
+      <DamageBar entity={entity} height={2.55} width={1.8} />
     </group>
   );
 }
@@ -304,6 +323,7 @@ function StorageHouseModel({ entity, snapshot }: { entity: EntityView; snapshot:
         <coneGeometry args={[0.68, 0.5, 4]} />
         <meshStandardMaterial color="#514137" roughness={0.86} />
       </mesh>
+      <DamageBar entity={entity} height={1.3} />
       {ratio > 0 && (
         <mesh position={[0, 0.2, 0.46]} castShadow scale={[0.5 + ratio * 0.5, 1, 1]}>
           <boxGeometry args={[0.64, 0.18, 0.18]} />

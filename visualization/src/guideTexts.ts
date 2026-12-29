@@ -60,6 +60,7 @@ const en: GuideTexts = {
       title: "Workers and construction",
       paragraphs: [
         "Workers do their jobs on their own. A new tower is a building site until they have carried enough wood to it, and it does not shoot before that. Other buildings are ready at once. During a raid all work stops, so finish towers by day. If storage is full, workers carry their wood straight to a building site.",
+        "Raiders damage a Storage house while they loot it, and the Town Hall when they find nothing to steal. Workers repair by day: they fetch wood and work it in bit by bit. Select a building to repair it first, after building work, or last. A destroyed building is gone, but its wood stays on the ground.",
       ],
     },
     {
@@ -142,6 +143,7 @@ const de: GuideTexts = {
       title: "Arbeiter und Baustellen",
       paragraphs: [
         "Arbeiter erledigen ihre Aufgaben von selbst. Ein neuer Turm ist eine Baustelle, bis sie genug Holz dorthin getragen haben, und schießt vorher nicht. Andere Gebäude sind sofort fertig. Während eines Überfalls ruht die Arbeit, stelle Türme also am Tag fertig. Ist das Lager voll, tragen Arbeiter ihr Holz direkt zu einer Baustelle.",
+        "Plünderer beschädigen ein Lagerhaus, während sie es ausräumen, und das Rathaus, wenn sie nichts zu stehlen finden. Arbeiter reparieren am Tag: Sie holen Holz und verbauen es Stück für Stück. Wähle ein Gebäude aus, um es zuerst, nach dem Bauen oder zuletzt zu reparieren. Ein zerstörtes Gebäude ist weg, sein Holz bleibt aber liegen.",
       ],
     },
     {

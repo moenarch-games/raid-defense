@@ -10,14 +10,18 @@ pub mod rules;
 mod state_basic;
 mod state_combat;
 mod state_economy;
+mod state_jobs;
 mod state_logistics;
 mod state_loot;
+mod state_repair;
 mod state_snapshot_path;
 mod world;
 
 pub use default_rules::STANDARD_RULES;
 pub use navigation::WorkCounters;
 pub use rules::*;
+
+use state_jobs::JobKind;
 
 pub type EntityId = u32;
 
@@ -262,10 +266,26 @@ pub enum PersonState {
     ToTownHall,
     /// Walking to the completed House in `target_entity` for the coming raid.
     ToShelter,
+    /// Fetching wood to repair the building in `target_entity`.
+    ToRepairStorage,
+    ToRepairSite,
+    Repairing,
     /// Walking to dropped loot in `target_entity` to bring it back.
     ToLoot,
     /// Inside the building in `target_entity` until a job is available again.
     Sheltered,
+}
+
+/// When people repair a damaged building, compared with their other work.
+#[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
+pub enum RepairPriority {
+    /// Before anything else.
+    High,
+    /// After construction, before gathering and hauling.
+    #[default]
+    Normal,
+    /// Only when there is nothing else to do.
+    Low,
 }
 
 /// What a person carries. Raw wood must pass through a Sawmill before any
@@ -308,6 +328,11 @@ pub enum Command {
         x: i16,
         z: i16,
     },
+    SetRepairPriority {
+        x: i16,
+        z: i16,
+        priority: RepairPriority,
+    },
     StartWave,
     AdvanceTick,
 }
@@ -344,6 +369,10 @@ pub enum Event {
         level: u8,
         wood_cost: u32,
     },
+    RepairPrioritySet {
+        entity: EntityId,
+        priority: RepairPriority,
+    },
     WaveStarted {
         wave: u32,
         raiders: u16,
@@ -366,6 +395,11 @@ pub enum Event {
         wood_dropped: u16,
         /// Dropped wood picked up again by workers.
         wood_recovered: u16,
+        wood_used_for_repairs: u16,
+        health_repaired: u16,
+        /// Damage to buildings other than the Town Hall.
+        building_damage: u16,
+        buildings_destroyed: u16,
         town_damage: u16,
         completed_wave: Option<u32>,
     },
@@ -381,6 +415,7 @@ pub enum GameError {
     NoForestInRange,
     HouseLocked,
     NoTower,
+    NoBuilding,
     MaxTowerLevel,
     RaidersStillActive,
     ScenarioComplete,
@@ -425,6 +460,9 @@ pub struct EntitySnapshot {
     pub production_amount: u16,
     pub production_interval_ticks: u16,
     pub production_progress_ticks: u16,
+    /// Set for every building that can be damaged and repaired.
+    pub repair_priority: Option<RepairPriority>,
+    pub repair_wood_needed: u32,
     pub housing_capacity: u16,
     pub person_state: Option<PersonState>,
     pub person_target_entity: Option<EntityId>,
@@ -464,6 +502,10 @@ struct TickReport {
     wood_escaped: u16,
     wood_dropped: u16,
     wood_recovered: u16,
+    wood_used_for_repairs: u16,
+    health_repaired: u16,
+    building_damage: u16,
+    buildings_destroyed: u16,
     town_damage: u16,
 }
 
@@ -491,6 +533,8 @@ pub struct GameState {
     /// Cell of dropped loot; the amount is in `storage`.
     loot: SparseMap<Cell>,
     housing: SparseMap<Housing>,
+    /// Only buildings whose priority the player has changed.
+    repair_priorities: SparseMap<RepairPriority>,
     people: SparseMap<Person>,
     work_ticks: SparseMap<u16>,
     forest_regrowth_ready_tick: BTreeMap<EntityId, u64>,

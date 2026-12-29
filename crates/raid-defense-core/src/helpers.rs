@@ -160,6 +160,14 @@ const fn raider_archetype_code(archetype: RaiderArchetype) -> u8 {
     }
 }
 
+const fn repair_priority_code(priority: RepairPriority) -> u8 {
+    match priority {
+        RepairPriority::High => 0,
+        RepairPriority::Normal => 1,
+        RepairPriority::Low => 2,
+    }
+}
+
 const fn edge_code(edge: Edge) -> u8 {
     match edge {
         Edge::North => 0,
@@ -189,6 +197,9 @@ const fn person_state_code(state: PersonState) -> u8 {
         PersonState::ToShelter => 9,
         PersonState::Sheltered => 10,
         PersonState::ToLoot => 11,
+        PersonState::ToRepairStorage => 12,
+        PersonState::ToRepairSite => 13,
+        PersonState::Repairing => 14,
     }
 }
 

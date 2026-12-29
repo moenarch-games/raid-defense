@@ -4,14 +4,14 @@ use raid_defense_core::{
     ArmorClass, Command, DamageEffectiveness, DayLength, EntityKind, Event, ForestDensity,
     ForestRegrowth, GameError, GameRules, GameState, MAX_SCENARIO_WAVES, MAX_WAVE_GROUPS,
     PersonState, RaidEconomy, RaidSize, RaidTiming, RaiderArchetype, RaiderArchetypeRules,
-    RaiderCatalogRules, RaiderStrength, ResourceKind, SawmillThroughput, ScenarioOptions,
-    StartingSupplies, TowerArchetype, TowerArchetypeRules, TowerLevelRules, TowerRules,
-    WaveGroupRules, WavePlanRules, WaveRules,
+    RaiderCatalogRules, RaiderStrength, RepairPriority, ResourceKind, SawmillThroughput,
+    ScenarioOptions, StartingSupplies, TowerArchetype, TowerArchetypeRules, TowerLevelRules,
+    TowerRules, WaveGroupRules, WavePlanRules, WaveRules,
 };
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
-const CONTRACT_VERSION: u8 = 12;
+const CONTRACT_VERSION: u8 = 13;
 
 #[wasm_bindgen]
 pub struct RaidDefenseGame {
@@ -536,6 +536,34 @@ impl From<TowerArchetypeDto> for TowerArchetype {
     }
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum RepairPriorityDto {
+    High,
+    Normal,
+    Low,
+}
+
+impl From<RepairPriorityDto> for RepairPriority {
+    fn from(value: RepairPriorityDto) -> Self {
+        match value {
+            RepairPriorityDto::High => Self::High,
+            RepairPriorityDto::Normal => Self::Normal,
+            RepairPriorityDto::Low => Self::Low,
+        }
+    }
+}
+
+impl From<RepairPriority> for RepairPriorityDto {
+    fn from(value: RepairPriority) -> Self {
+        match value {
+            RepairPriority::High => Self::High,
+            RepairPriority::Normal => Self::Normal,
+            RepairPriority::Low => Self::Low,
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum CommandDto {
@@ -560,6 +588,11 @@ enum CommandDto {
         x: i16,
         z: i16,
     },
+    SetRepairPriority {
+        x: i16,
+        z: i16,
+        priority: RepairPriorityDto,
+    },
     StartWave,
     AdvanceTick,
 }
@@ -576,6 +609,11 @@ impl From<CommandDto> for Command {
             CommandDto::PlaceStorageHouse { x, z } => Self::PlaceStorageHouse { x, z },
             CommandDto::PlaceHouse { x, z } => Self::PlaceHouse { x, z },
             CommandDto::UpgradeTower { x, z } => Self::UpgradeTower { x, z },
+            CommandDto::SetRepairPriority { x, z, priority } => Self::SetRepairPriority {
+                x,
+                z,
+                priority: priority.into(),
+            },
             CommandDto::StartWave => Self::StartWave,
             CommandDto::AdvanceTick => Self::AdvanceTick,
         }
@@ -629,6 +667,10 @@ enum EventDto {
         level: u8,
         wood_cost: u32,
     },
+    RepairPrioritySet {
+        entity: u32,
+        priority: RepairPriorityDto,
+    },
     WaveStarted {
         wave: u32,
         raiders: u16,
@@ -647,6 +689,10 @@ enum EventDto {
         wood_escaped: u16,
         wood_dropped: u16,
         wood_recovered: u16,
+        wood_used_for_repairs: u16,
+        health_repaired: u16,
+        building_damage: u16,
+        buildings_destroyed: u16,
         town_damage: u16,
         completed_wave: Option<u32>,
     },
@@ -710,6 +756,10 @@ impl From<Event> for EventDto {
                 level,
                 wood_cost,
             },
+            Event::RepairPrioritySet { entity, priority } => Self::RepairPrioritySet {
+                entity,
+                priority: priority.into(),
+            },
             Event::WaveStarted {
                 wave,
                 raiders,
@@ -732,6 +782,10 @@ impl From<Event> for EventDto {
                 wood_escaped,
                 wood_dropped,
                 wood_recovered,
+                wood_used_for_repairs,
+                health_repaired,
+                building_damage,
+                buildings_destroyed,
                 town_damage,
                 completed_wave,
             } => Self::TickAdvanced {
@@ -747,6 +801,10 @@ impl From<Event> for EventDto {
                 wood_escaped,
                 wood_dropped,
                 wood_recovered,
+                wood_used_for_repairs,
+                health_repaired,
+                building_damage,
+                buildings_destroyed,
                 town_damage,
                 completed_wave,
             },
@@ -924,6 +982,9 @@ struct EntityDto {
     production_interval_ticks: u16,
     production_progress_ticks: u16,
     housing_capacity: u16,
+    repair_priority: Option<RepairPriorityDto>,
+    /// Wood that still has to be worked in until the building is whole.
+    repair_wood_needed: u32,
     person_state: Option<&'static str>,
     person_target_entity: Option<u32>,
     cargo_wood: u16,
@@ -966,6 +1027,8 @@ impl From<raid_defense_core::EntitySnapshot> for EntityDto {
             production_interval_ticks: entity.production_interval_ticks,
             production_progress_ticks: entity.production_progress_ticks,
             housing_capacity: entity.housing_capacity,
+            repair_priority: entity.repair_priority.map(Into::into),
+            repair_wood_needed: entity.repair_wood_needed,
             person_state: entity.person_state.map(person_state_label),
             person_target_entity: entity.person_target_entity,
             cargo_wood: entity.cargo_wood,
@@ -1062,6 +1125,9 @@ const fn person_state_label(state: PersonState) -> &'static str {
         PersonState::ToShelter => "to_shelter",
         PersonState::Sheltered => "sheltered",
         PersonState::ToLoot => "to_loot",
+        PersonState::ToRepairStorage => "to_repair_storage",
+        PersonState::ToRepairSite => "to_repair_site",
+        PersonState::Repairing => "repairing",
     }
 }
 
@@ -1075,6 +1141,7 @@ const fn error_code(error: GameError) -> &'static str {
         GameError::NoForestInRange => "no_forest_in_range",
         GameError::HouseLocked => "house_locked",
         GameError::NoTower => "no_tower",
+        GameError::NoBuilding => "no_building",
         GameError::MaxTowerLevel => "max_tower_level",
         GameError::RaidersStillActive => "raiders_still_active",
         GameError::ScenarioComplete => "scenario_complete",
