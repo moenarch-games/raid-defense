@@ -492,10 +492,11 @@ export class Figures {
   }
 
   private held(mover: Mover, clip: ClipName, carrying: boolean): readonly Held[] {
-    if (carrying) return mover.entity.cargo_ammunition > 0 ? AMMUNITION : LOGS;
+    // Whoever repairs still has the wood they brought; their hands hold the hammer.
     if (clip === "Chop") return CHOPPING;
     if (clip === "Hammer" || clip === "Hammer_Bench") return HAMMERING;
     if (clip === "Read_Map") return READING;
+    if (carrying) return mover.entity.cargo_ammunition > 0 ? AMMUNITION : LOGS;
     return mover.look.weapons;
   }
 
