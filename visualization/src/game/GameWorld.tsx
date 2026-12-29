@@ -1,14 +1,16 @@
-import { OrbitControls } from "@react-three/drei";
+import { OrbitControls, useGLTF } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { useEffect, useMemo, useState } from "react";
-import type { CellView, EntityView, SnapshotView } from "../simulationTypes";
-import { ForestKitLayer, type ForestTile, preloadForestKit } from "./ForestKitModel";
-import { forestStage, forestTileTurn } from "./forestAppearance";
+import type { CellView, EntityView, SnapshotView, TickCue } from "../simulationTypes";
+import { EffectsLayer } from "./EffectsLayer";
+import { FOREST_STAGES, forestStage, forestStageUrl, forestTileTurn } from "./forestAppearance";
 import { Ground } from "./Ground";
+import { KitLayer } from "./KitLayer";
 import { Rocks } from "./Rocks";
 import { regionAt, townHall, type PlacementChoice } from "./viewModel";
 
-preloadForestKit();
+const FOREST_URLS = FOREST_STAGES.map((stage) => forestStageUrl(stage));
+useGLTF.preload(FOREST_URLS);
 
 // The 3D battlefield. Every transform derives from authoritative snapshot positions; the only
 // browser-owned state is the hovered cell used to place the translucent placement ghost.
@@ -163,23 +165,18 @@ function TownHallModel({ entity, snapshot }: { entity: EntityView; snapshot: Sna
 // tile list is rebuilt only when a forest changes stage, not on every simulation tick.
 function Forests({ snapshot, entities }: { snapshot: SnapshotView; entities: EntityView[] }) {
   const forests = entities.filter((entity) => entity.kind === "forest");
-  const tiles: ForestTile[] = forests.map((entity) => {
-    const [x, z] = entityPosition(entity, snapshot);
-    return {
-      id: entity.id,
-      stage: forestStage(entity.stored_wood, entity.wood_capacity),
-      position: [x, 0, z],
-      turn: forestTileTurn(entity.cell),
-    };
-  });
-  const signature = tiles
-    .map((tile) => `${tile.id}:${tile.stage}:${tile.position.join(",")}`)
-    .join("|");
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- the signature captures every tile field
-  const stableTiles = useMemo(() => tiles, [signature]);
   return (
-    <ForestKitLayer
-      tiles={stableTiles}
+    <KitLayer
+      urls={FOREST_URLS}
+      tiles={forests.map((entity) => {
+        const [x, z] = entityPosition(entity, snapshot);
+        return {
+          id: entity.id,
+          url: forestStageUrl(forestStage(entity.stored_wood, entity.wood_capacity)),
+          position: [x, 0, z],
+          turn: forestTileTurn(entity.cell),
+        };
+      })}
       fallback={forests.map((entity) => (
         <ProceduralForest key={entity.id} entity={entity} snapshot={snapshot} />
       ))}
@@ -638,6 +635,7 @@ export function GameWorld({
   placement,
   onSelectCell,
   onPlace,
+  subscribeCues,
   onViewLost,
 }: {
   snapshot: SnapshotView;
@@ -645,6 +643,8 @@ export function GameWorld({
   placement: PlacementChoice | null;
   onSelectCell: (cell: CellView) => void;
   onPlace: (cell: CellView) => void;
+  /** Where to hear of harvests and impacts, or null to show none. */
+  subscribeCues: ((listener: (cues: TickCue[]) => void) => () => void) | null;
   /** Called with true when the browser takes the WebGL context away, and false once it is back. */
   onViewLost: (lost: boolean) => void;
 }) {
@@ -704,9 +704,13 @@ export function GameWorld({
         <GateMarker key={`gate-${cell.x}:${cell.z}`} cell={cell} snapshot={snapshot} />
       ))}
       <Rocks
-        tiles={visible
+        rocks={visible
           .filter((entity) => entity.kind === "rock")
-          .map((entity) => ({ id: entity.id, position: entityPosition(entity, snapshot) }))}
+          .map((entity) => ({
+            id: entity.id,
+            cell: entity.cell,
+            position: entityPosition(entity, snapshot),
+          }))}
       />
       <Forests snapshot={snapshot} entities={visible} />
       {visible.map((entity) => {
@@ -742,6 +746,12 @@ export function GameWorld({
             return <LootModel key={entity.id} entity={entity} snapshot={snapshot} />;
         }
       })}
+      {subscribeCues ? (
+        <EffectsLayer
+          subscribe={subscribeCues}
+          position={(point) => gridPosition(point, snapshot)}
+        />
+      ) : null}
       <OrbitControls
         makeDefault
         target={[0, 0.4, 0]}

@@ -6,21 +6,23 @@ A deterministic Warcraft III-style maul/tower-defense experiment: build on a 2D 
 
 The playable slice is intentionally small but architectural rather than mocked:
 
-- a 21×21 authoritative build grid;
+- a 21×21 authoritative build grid, and in one scenario land beyond it that workers explore and an Outpost secures;
 - a protected Town Hall at the center;
-- one raider gate on each edge of the map;
+- authored scenarios (`visualization/src/scenarios/`) that set the raids, the gates and rocks of the map, what can be built, and optional goals; winning one opens the next, and a won settlement can go on with endless raids;
 - seed-derived renewable forest tiles with minimum-distance spacing;
 - Sawmills that harvest the nearest reachable stocked forest without a fixed harvest radius, buffering wood locally;
 - Storage Houses that extend distributed settlement wood storage;
 - **real people/carrier ECS entities** that move wood between producers, storage, and construction sites;
-- Arrow and Cannon tower construction sites that become active only after workers deliver their material;
+- Arrow and Cannon towers, Precision towers that shoot ammunition made and carried by workers, and Siege towers that need a crew of workers; all are construction sites until workers have delivered their material;
 - three deterministic tower upgrade levels;
-- maul-style route shaping without allowing complete path sealing;
+- maul-style route shaping with buildings, roads and movable gates, without allowing complete path sealing;
+- raiders with armor classes, which each tower type counters differently;
+- workers who repair damaged buildings with real wood, in an order the player sets, and shelter in the nearest free House during raids;
 - population capacity and progression-gated Houses;
 - separate tracking of started waves and completed waves so progression cannot unlock early;
 - deterministic daytime preparation followed by automatic night raids;
 - fixed-point movement for raiders and workers plus deterministic projectile movement;
-- raiders that seek the nearest reachable stocked storage and steal wood before Town Hall damage becomes necessary;
+- raiders that seek the nearest reachable stocked storage, steal wood and run for a gate; killed on the way, they drop it for workers to bring back;
 - a React Three Fiber client that renders buildings, people, cargo, forests, raiders, and projectiles from the authoritative Rust/WASM snapshot;
 - GitHub Pages deployment with browser acceptance against the real WASM game.
 
@@ -61,7 +63,7 @@ For normal balance changes, edit `default_rules.rs` and the relevant acceptance 
 
 Custom profiles are validated before simulation starts, including cross-field invariants such as starting storage not exceeding capacity, House population growth not exceeding its capacity growth, non-negative active tower ranges, and non-zero cadence divisors. Invalid profiles fail closed instead of being silently clamped into another game.
 
-`GameState::new(seed)` creates the standard game. Validated custom rule profiles are available for tests and future game modes. External JSON/TOML rule loading is intentionally not part of the core yet; the typed profile gives one authoritative configuration surface without adding format/versioning complexity before it is needed.
+`GameState::new(seed)` creates the standard game. Validated custom rule profiles are available for tests and future game modes. The core itself loads no files: scenario files are JSON that the WASM adapter turns into a typed, validated profile.
 
 ## Headless simulator
 

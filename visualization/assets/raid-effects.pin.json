@@ -1,0 +1,11 @@
+{
+  "release": "raid-effects",
+  "tarUrl": "https://github.com/moritzbrantner/asset-tooling/releases/download/raid-effects/raid-effects.tar",
+  "tarSha256": "1215cd9cd57514dcea18a3e44d90354a14d00ede81f64358bbed41e3c0bccedf",
+  "files": [
+    "assets/62794482752639a4273aab1f542ee9f30f7402538207f5a02943e1b2af3371ee.png",
+    "assets/b7b3fa6274f9f75796fd52e24ee726e81cc37a0dc781b9a95e1f79963b789a79.png",
+    "assets/75031eb4f31de4dfbf3c1b4e5d840ce56f3dfc08716f2ca02eb9360495581f70.png",
+    "assets/751c4eb12047835382336fbebee90b76cf0753ac06478f8fb56bf5cd5cf90551.png"
+  ]
+}

@@ -117,7 +117,7 @@ Current components include:
 
 ## Determinism and pathing
 
-Authoritative positions are integer fixed-point values (`CELL_SCALE = 1000`). Grid routes use deterministic breadth-first search with fixed neighbor ordering. Worker selection/pathing uses stable ordering and entity identifiers when outcomes could otherwise depend on iteration order. Towers target by distance and entity id. Projectiles use deterministic integer movement.
+Authoritative positions are integer fixed-point values (`CELL_SCALE = 1000`). Grid routes minimize travel time, because roads are faster than open ground, with fixed neighbor ordering. Worker selection/pathing uses stable ordering and entity identifiers when outcomes could otherwise depend on iteration order. Towers target by distance and entity id. Projectiles use deterministic integer movement.
 
 Building commands validate completely before mutation. A new blocking building must keep every edge/active raider connected to the Town Hall, every Sawmill reachable by workers, and every currently moving worker able to finish their task.
 
@@ -139,15 +139,18 @@ Equal rules, seeds, and ordered commands replay to equal ECS state and equal che
 
 The current playable loop has:
 
-- 21×21 authoritative grid and 3D presentation;
+- 21×21 authoritative grid, frontier regions beyond it in one scenario, and 3D presentation;
 - central Town Hall plus distributed Storage Houses for spendable wood;
 - renewable seeded Forests;
 - people who gather Forest stock, carry it to Sawmills, then haul Sawmill stock into settlement storage;
 - cursor/touch ghost placement with authoritative Rust validation;
-- Arrow and Cannon towers with three upgrade levels, worker-built construction sites, and real projectile entities;
-- raiders from four edges that enter waves over authoritative simulation time and steal settlement wood;
+- Arrow, Cannon, Precision and Siege towers with three upgrade levels, worker-built construction sites, and real projectile entities;
+- ammunition that workers make and carry, and tower crews taken from the workers;
+- roads, movable gates, and worker repairs in an order the player sets;
+- raiders of four kinds that enter over authoritative simulation time through the gates of the scenario, steal settlement wood and have to get away with it;
 - deterministic daytime preparation, a worker rally window, then active night raids;
 - completed-wave progression;
+- scenarios with a last raid, optional goals, and endless raids after the victory;
 - Houses unlocked by completed-wave progression to expand population/logistics capacity;
 - a centralized, validated rules profile controlling ordinary balance and progression values.
 
@@ -155,12 +158,9 @@ The current playable loop has:
 
 The strongest next mechanics remain vertical rather than content-heavy:
 
-1. larger deterministic wave composition recipes and distinct raider archetypes;
-2. richer worker allocation/priorities once there are multiple resource types;
-3. worker vulnerability/evacuation only if it improves the economy-defense decision rather than adding busywork;
-4. movement/status effects and projectile variants;
-5. tower sale/rebuild and authoritative/advisory path-preview feedback;
-6. spatial-query acceleration once measured entity counts justify it;
-7. richer 3D assets, animation, cargo feedback, terrain, and impact effects without moving simulation authority out of Rust.
+1. further kinds of resources, which new land should bring over time;
+2. movement and status effects and further projectile variants;
+3. tower sale and rebuild, and a preview of the routes that a building would change;
+4. animation and richer models for towers, buildings and people without moving simulation authority out of Rust.
 
-External rule-file loading or mod profiles can be added later if there is a concrete need. The current typed Rust profile already provides one authoritative configuration surface without introducing parsing/versioning complexity prematurely.
+Scenario files are JSON that the WASM adapter turns into the typed Rust profile, so there is still one authoritative configuration surface. Loading files from outside the repository can be added if there is a concrete need.

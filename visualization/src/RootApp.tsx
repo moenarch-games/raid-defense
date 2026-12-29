@@ -50,6 +50,11 @@ function readSettingsSection(): SettingsSection {
     : "presentation";
 }
 
+/** Whether the player asked the whole device for less motion. */
+function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 function createSeed() {
   const values = new Uint32Array(1);
   window.crypto.getRandomValues(values);
@@ -260,6 +265,7 @@ export default function RootApp() {
       <App
         key={run}
         paused={guideOpen}
+        effects={!settings.reduceUiMotion && !prefersReducedMotion()}
         onNewGame={startNewGame}
         onMenu={returnToMenu}
         actions={

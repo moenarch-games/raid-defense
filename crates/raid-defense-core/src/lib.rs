@@ -745,8 +745,23 @@ pub struct GameSnapshot {
     pub entities: Vec<EntitySnapshot>,
 }
 
+/// Something that happened at a place during one step and that a player should see.
+///
+/// Cues are for display only. They are handed to the caller of the step and never
+/// kept, so they are no part of the state, its checksum or a replay.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TickCue {
+    /// A worker took wood out of the forest standing here.
+    Harvest { at: Transform },
+    /// A shot of this kind of tower hit here.
+    Impact {
+        archetype: TowerArchetype,
+        at: Transform,
+    },
+}
+
 /// What one simulation step did, collected by the systems that ran.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct TickReport {
     shots: u16,
     impacts: u16,
@@ -770,6 +785,7 @@ struct TickReport {
     regions_claimed: u16,
     regions_lost: u16,
     town_damage: u16,
+    cues: Vec<TickCue>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

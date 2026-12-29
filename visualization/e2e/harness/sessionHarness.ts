@@ -185,6 +185,7 @@ class FakeSimulationClient {
       ok: true,
       event: { ...quietTick(this.tick), ...extra, type: "tick_advanced", tick: this.tick },
       error: null,
+      cues: [],
       snapshot: makeSnapshot(this.tick, this.wood, this.townHealth),
     };
   }
@@ -200,6 +201,7 @@ class FakeSimulationClient {
         ok: true,
         event: quietTick(this.tick),
         error: null,
+        cues: [],
         snapshot: makeSnapshot(this.tick, this.wood, this.townHealth),
       };
     }
@@ -208,6 +210,7 @@ class FakeSimulationClient {
       ok: false,
       event: null,
       error: { code },
+      cues: [],
       snapshot: makeSnapshot(this.tick, this.wood, this.townHealth),
     });
     const accept = (event: RaidDefenseEvent): DispatchResponse => ({
@@ -215,6 +218,7 @@ class FakeSimulationClient {
       ok: true,
       event,
       error: null,
+      cues: [],
       snapshot: makeSnapshot(this.tick, this.wood, this.townHealth),
     });
 

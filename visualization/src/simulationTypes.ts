@@ -1,5 +1,5 @@
 /** Shape and behavior version of the WASM boundary; must equal `CONTRACT_VERSION` in the Rust adapter. */
-export const CONTRACT_VERSION = 18;
+export const CONTRACT_VERSION = 19;
 
 import type {
   ArmorClass,
@@ -285,10 +285,17 @@ export type RaidDefenseEvent =
       completed_wave: number | null;
     };
 
+/** Something a live step has to show, at a place in thousandths of a tile. For display only. */
+export type TickCue =
+  | { type: "harvest"; x_milli: number; z_milli: number }
+  | { type: "impact"; archetype: TowerArchetype; x_milli: number; z_milli: number };
+
 export type DispatchResponse = {
   contract_version: typeof CONTRACT_VERSION;
   ok: boolean;
   event: RaidDefenseEvent | null;
   error: { code: string } | null;
+  /** Empty for commands; loading a game never brings back old cues. */
+  cues: TickCue[];
   snapshot: SnapshotView;
 };

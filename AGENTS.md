@@ -128,6 +128,8 @@
 - While the player has paused the clock, the map can be inspected but commands are held back.
 - The main battlefield should be the 3D game world, not explanatory dashboard cards.
 - Keep economy/build/raid/progression controls and feedback close to the world state they affect.
+- Bursts such as wood chips and impacts follow `TickCue`s, which only a live step hands out (`advance_tick_with_cues`). Never store cues in the state, a snapshot or a save, and never derive a burst from comparing snapshots; loading or re-rendering must not repeat one. Bursts are bounded, ignore the pointer, and are off when the player wants less motion.
+- Models, textures and effect artwork come from pinned asset-tooling releases: one `visualization/assets/<release>.pin.json` each, staged by `bun run assets`. A look is chosen from authoritative values or the cell, never from the simulation RNG, and every kit has a plain fallback.
 - Render people, cargo, forests, storage, construction sites, and buildings from authoritative snapshots rather than maintaining browser-owned substitutes.
 - Keep browser state interaction-focused; the Rust core remains the game-state authority.
 - Building buttons arm presentation-only placement intent; they must not issue a build command against a previously selected tile. A translucent building ghost follows the current battlefield target, and the authoritative placement command is dispatched only when the player activates that target tile.

@@ -133,6 +133,10 @@ impl GameState {
 
             if distance_sq <= speed * speed {
                 report.impacts = report.impacts.saturating_add(1);
+                report.cues.push(TickCue::Impact {
+                    archetype: projectile.archetype,
+                    at: target_position,
+                });
                 despawn.push(entity);
                 let radius = self.rules.tower(projectile.archetype).splash_radius_milli;
                 let victims = if radius > 0 {

@@ -2,6 +2,7 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { Color, type InstancedMesh, Matrix4 } from "three";
 import type { CellView, SnapshotView } from "../simulationTypes";
+import { GroundMaterial } from "./GroundMaterial";
 import { isTownCell, regionAt, townHall } from "./viewModel";
 
 // The ground is one InstancedMesh, so the number of draw calls does not grow with the map. Colors
@@ -116,7 +117,7 @@ export function Ground(props: GroundProps) {
       receiveShadow
     >
       <boxGeometry args={[0.94, 0.12, 0.94]} />
-      <meshStandardMaterial roughness={0.92} />
+      <GroundMaterial />
     </instancedMesh>
   );
 }
