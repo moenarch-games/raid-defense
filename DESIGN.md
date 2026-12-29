@@ -121,6 +121,8 @@ Authoritative positions are integer fixed-point values (`CELL_SCALE = 1000`). Gr
 
 Building commands validate completely before mutation. A new blocking building must keep every edge/active raider connected to the Town Hall, every Sawmill reachable by workers, and every currently moving worker able to finish their task.
 
+The Precision tower is the first defense that depends on the economy during preparation: it only fires what workers made and carried to it. It answers heavily armored elites and warlords, who carry off far more than ordinary raiders. It appears only in scenarios whose roster has it, so the opening game keeps its two simple towers.
+
 Roads change how long a step takes, for workers and raiders alike, so both choose the quickest route. Gates let the player commit to a layout before a raid: open for short worker routes by day, closed to send the raid the long way round. They cannot be moved while a raid is running, and they never close the last way.
 
 Equal rules, seeds, and ordered commands replay to equal ECS state and equal checksums. Rally progress, worker forestry progress, and pending wave-spawn state are part of that deterministic identity, so resume cannot change when a worker finishes gathering or when the next raider appears. Different rules intentionally produce a different checksum identity even if a changed rule has not yet affected an entity.

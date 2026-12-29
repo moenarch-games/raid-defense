@@ -4,7 +4,8 @@
 const en = {
   armor: {
     armored: "armored",
-    counter: "{{light}}% damage to light raiders, {{armored}}% to armored ones.",
+    counter: "Damage: light {{light}}%, armored {{armored}}%, heavy {{heavy}}%.",
+    heavy: "heavy armor",
     light: "light",
   },
   building: {
@@ -15,6 +16,10 @@ const en = {
       purpose: "Open it for your workers, close it to send raiders another way. It cannot be moved during a raid.",
     },
     house: { name: "House", purpose: "Brings more workers." },
+    precision: {
+      name: "Precision tower",
+      purpose: "Rare, heavy shots at the best armored raider in range. Needs ammunition from a Workshop.",
+    },
     road: {
       name: "Road",
       purpose: "Everyone walks faster on it, raiders too. Place as many tiles as you like, then cancel.",
@@ -26,6 +31,10 @@ const en = {
     storage_house: {
       name: "Storage house",
       purpose: "Adds room for stored wood. Raiders steal from it.",
+    },
+    workshop: {
+      name: "Workshop",
+      purpose: "Workers turn wood into ammunition here and carry it to the towers that need it.",
     },
   },
   controls: {
@@ -67,6 +76,7 @@ const en = {
     no_forest_in_range: "Workers cannot reach a forest with wood from there.",
     no_gate: "There is no finished gate on that tile.",
     no_tower: "There is no finished tower on that tile.",
+    not_in_scenario: "This scenario does not have that building.",
     out_of_bounds: "That tile is outside the map.",
     path_blocked:
       "That building would close the last way through for raiders or workers. Leave a gap.",
@@ -74,6 +84,7 @@ const en = {
     protected_cell: "That tile is reserved for the Town Hall or a gate.",
     raiders_still_active: "Finish the current raid or rally before starting another one.",
     scenario_complete: "That was the last raid of this scenario.",
+    tower_locked: "That tower is still locked. It unlocks after more raids.",
     unknown: "That did not work ({{code}}).",
   },
   event: {
@@ -95,6 +106,8 @@ const en = {
     towerUpgraded: "{{tower}} upgraded to level {{level}} for {{wood}} wood.",
     waveStarted:
       "Raid {{wave}} called. Workers have {{time}} to finish carrying wood and take shelter before raiders enter.",
+    workshopBuilt:
+      "Workshop built at {{x}}, {{z}}. Workers bring wood, make ammunition and carry it to towers that need it.",
   },
   evidence: {
     checksum: "Checksum {{value}}",
@@ -129,6 +142,8 @@ const en = {
   notice: {
     firstSawmill: "First step: build a Sawmill near trees. It is your source of wood.",
     firstTower: "Next step: build an Arrow tower between a gate and the Town Hall.",
+    noAmmunition: "A Precision tower is out of ammunition. Workers bring more by day.",
+    noWorkshop: "A Precision tower has no ammunition. Build a Workshop to supply it.",
     paused: "Paused. Look around as long as you like. Orders wait until you go on.",
     raid: "{{raid}}.",
     raidSoon: "{{raid}} comes soon, through the gates at the edges.",
@@ -160,6 +175,8 @@ const en = {
   raider: {
     advanced: "Advanced raider",
     basic: "Basic raider",
+    boss: "Warlord",
+    elite: "Elite raider",
     group: "{{count}} × {{raider}} ({{armor}})",
   },
   repair: {
@@ -171,6 +188,17 @@ const en = {
     priority: { high: "first", low: "last", normal: "after building" },
     waiting: "needs {{wood}} wood, waits for a free worker",
     working: "being repaired",
+  },
+  scenario: {
+    choose: "Scenario",
+    "first-settlement": {
+      name: "First settlement",
+      text: "Learn to gather wood and hold a small settlement against raids that slowly grow.",
+    },
+    "iron-warband": {
+      name: "Iron warband",
+      text: "Heavily armored elites, and a warlord at the end. Make ammunition for Precision towers.",
+    },
   },
   status: {
     building: "Building",
@@ -200,6 +228,8 @@ const en = {
     woodHint: "Wood in the Town Hall and Storage houses, ready to spend",
   },
   tick: {
+    ammunitionDelivered: "{{count}} ammunition delivered to towers",
+    ammunitionMade: "{{count}} ammunition made",
     buildingDamage: "{{count}} damage to buildings",
     buildingsCompleted_one: "{{count}} building completed",
     buildingsCompleted_other: "{{count}} buildings completed",
@@ -227,6 +257,8 @@ const en = {
     gateSite: "Gate construction · {{stored}}/{{capacity}} wood delivered",
     house: "House · +{{capacity}} population capacity · {{inside}} inside",
     loot: "Dropped loot · {{stored}} wood · workers fetch it by day",
+    magazine: "ammunition {{stored}}/{{capacity}}",
+    magazineEmpty: "no ammunition, cannot shoot",
     none: "No tile selected",
     placing: "Placing {{building}} · choose a tile on the battlefield",
     road: "Road · everyone walks at {{percent}}% speed",
@@ -235,6 +267,7 @@ const en = {
     tower: "{{tower}} · level {{level}} · {{damage}} damage",
     towerSite: "{{tower}} construction · {{stored}}/{{capacity}} wood delivered",
     townHall: "Town Hall · {{stored}}/{{capacity}} wood · {{health}}/{{max}} health",
+    workshop: "Workshop · {{stored}}/{{capacity}} wood · {{ammunition}}/{{ammunitionCapacity}} ammunition ready",
   },
   time: "{{time}}",
   upgrade: {
@@ -253,7 +286,8 @@ const en = {
 const de: typeof en = {
   armor: {
     armored: "gepanzert",
-    counter: "{{light}} % Schaden an leichten Plünderern, {{armored}} % an gepanzerten.",
+    counter: "Schaden: leicht {{light}} %, gepanzert {{armored}} %, schwer {{heavy}} %.",
+    heavy: "schwer gepanzert",
     light: "leicht",
   },
   building: {
@@ -267,6 +301,10 @@ const de: typeof en = {
       purpose: "Öffne es für deine Arbeiter, schließe es, um Plünderer umzuleiten. Während eines Überfalls lässt es sich nicht bewegen.",
     },
     house: { name: "Wohnhaus", purpose: "Bringt mehr Arbeiter." },
+    precision: {
+      name: "Präzisionsturm",
+      purpose: "Seltene, schwere Schüsse auf den am besten gepanzerten Plünderer in Reichweite. Braucht Munition aus einer Werkstatt.",
+    },
     road: {
       name: "Straße",
       purpose: "Darauf laufen alle schneller, auch Plünderer. Setze so viele Felder, wie du willst, und brich dann ab.",
@@ -278,6 +316,10 @@ const de: typeof en = {
     storage_house: {
       name: "Lagerhaus",
       purpose: "Schafft Platz für gelagertes Holz. Plünderer stehlen daraus.",
+    },
+    workshop: {
+      name: "Werkstatt",
+      purpose: "Arbeiter machen hier aus Holz Munition und tragen sie zu den Türmen, die sie brauchen.",
     },
   },
   controls: {
@@ -320,6 +362,7 @@ const de: typeof en = {
     no_forest_in_range: "Von dort erreichen Arbeiter keinen Wald mit Holz.",
     no_gate: "Auf diesem Feld steht kein fertiges Tor.",
     no_tower: "Auf diesem Feld steht kein fertiger Turm.",
+    not_in_scenario: "Dieses Gebäude gibt es in diesem Szenario nicht.",
     out_of_bounds: "Dieses Feld liegt außerhalb der Karte.",
     path_blocked:
       "Dieses Gebäude würde den letzten Weg für Plünderer oder Arbeiter versperren. Lass eine Lücke.",
@@ -327,6 +370,7 @@ const de: typeof en = {
     protected_cell: "Dieses Feld gehört zum Rathaus oder zu einem Eingang.",
     raiders_still_active: "Erst muss der laufende Überfall oder Alarm vorbei sein.",
     scenario_complete: "Das war der letzte Überfall dieses Szenarios.",
+    tower_locked: "Dieser Turm ist noch gesperrt. Du bekommst ihn nach weiteren Überfällen.",
     unknown: "Das hat nicht geklappt ({{code}}).",
   },
   event: {
@@ -348,6 +392,8 @@ const de: typeof en = {
     towerUpgraded: "{{tower}} für {{wood}} Holz auf Stufe {{level}} ausgebaut.",
     waveStarted:
       "Überfall {{wave}} ausgerufen. Die Arbeiter haben {{time}}, um ihr Holz abzuliefern und in Deckung zu gehen.",
+    workshopBuilt:
+      "Werkstatt auf {{x}}, {{z}} gebaut. Arbeiter bringen Holz, machen Munition und tragen sie zu den Türmen, die sie brauchen.",
   },
   evidence: {
     checksum: "Prüfsumme {{value}}",
@@ -382,6 +428,8 @@ const de: typeof en = {
   notice: {
     firstSawmill: "Erster Schritt: Baue ein Sägewerk bei Bäumen. Daher kommt dein Holz.",
     firstTower: "Nächster Schritt: Baue einen Bogenturm zwischen einem Eingang und dem Rathaus.",
+    noAmmunition: "Ein Präzisionsturm hat keine Munition mehr. Arbeiter bringen am Tag neue.",
+    noWorkshop: "Ein Präzisionsturm hat keine Munition. Baue eine Werkstatt, die ihn versorgt.",
     paused: "Pause. Sieh dich in Ruhe um. Befehle warten, bis es weitergeht.",
     raid: "{{raid}}.",
     raidSoon: "{{raid}} kommt bald, durch die Eingänge am Rand.",
@@ -413,6 +461,8 @@ const de: typeof en = {
   raider: {
     advanced: "Starker Plünderer",
     basic: "Einfacher Plünderer",
+    boss: "Kriegsherr",
+    elite: "Elite-Plünderer",
     group: "{{count}} × {{raider}} ({{armor}})",
   },
   repair: {
@@ -424,6 +474,17 @@ const de: typeof en = {
     priority: { high: "zuerst", low: "zuletzt", normal: "nach dem Bauen" },
     waiting: "braucht {{wood}} Holz und einen freien Arbeiter",
     working: "wird repariert",
+  },
+  scenario: {
+    choose: "Szenario",
+    "first-settlement": {
+      name: "Erste Siedlung",
+      text: "Lerne, Holz zu holen und eine kleine Siedlung gegen langsam wachsende Überfälle zu halten.",
+    },
+    "iron-warband": {
+      name: "Eiserne Horde",
+      text: "Schwer gepanzerte Elite und am Ende ein Kriegsherr. Stelle Munition für Präzisionstürme her.",
+    },
   },
   status: {
     building: "Im Bau",
@@ -453,6 +514,8 @@ const de: typeof en = {
     woodHint: "Holz im Rathaus und in Lagerhäusern, das du ausgeben kannst",
   },
   tick: {
+    ammunitionDelivered: "{{count}} Munition an Türme geliefert",
+    ammunitionMade: "{{count}} Munition hergestellt",
     buildingDamage: "{{count}} Schaden an Gebäuden",
     buildingsCompleted_one: "{{count}} Gebäude fertig",
     buildingsCompleted_other: "{{count}} Gebäude fertig",
@@ -480,6 +543,8 @@ const de: typeof en = {
     gateSite: "Baustelle: Tor · {{stored}}/{{capacity}} Holz angeliefert",
     house: "Wohnhaus · Platz für {{capacity}} weitere Leute · {{inside}} darin",
     loot: "Fallen gelassene Beute · {{stored}} Holz · Arbeiter holen sie am Tag",
+    magazine: "Munition {{stored}}/{{capacity}}",
+    magazineEmpty: "keine Munition, schießt nicht",
     none: "Kein Feld ausgewählt",
     placing: "{{building}} bauen · wähle ein Feld auf dem Spielfeld",
     road: "Straße · alle laufen mit {{percent}} % Tempo",
@@ -488,6 +553,7 @@ const de: typeof en = {
     tower: "{{tower}} · Stufe {{level}} · {{damage}} Schaden",
     towerSite: "Baustelle: {{tower}} · {{stored}}/{{capacity}} Holz angeliefert",
     townHall: "Rathaus · {{stored}}/{{capacity}} Holz · {{health}}/{{max}} Gesundheit",
+    workshop: "Werkstatt · {{stored}}/{{capacity}} Holz · {{ammunition}}/{{ammunitionCapacity}} Munition fertig",
   },
   time: "{{time}}",
   upgrade: {

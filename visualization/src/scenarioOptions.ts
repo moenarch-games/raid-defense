@@ -1,9 +1,30 @@
-export type RaiderArchetype = "basic" | "advanced";
+import { createScenarioOptions, STANDARD_SCENARIO } from "./scenarios";
 
-export type ArmorClass = "light" | "armored";
+export const ARMOR_CLASSES = ["light", "armored", "heavy"] as const;
+export type ArmorClass = (typeof ARMOR_CLASSES)[number];
+
+export const RAIDER_ARCHETYPES = ["basic", "advanced", "elite", "boss"] as const;
+export type RaiderArchetype = (typeof RAIDER_ARCHETYPES)[number];
+
+export const TOWER_ARCHETYPES = ["arrow", "cannon", "precision"] as const;
+export type TowerArchetype = (typeof TOWER_ARCHETYPES)[number];
+
+/** Everything a scenario can let the player build. */
+export const BUILDABLES = [
+  "sawmill",
+  "storage_house",
+  "house",
+  "road",
+  "gate",
+  "workshop",
+  ...TOWER_ARCHETYPES,
+] as const;
+export type Buildable = (typeof BUILDABLES)[number];
+
+const TARGETINGS = ["nearest", "heaviest_armor"] as const;
 
 /** Percentage of a tower's damage that takes effect against each armor class. */
-export type DamageEffectiveness = { light_percent: number; armored_percent: number };
+export type DamageEffectiveness = Record<`${ArmorClass}_percent`, number>;
 
 export type RaiderRules = {
   armor: ArmorClass;
@@ -13,10 +34,7 @@ export type RaiderRules = {
   wood_steal: number;
 };
 
-export type RaiderCatalog = {
-  basic: RaiderRules;
-  advanced: RaiderRules;
-};
+export type RaiderCatalog = Record<RaiderArchetype, RaiderRules>;
 
 export type WaveGroup = {
   archetype: RaiderArchetype;
@@ -36,35 +54,45 @@ export type TowerLevelRules = {
 };
 
 export type TowerArchetypeRules = {
-  effectiveness: DamageEffectiveness;
   build_cost: number;
+  effectiveness: DamageEffectiveness;
+  targeting: (typeof TARGETINGS)[number];
+  /** Shots the tower can hold; zero means that it needs no ammunition. */
+  ammunition_capacity: number;
+  unlock_completed_waves: number;
   levels: [TowerLevelRules, TowerLevelRules, TowerLevelRules];
 };
 
 export type ScenarioTowerRules = {
   max_level: number;
   max_health: number;
-  arrow: TowerArchetypeRules;
-  cannon: TowerArchetypeRules;
-};
+} & Record<TowerArchetype, TowerArchetypeRules>;
 
-export type ScenarioWorldRules = {
-  starting_wood: number;
-  forest_tile_count: number;
-  forest_tile_wood: number;
-  forest_regrowth_amount: number;
-  forest_regrowth_interval_ticks: number;
-  sawmill_output: number;
-  sawmill_interval_ticks: number;
-  sawmill_local_wood_capacity: number;
-  day_length_ticks: number;
-  raid_rally_ticks: number;
+/** World rules that are whole numbers, with the range the editor and saves accept. */
+export const WORLD_NUMBER_RANGES = {
+  starting_wood: [0, 500],
+  starting_people: [1, 0xffff],
+  house_unlock_completed_waves: [0, 0xffff_ffff],
+  forest_tile_count: [1, 0xffff],
+  forest_tile_wood: [1, 0xffff_ffff],
+  forest_regrowth_amount: [1, 0xffff],
+  forest_regrowth_interval_ticks: [1, 0xffff],
+  sawmill_output: [1, 0xffff],
+  sawmill_interval_ticks: [1, 0xffff],
+  sawmill_local_wood_capacity: [1, 0xffff_ffff],
+  day_length_ticks: [1, 0xffff],
+  raid_rally_ticks: [1, 0xffff],
+} as const;
+
+export type ScenarioWorldRules = Record<keyof typeof WORLD_NUMBER_RANGES, number> & {
   automatic_raids: boolean;
   pause_economy_during_raids: boolean;
 };
 
 export type ScenarioOptions = {
-  /** Compatibility fields for callers that still use named world presets. Explicit world values win when present. */
+  /** The authored scenario this one is, or was edited from. */
+  id: string;
+  /** Compatibility fields for callers that still use named world presets. Explicit world values win. */
   starting_supplies: "lean" | "standard" | "rich";
   forest_density: "sparse" | "standard" | "dense";
   forest_regrowth: "slow" | "standard" | "fast";
@@ -75,93 +103,15 @@ export type ScenarioOptions = {
   day_length: "short" | "standard" | "long";
   raid_timing: "standard" | "manual";
   raid_economy: "standard" | "continuous";
-  world?: ScenarioWorldRules;
+  world: ScenarioWorldRules;
+  roster: Buildable[];
   raiders: RaiderCatalog;
   waves: ScenarioWave[];
   towers: ScenarioTowerRules;
 };
 
-const defaultTowerLevels = {
-  arrow: [
-    { damage: 8, range_milli: 3_200, cooldown_ticks: 3, projectile_speed_milli: 900, upgrade_cost: 20 },
-    { damage: 12, range_milli: 3_500, cooldown_ticks: 3, projectile_speed_milli: 1_000, upgrade_cost: 30 },
-    { damage: 17, range_milli: 3_800, cooldown_ticks: 2, projectile_speed_milli: 1_100, upgrade_cost: null },
-  ],
-  cannon: [
-    { damage: 18, range_milli: 4_200, cooldown_ticks: 7, projectile_speed_milli: 500, upgrade_cost: 30 },
-    { damage: 27, range_milli: 4_500, cooldown_ticks: 6, projectile_speed_milli: 550, upgrade_cost: 45 },
-    { damage: 40, range_milli: 4_800, cooldown_ticks: 5, projectile_speed_milli: 600, upgrade_cost: null },
-  ],
-} as const;
-
-export const STANDARD_SCENARIO_OPTIONS: ScenarioOptions = {
-  starting_supplies: "standard",
-  forest_density: "standard",
-  forest_regrowth: "standard",
-  sawmill_throughput: "standard",
-  raid_size: "standard",
-  raider_strength: "standard",
-  day_length: "standard",
-  raid_timing: "standard",
-  raid_economy: "standard",
-  raiders: {
-    basic: { armor: "light", health: 30, damage: 10, speed_milli: 250, wood_steal: 15 },
-    advanced: { armor: "armored", health: 60, damage: 18, speed_milli: 220, wood_steal: 25 },
-  },
-  waves: [
-    { groups: [{ archetype: "basic", count: 2 }] },
-    { groups: [{ archetype: "basic", count: 3 }] },
-    { groups: [{ archetype: "basic", count: 4 }] },
-    { groups: [{ archetype: "basic", count: 4 }, { archetype: "advanced", count: 1 }] },
-    { groups: [{ archetype: "basic", count: 2 }, { archetype: "advanced", count: 1 }] },
-    { groups: [{ archetype: "basic", count: 2 }, { archetype: "advanced", count: 2 }] },
-    { groups: [{ archetype: "basic", count: 4 }, { archetype: "advanced", count: 2 }] },
-    { groups: [{ archetype: "basic", count: 4 }, { archetype: "advanced", count: 3 }] },
-    { groups: [{ archetype: "basic", count: 6 }, { archetype: "advanced", count: 3 }] },
-    { groups: [{ archetype: "basic", count: 6 }, { archetype: "advanced", count: 4 }] },
-    { groups: [{ archetype: "basic", count: 8 }, { archetype: "advanced", count: 4 }] },
-    { groups: [{ archetype: "basic", count: 8 }, { archetype: "advanced", count: 5 }] },
-  ],
-  towers: {
-    max_level: 3,
-    max_health: 100,
-    arrow: {
-      build_cost: 25,
-      effectiveness: { light_percent: 100, armored_percent: 50 },
-      levels: defaultTowerLevels.arrow.map((level) => ({ ...level })) as ScenarioTowerRules["arrow"]["levels"],
-    },
-    cannon: {
-      build_cost: 45,
-      effectiveness: { light_percent: 60, armored_percent: 130 },
-      levels: defaultTowerLevels.cannon.map((level) => ({ ...level })) as ScenarioTowerRules["cannon"]["levels"],
-    },
-  },
-};
-
 export function createStandardScenarioOptions(): ScenarioOptions {
-  return {
-    ...STANDARD_SCENARIO_OPTIONS,
-    raiders: {
-      basic: { ...STANDARD_SCENARIO_OPTIONS.raiders.basic },
-      advanced: { ...STANDARD_SCENARIO_OPTIONS.raiders.advanced },
-    },
-    waves: STANDARD_SCENARIO_OPTIONS.waves.map((wave) => ({
-      groups: wave.groups.map((group) => ({ ...group })),
-    })),
-    towers: {
-      ...STANDARD_SCENARIO_OPTIONS.towers,
-      arrow: {
-        ...STANDARD_SCENARIO_OPTIONS.towers.arrow,
-        effectiveness: { ...STANDARD_SCENARIO_OPTIONS.towers.arrow.effectiveness },
-        levels: STANDARD_SCENARIO_OPTIONS.towers.arrow.levels.map((level) => ({ ...level })) as ScenarioTowerRules["arrow"]["levels"],
-      },
-      cannon: {
-        ...STANDARD_SCENARIO_OPTIONS.towers.cannon,
-        effectiveness: { ...STANDARD_SCENARIO_OPTIONS.towers.cannon.effectiveness },
-        levels: STANDARD_SCENARIO_OPTIONS.towers.cannon.levels.map((level) => ({ ...level })) as ScenarioTowerRules["cannon"]["levels"],
-      },
-    },
-  };
+  return createScenarioOptions(STANDARD_SCENARIO.id);
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -179,7 +129,7 @@ function isInteger(value: unknown, min: number, max: number): value is number {
 function isRaiderRules(value: unknown): value is RaiderRules {
   if (!isObject(value)) return false;
   return (
-    isOneOf(value.armor, ["light", "armored"] as const) &&
+    isOneOf(value.armor, ARMOR_CLASSES) &&
     isInteger(value.health, 1, 0xffff) &&
     isInteger(value.damage, 1, 0xffff) &&
     isInteger(value.speed_milli, 1, 0xffff) &&
@@ -194,7 +144,7 @@ function isWave(value: unknown): value is ScenarioWave {
   return value.groups.every(
     (group) =>
       isObject(group) &&
-      isOneOf(group.archetype, ["basic", "advanced"] as const) &&
+      isOneOf(group.archetype, RAIDER_ARCHETYPES) &&
       isInteger(group.count, 1, 0xffff),
   );
 }
@@ -210,13 +160,20 @@ function isTowerLevel(value: unknown): value is TowerLevelRules {
   );
 }
 
+function isEffectiveness(value: unknown): value is DamageEffectiveness {
+  return (
+    isObject(value) && ARMOR_CLASSES.every((armor) => isInteger(value[`${armor}_percent`], 1, 0xffff))
+  );
+}
+
 function isTowerArchetype(value: unknown): value is TowerArchetypeRules {
   return (
     isObject(value) &&
     isInteger(value.build_cost, 0, 0xffff_ffff) &&
-    isObject(value.effectiveness) &&
-    isInteger(value.effectiveness.light_percent, 1, 0xffff) &&
-    isInteger(value.effectiveness.armored_percent, 1, 0xffff) &&
+    isEffectiveness(value.effectiveness) &&
+    isOneOf(value.targeting, TARGETINGS) &&
+    isInteger(value.ammunition_capacity, 0, 0xffff) &&
+    isInteger(value.unlock_completed_waves, 0, 0xffff_ffff) &&
     Array.isArray(value.levels) &&
     value.levels.length === 3 &&
     value.levels.every(isTowerLevel)
@@ -228,24 +185,16 @@ function isTowerRules(value: unknown): value is ScenarioTowerRules {
     isObject(value) &&
     isInteger(value.max_level, 1, 3) &&
     isInteger(value.max_health, 1, 0xffff) &&
-    isTowerArchetype(value.arrow) &&
-    isTowerArchetype(value.cannon)
+    TOWER_ARCHETYPES.every((archetype) => isTowerArchetype(value[archetype]))
   );
 }
 
 function isWorldRules(value: unknown): value is ScenarioWorldRules {
-  if (!isObject(value)) return false;
   return (
-    isInteger(value.starting_wood, 0, 500) &&
-    isInteger(value.forest_tile_count, 1, 0xffff) &&
-    isInteger(value.forest_tile_wood, 1, 0xffff_ffff) &&
-    isInteger(value.forest_regrowth_amount, 1, 0xffff) &&
-    isInteger(value.forest_regrowth_interval_ticks, 1, 0xffff) &&
-    isInteger(value.sawmill_output, 1, 0xffff) &&
-    isInteger(value.sawmill_interval_ticks, 1, 0xffff) &&
-    isInteger(value.sawmill_local_wood_capacity, 1, 0xffff_ffff) &&
-    isInteger(value.day_length_ticks, 1, 0xffff) &&
-    isInteger(value.raid_rally_ticks, 1, 0xffff) &&
+    isObject(value) &&
+    Object.entries(WORLD_NUMBER_RANGES).every(([name, [min, max]]) =>
+      isInteger(value[name], min, max),
+    ) &&
     typeof value.automatic_raids === "boolean" &&
     typeof value.pause_economy_during_raids === "boolean"
   );
@@ -253,10 +202,9 @@ function isWorldRules(value: unknown): value is ScenarioWorldRules {
 
 export function isScenarioOptions(value: unknown): value is ScenarioOptions {
   if (!isObject(value)) return false;
-  if (!isObject(value.raiders)) return false;
-  if (!Array.isArray(value.waves) || value.waves.length < 1 || value.waves.length > 64) return false;
-  if (value.world !== undefined && !isWorldRules(value.world)) return false;
+  const { raiders, roster, waves } = value;
   return (
+    typeof value.id === "string" &&
     isOneOf(value.starting_supplies, ["lean", "standard", "rich"] as const) &&
     isOneOf(value.forest_density, ["sparse", "standard", "dense"] as const) &&
     isOneOf(value.forest_regrowth, ["slow", "standard", "fast"] as const) &&
@@ -266,9 +214,16 @@ export function isScenarioOptions(value: unknown): value is ScenarioOptions {
     isOneOf(value.day_length, ["short", "standard", "long"] as const) &&
     isOneOf(value.raid_timing, ["standard", "manual"] as const) &&
     isOneOf(value.raid_economy, ["standard", "continuous"] as const) &&
-    isRaiderRules(value.raiders.basic) &&
-    isRaiderRules(value.raiders.advanced) &&
-    value.waves.every(isWave) &&
+    isWorldRules(value.world) &&
+    Array.isArray(roster) &&
+    roster.length > 0 &&
+    roster.every((buildable) => isOneOf(buildable, BUILDABLES)) &&
+    isObject(raiders) &&
+    RAIDER_ARCHETYPES.every((archetype) => isRaiderRules(raiders[archetype])) &&
+    Array.isArray(waves) &&
+    waves.length >= 1 &&
+    waves.length <= 64 &&
+    waves.every(isWave) &&
     isTowerRules(value.towers)
   );
 }

@@ -28,6 +28,12 @@ impl GameState {
                 continue;
             }
 
+            if person.state == PersonState::Crafting {
+                self.work_on_batch(entity, &mut person, report);
+                self.people.insert(entity_key(entity), person);
+                continue;
+            }
+
             if person.state == PersonState::HarvestingForest {
                 let remaining = self
                     .work_ticks
@@ -106,7 +112,7 @@ impl GameState {
                         self.route_person_to_goals(entity, reached, &goals);
                     }
                 }
-                PersonState::HarvestingForest | PersonState::Repairing => {
+                PersonState::HarvestingForest | PersonState::Repairing | PersonState::Crafting => {
                     unreachable!("work in place is handled before movement")
                 }
                 PersonState::ToSawmill => {
@@ -180,8 +186,10 @@ impl GameState {
                         self.route_person_to_goals(entity, reached, &goals);
                     }
                 }
-                PersonState::ToConstructionStorage | PersonState::ToRepairStorage => {
-                    let repairing = person.state == PersonState::ToRepairStorage;
+                PersonState::ToConstructionStorage
+                | PersonState::ToRepairStorage
+                | PersonState::ToSupplyStorage => {
+                    let purpose = person.state;
                     let Some(site) = person.target_entity else {
                         self.send_person_home(entity, &mut person, reached);
                         self.people.insert(entity_key(entity), person);
@@ -195,10 +203,10 @@ impl GameState {
                     };
                     let source_goals = self.storage_goal_cells(source, None);
                     if source_goals.contains(&reached) {
-                        let remaining = if repairing {
-                            self.repair_wood_needed(site)
-                        } else {
-                            self.construction_remaining(site)
+                        let remaining = match purpose {
+                            PersonState::ToRepairStorage => self.repair_wood_needed(site),
+                            PersonState::ToSupplyStorage => self.workshop_wood_needed(site),
+                            _ => self.construction_remaining(site),
                         };
                         let pickup_limit = u32::from(person.cargo_capacity).min(remaining);
                         let pickup = self.take_wood_at(source, pickup_limit);
@@ -209,10 +217,10 @@ impl GameState {
                         if pickup_u16 == 0 {
                             self.send_person_home(entity, &mut person, reached);
                         } else {
-                            person.state = if repairing {
-                                PersonState::ToRepairSite
-                            } else {
-                                PersonState::ToConstructionSite
+                            person.state = match purpose {
+                                PersonState::ToRepairStorage => PersonState::ToRepairSite,
+                                PersonState::ToSupplyStorage => PersonState::ToSupplySite,
+                                _ => PersonState::ToConstructionSite,
                             };
                             person.target_entity = Some(site);
                             let goals = self.storage_goal_cells(site, None);
@@ -237,6 +245,38 @@ impl GameState {
                     } else {
                         self.route_person_to_goals(entity, reached, &goals);
                     }
+                }
+                PersonState::ToSupplySite => {
+                    let workshop = person.target_entity.unwrap_or(TOWN_ENTITY);
+                    let goals = self.storage_goal_cells(workshop, None);
+                    if goals.contains(&reached) {
+                        let stored = self.store_wood_at(workshop, u32::from(person.cargo));
+                        person.cargo -= saturating_u16(stored);
+                        if person.cargo == 0
+                            || !self.carry_wood_onward(entity, &mut person, reached)
+                        {
+                            self.send_person_home(entity, &mut person, reached);
+                        }
+                    } else {
+                        self.route_person_to_goals(entity, reached, &goals);
+                    }
+                }
+                PersonState::ToWorkshop => {
+                    let workshop = person.target_entity.unwrap_or(TOWN_ENTITY);
+                    let goals = self.storage_goal_cells(workshop, None);
+                    if goals.contains(&reached) {
+                        person.state = PersonState::Crafting;
+                        self.movements.remove(entity_key(entity));
+                        self.work_ticks.insert(
+                            entity_key(entity),
+                            self.rules.buildings.workshop.ticks_per_batch,
+                        );
+                    } else {
+                        self.route_person_to_goals(entity, reached, &goals);
+                    }
+                }
+                PersonState::ToAmmunitionPickup | PersonState::ToAmmunitionDelivery => {
+                    self.advance_ammunition_run(entity, &mut person, reached, report);
                 }
                 PersonState::ToRepairSite => {
                     let building = person.target_entity.unwrap_or(TOWN_ENTITY);
@@ -474,6 +514,7 @@ impl GameState {
     ) -> bool {
         match person.cargo_kind {
             CargoKind::Wood => self.carry_wood_onward(entity, person, start),
+            CargoKind::Ammunition => self.carry_ammunition_onward(entity, person, start),
             CargoKind::RawWood => {
                 let Some(sawmill) = self.nearest_sawmill_with_capacity(start) else {
                     return false;
@@ -544,7 +585,11 @@ impl GameState {
             let start = self.person_cell(entity);
             let should_finish_delivery = matches!(
                 person.state,
-                PersonState::ToSawmill | PersonState::ToStorage | PersonState::ToConstructionSite
+                PersonState::ToSawmill
+                    | PersonState::ToStorage
+                    | PersonState::ToConstructionSite
+                    | PersonState::ToSupplySite
+                    | PersonState::ToAmmunitionDelivery
             ) && person.cargo > 0;
             if matches!(
                 person.state,
@@ -666,7 +711,8 @@ impl GameState {
             PersonState::IdleAtTownHall
             | PersonState::Sheltered
             | PersonState::HarvestingForest
-            | PersonState::Repairing => return,
+            | PersonState::Repairing
+            | PersonState::Crafting => return,
             PersonState::ToTownHall => town_goal_cells(),
             PersonState::ToShelter => person
                 .target_entity
@@ -683,13 +729,20 @@ impl GameState {
             PersonState::ToStorage => person
                 .target_entity
                 .map_or_else(Vec::new, |target| self.storage_goal_cells(target, None)),
-            PersonState::ToConstructionStorage | PersonState::ToRepairStorage => {
-                person.target_entity.map_or_else(Vec::new, |site| {
-                    self.nearest_storage_with_wood_for_site(site, start)
-                        .map_or_else(Vec::new, |storage| self.storage_goal_cells(storage, None))
-                })
-            }
-            PersonState::ToConstructionSite | PersonState::ToRepairSite => person
+            PersonState::ToConstructionStorage
+            | PersonState::ToRepairStorage
+            | PersonState::ToSupplyStorage => person.target_entity.map_or_else(Vec::new, |site| {
+                self.nearest_storage_with_wood_for_site(site, start)
+                    .map_or_else(Vec::new, |storage| self.storage_goal_cells(storage, None))
+            }),
+            PersonState::ToAmmunitionPickup => self
+                .nearest_stocked_workshop(start)
+                .map_or_else(Vec::new, |workshop| self.storage_goal_cells(workshop, None)),
+            PersonState::ToConstructionSite
+            | PersonState::ToRepairSite
+            | PersonState::ToSupplySite
+            | PersonState::ToWorkshop
+            | PersonState::ToAmmunitionDelivery => person
                 .target_entity
                 .map_or_else(Vec::new, |site| self.storage_goal_cells(site, None)),
         };

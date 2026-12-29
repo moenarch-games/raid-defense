@@ -31,9 +31,13 @@ impl GameState {
             .map(|building| building.cell)
             .or_else(|| self.movements.get(key).map(|movement| movement.from))
             .unwrap_or_else(|| cell_for_transform(transform));
-        let cargo_wood = person
+        let carries_ammunition =
+            person.is_some_and(|person| person.cargo_kind == CargoKind::Ammunition);
+        let carried = person
             .map(|person| person.cargo)
-            .or_else(|| raider.map(|raider| saturating_u16(raider.cargo_wood)));
+            .or_else(|| raider.map(|raider| saturating_u16(raider.cargo_wood)))
+            .unwrap_or(0);
+        let ammunition = self.ammunition_stock(entity);
         let cargo_capacity = person
             .map(|person| person.cargo_capacity)
             .or_else(|| raider.map(|_| saturating_u16(self.raider_wood_steal_amount(entity))));
@@ -68,13 +72,16 @@ impl GameState {
             production_progress_ticks: producer.map_or(0, |producer| producer.progress_ticks),
             repair_wood_needed: building.map_or(0, |_| self.repair_wood_needed(entity)),
             under_construction: self.is_under_construction(entity),
+            ammunition: ammunition.stored,
+            ammunition_capacity: ammunition.capacity,
             gate_open: self.gates.get(key).map(|gate| gate.open),
             repair_priority: (building.is_some() && health.is_some())
                 .then(|| self.repair_priority(entity)),
             housing_capacity: self.housing.get(key).map_or(0, |housing| housing.capacity),
             person_state: person.map(|person| person.state),
             person_target_entity: person.and_then(|person| person.target_entity),
-            cargo_wood: cargo_wood.unwrap_or(0),
+            cargo_wood: if carries_ammunition { 0 } else { carried },
+            cargo_ammunition: if carries_ammunition { carried } else { 0 },
             cargo_capacity: cargo_capacity.unwrap_or(0),
         })
     }
@@ -202,7 +209,9 @@ impl GameState {
                 PersonState::ToStorage => person.target_entity.map_or_else(Vec::new, |target| {
                     self.storage_goal_cells(target, extra_block)
                 }),
-                PersonState::ToConstructionStorage | PersonState::ToRepairStorage => {
+                PersonState::ToConstructionStorage
+                | PersonState::ToRepairStorage
+                | PersonState::ToSupplyStorage => {
                     person.target_entity.map_or_else(Vec::new, |site| {
                         self.nearest_storage_with_wood_for_site(site, start)
                             .map_or_else(Vec::new, |storage| {
@@ -210,7 +219,13 @@ impl GameState {
                             })
                     })
                 }
-                PersonState::ToRepairSite | PersonState::Repairing => {
+                PersonState::ToRepairSite
+                | PersonState::Repairing
+                | PersonState::ToSupplySite
+                | PersonState::ToWorkshop
+                | PersonState::Crafting
+                | PersonState::ToAmmunitionPickup
+                | PersonState::ToAmmunitionDelivery => {
                     person.target_entity.map_or_else(Vec::new, |building| {
                         self.storage_goal_cells(building, extra_block)
                     })

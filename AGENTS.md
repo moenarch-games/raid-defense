@@ -22,6 +22,7 @@
 
 - `crates/raid-defense-core/src/rules.rs` defines the typed, authoritative `GameRules` schema, validation, rule queries, and deterministic rules fingerprint. It must not become a second simulation implementation.
 - `crates/raid-defense-core/src/default_rules.rs` is the single source of ordinary standard-profile balance values: costs, health, production, population/logistics capacity, tower level stats, raid scaling, unlock thresholds, and day/night cadence.
+- Authored scenarios are JSON files in `visualization/src/scenarios/`. The WASM crate's tests check that the first one equals the standard rules, that every file starts a game, and that a simple scripted player can win it (`playthrough.rs`).
 - Every `GameState` owns one immutable `GameRules` value. Simulation systems must read gameplay tuning from `self.rules`; do not introduce new balance literals, duplicated lookup tables, or progression formulas inside systems.
 - `GameState::new` uses `STANDARD_RULES`. Use validated custom rules when testing or intentionally creating another balance profile.
 - Rules are part of deterministic identity. If a rule can affect authoritative outcomes, it must be represented in `GameRules` and in its fingerprint/checksum binding.
@@ -47,6 +48,8 @@
 - A raider damages a Storage House while looting it (`raids.loot_damage_percent`); the Town Hall only suffers from raiders who find nothing to steal. A building at zero health is removed, and its stored wood stays on the ground as loot.
 - Damaged surviving buildings are repaired by workers who carry real wood and spend work time on each one (`RepairRules`). There is no passive healing, and a destroyed building is never repaired. The player sets the order per building with `SetRepairPriority`.
 - Idle people choose work in one place: the job board in `state_jobs.rs`, in `JOB_ORDER`. A new kind of work posts its open amount there and reports its claim; it does not get its own scheduler.
+- Ammunition is real cargo. Workers bring wood to a Workshop, turn it into ammunition there, and carry it to the magazine of one tower at a time; each shot uses one. There is no shared pool, and towers with `ammunition_capacity` 0 need none. Every step conserves ammunition exactly.
+- The scenario roster (`GameRules::roster`) decides what can be built. The core rejects everything else; the browser only hides it.
 - Building placement must preserve required raider routes and worker access to active logistics/construction tasks.
 - Extend generic storage/production/logistics components when adding resources or producers rather than introducing unrelated special-case counters.
 

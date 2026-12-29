@@ -1,8 +1,8 @@
 use crate::rules::{
-    ArmorClass, BuildingRules, CycleRules, DamageEffectiveness, EconomyRules, GameRules, GateRules,
-    HouseRules, PopulationRules, RaidRules, RaiderArchetypeRules, RepairRules, RoadRules,
-    SawmillRules, StorageHouseRules, TowerArchetypeRules, TowerLevelRules, TowerRules,
-    TownHallRules, WavePlanRules,
+    ArmorClass, Buildable, BuildingRules, CycleRules, DamageEffectiveness, EconomyRules, GameRules,
+    GateRules, HouseRules, PopulationRules, RaidRules, RaiderArchetypeRules, RepairRules,
+    RoadRules, Roster, SawmillRules, StorageHouseRules, Targeting, TowerArchetypeRules,
+    TowerLevelRules, TowerRules, TownHallRules, WavePlanRules, WorkshopRules,
 };
 
 /// The standard Raid Defense balance profile.
@@ -54,6 +54,16 @@ pub const STANDARD_RULES: GameRules = GameRules {
             wood_cost: 20,
             max_health: 120,
         },
+        workshop: WorkshopRules {
+            wood_cost: 50,
+            max_health: 90,
+            wood_capacity: 24,
+            ammunition_capacity: 12,
+            wood_per_batch: 4,
+            ammunition_per_batch: 2,
+            ticks_per_batch: 12,
+            ammunition_per_trip: 4,
+        },
     },
     towers: TowerRules {
         max_level: 3,
@@ -63,7 +73,11 @@ pub const STANDARD_RULES: GameRules = GameRules {
             effectiveness: DamageEffectiveness {
                 light_percent: 100,
                 armored_percent: 50,
+                heavy_percent: 20,
             },
+            targeting: Targeting::Nearest,
+            ammunition_capacity: 0,
+            unlock_completed_waves: 0,
             levels: [
                 TowerLevelRules {
                     damage: 8,
@@ -93,7 +107,11 @@ pub const STANDARD_RULES: GameRules = GameRules {
             effectiveness: DamageEffectiveness {
                 light_percent: 60,
                 armored_percent: 130,
+                heavy_percent: 45,
             },
+            targeting: Targeting::Nearest,
+            ammunition_capacity: 0,
+            unlock_completed_waves: 0,
             levels: [
                 TowerLevelRules {
                     damage: 18,
@@ -114,6 +132,40 @@ pub const STANDARD_RULES: GameRules = GameRules {
                     range_milli: 4_800,
                     cooldown_ticks: 5,
                     projectile_speed_milli: 600,
+                    upgrade_cost: None,
+                },
+            ],
+        },
+        precision: TowerArchetypeRules {
+            build_cost: 70,
+            effectiveness: DamageEffectiveness {
+                light_percent: 40,
+                armored_percent: 110,
+                heavy_percent: 200,
+            },
+            targeting: Targeting::HeaviestArmor,
+            ammunition_capacity: 12,
+            unlock_completed_waves: 0,
+            levels: [
+                TowerLevelRules {
+                    damage: 45,
+                    range_milli: 5_200,
+                    cooldown_ticks: 14,
+                    projectile_speed_milli: 1_400,
+                    upgrade_cost: Some(50),
+                },
+                TowerLevelRules {
+                    damage: 65,
+                    range_milli: 5_600,
+                    cooldown_ticks: 13,
+                    projectile_speed_milli: 1_500,
+                    upgrade_cost: Some(70),
+                },
+                TowerLevelRules {
+                    damage: 90,
+                    range_milli: 6_000,
+                    cooldown_ticks: 12,
+                    projectile_speed_milli: 1_600,
                     upgrade_cost: None,
                 },
             ],
@@ -149,6 +201,20 @@ pub const STANDARD_RULES: GameRules = GameRules {
             speed_milli: 220,
             wood_steal: 25,
         },
+        elite: RaiderArchetypeRules {
+            health: 160,
+            armor: ArmorClass::Heavy,
+            damage: 25,
+            speed_milli: 200,
+            wood_steal: 70,
+        },
+        boss: RaiderArchetypeRules {
+            health: 700,
+            armor: ArmorClass::Heavy,
+            damage: 80,
+            speed_milli: 150,
+            wood_steal: 500,
+        },
         wave_plan: WavePlanRules::EMPTY,
     },
     cycle: CycleRules {
@@ -157,4 +223,15 @@ pub const STANDARD_RULES: GameRules = GameRules {
         automatic_raids: true,
         pause_economy_during_raids: true,
     },
+    // The opening game stays simple. Ammunition and the tower that needs it
+    // arrive with the scenarios that introduce heavily armored raiders.
+    roster: Roster::of(&[
+        Buildable::Sawmill,
+        Buildable::StorageHouse,
+        Buildable::House,
+        Buildable::Road,
+        Buildable::Gate,
+        Buildable::ArrowTower,
+        Buildable::CannonTower,
+    ]),
 };

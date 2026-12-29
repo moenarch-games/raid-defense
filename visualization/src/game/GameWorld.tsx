@@ -305,7 +305,9 @@ function TowerModel({ entity, snapshot }: { entity: EntityView; snapshot: Snapsh
         <boxGeometry args={[0.56, 0.58, 0.56]} />
         <meshStandardMaterial color={archetype === "cannon" ? "#8b806f" : "#b6a384"} roughness={0.78} />
       </mesh>
-      {archetype === "cannon" ? (
+      {archetype === "precision" ? (
+        <PrecisionHead loaded={entity.ammunition > 0} />
+      ) : archetype === "cannon" ? (
         <mesh position={[0, 1.03, -0.32]} rotation={[Math.PI / 2, 0, 0]} castShadow>
           <cylinderGeometry args={[0.1, 0.14, 0.7, 10]} />
           <meshStandardMaterial color="#3d4140" metalness={0.35} roughness={0.58} />
@@ -316,6 +318,62 @@ function TowerModel({ entity, snapshot }: { entity: EntityView; snapshot: Snapsh
           <meshStandardMaterial color="#5f493f" roughness={0.78} />
         </mesh>
       )}
+    </group>
+  );
+}
+
+/** A long crossbow. The bolt lies on it only while the tower has ammunition. */
+function PrecisionHead({ loaded }: { loaded: boolean }) {
+  return (
+    <group position={[0, 1.24, 0]}>
+      <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <boxGeometry args={[0.12, 1.1, 0.12]} />
+        <meshStandardMaterial color="#4a3a2c" roughness={0.8} />
+      </mesh>
+      <mesh position={[0, 0.02, -0.36]} castShadow>
+        <boxGeometry args={[1, 0.08, 0.1]} />
+        <meshStandardMaterial color="#39424a" metalness={0.4} roughness={0.5} />
+      </mesh>
+      {loaded ? (
+        <mesh position={[0, 0.12, -0.12]} rotation={[-Math.PI / 2, 0, 0]} castShadow>
+          <coneGeometry args={[0.06, 0.9, 6]} />
+          <meshStandardMaterial color="#d8c485" metalness={0.3} roughness={0.4} />
+        </mesh>
+      ) : (
+        <mesh position={[0, 0.5, 0]}>
+          <octahedronGeometry args={[0.13]} />
+          <meshBasicMaterial color="#c4573f" />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
+/** Finished ammunition is stacked in front of the workshop. */
+function WorkshopModel({ entity, snapshot }: { entity: EntityView; snapshot: SnapshotView }) {
+  const [x, z] = entityPosition(entity, snapshot);
+  const stacks = Math.ceil((entity.ammunition / Math.max(1, entity.ammunition_capacity)) * 4);
+  return (
+    <group position={[x, 0, z]}>
+      <mesh position={[0, 0.3, 0.06]} castShadow receiveShadow>
+        <boxGeometry args={[0.84, 0.56, 0.62]} />
+        <meshStandardMaterial color="#6b6259" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.66, 0.06]} rotation={[0.18, 0, 0]} castShadow>
+        <boxGeometry args={[0.94, 0.08, 0.8]} />
+        <meshStandardMaterial color="#8b4a34" roughness={0.85} />
+      </mesh>
+      <mesh position={[0.28, 0.86, 0.2]} castShadow>
+        <cylinderGeometry args={[0.09, 0.11, 0.5, 8]} />
+        <meshStandardMaterial color="#4c4640" roughness={0.9} />
+      </mesh>
+      {Array.from({ length: stacks }, (_, index) => (
+        <mesh key={index} position={[-0.3 + index * 0.2, 0.08, -0.36]} castShadow>
+          <boxGeometry args={[0.14, 0.14, 0.14]} />
+          <meshStandardMaterial color="#d8c485" metalness={0.3} roughness={0.4} />
+        </mesh>
+      ))}
+      <DamageBar entity={entity} height={1.25} />
     </group>
   );
 }
@@ -435,6 +493,12 @@ function PersonModel({ entity, snapshot }: { entity: EntityView; snapshot: Snaps
         <sphereGeometry args={[0.12, 8, 6]} />
         <meshStandardMaterial color="#bd8f6d" roughness={0.82} />
       </mesh>
+      {entity.cargo_ammunition > 0 && (
+        <mesh position={[0.18, 0.34, 0]} castShadow>
+          <boxGeometry args={[0.18, 0.18, 0.26]} />
+          <meshStandardMaterial color="#d8c485" metalness={0.3} roughness={0.4} />
+        </mesh>
+      )}
       {entity.cargo_wood > 0 && (
         <mesh position={[0.18, 0.32, 0]} castShadow>
           <boxGeometry args={[0.2, 0.24, 0.24]} />
@@ -445,17 +509,22 @@ function PersonModel({ entity, snapshot }: { entity: EntityView; snapshot: Snaps
   );
 }
 
-const RAIDER_LOOKS = {
-  basic: { body: "#7a3030", armor: null },
-  advanced: { body: "#4c3a3a", armor: "#8d949c" },
-} as const;
+const RAIDER_LOOKS: Record<
+  NonNullable<EntityView["raider_archetype"]>,
+  { body: string; armor: string | null; scale: number }
+> = {
+  basic: { body: "#7a3030", armor: null, scale: 1 },
+  advanced: { body: "#4c3a3a", armor: "#8d949c", scale: 1 },
+  elite: { body: "#2f2a33", armor: "#4e5663", scale: 1.25 },
+  boss: { body: "#3a1f1f", armor: "#b8913f", scale: 1.9 },
+};
 
 function RaiderModel({ entity, snapshot }: { entity: EntityView; snapshot: SnapshotView }) {
   const [x, z] = entityPosition(entity, snapshot);
   const healthRatio = entity.max_health > 0 ? entity.health / entity.max_health : 0;
   const look = RAIDER_LOOKS[entity.raider_archetype ?? "basic"];
   return (
-    <group position={[x, 0, z]}>
+    <group position={[x, 0, z]} scale={look.scale}>
       <mesh position={[0, 0.38, 0]} castShadow>
         <capsuleGeometry args={[0.22, 0.4, 4, 8]} />
         <meshStandardMaterial color={look.body} roughness={0.72} />
@@ -666,6 +735,8 @@ export function GameWorld({
             return <RoadModel key={entity.id} entity={entity} snapshot={snapshot} />;
           case "gate":
             return <GateModel key={entity.id} entity={entity} snapshot={snapshot} />;
+          case "workshop":
+            return <WorkshopModel key={entity.id} entity={entity} snapshot={snapshot} />;
           case "person":
             return <PersonModel key={entity.id} entity={entity} snapshot={snapshot} />;
           case "raider":

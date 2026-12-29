@@ -7,7 +7,6 @@ import {
 import {
   createStandardScenarioOptions,
   type ScenarioOptions,
-  type ScenarioWorldRules,
 } from "./scenarioOptions";
 import {
   clearStoredReplay,
@@ -127,30 +126,6 @@ function parseSnapshotValue(value: unknown): SnapshotView {
 
 function parseSnapshot(json: string) {
   return parseSnapshotValue(parseObject(json, "snapshot"));
-}
-
-export async function loadStandardScenarioWorld(): Promise<ScenarioWorldRules> {
-  const module = await loadWasmModule();
-  const engine = new module.RaidDefenseGame(0);
-  try {
-    const snapshot = parseSnapshot(engine.snapshot());
-    return {
-      starting_wood: snapshot.wood,
-      forest_tile_count: snapshot.forest_tile_count,
-      forest_tile_wood: snapshot.forest_tile_wood,
-      forest_regrowth_amount: snapshot.forest_regrowth_amount,
-      forest_regrowth_interval_ticks: snapshot.forest_regrowth_interval_ticks,
-      sawmill_output: snapshot.sawmill_output,
-      sawmill_interval_ticks: snapshot.sawmill_interval_ticks,
-      sawmill_local_wood_capacity: snapshot.sawmill_local_wood_capacity,
-      day_length_ticks: snapshot.day_ticks_remaining,
-      raid_rally_ticks: snapshot.raid_rally_ticks,
-      automatic_raids: snapshot.automatic_raids,
-      pause_economy_during_raids: snapshot.pause_economy_during_raids,
-    };
-  } finally {
-    engine.free();
-  }
 }
 
 function parseResponse(json: string): DispatchResponse {

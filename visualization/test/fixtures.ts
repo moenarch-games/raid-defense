@@ -1,3 +1,4 @@
+import { createStandardScenarioOptions } from "../src/scenarioOptions";
 import { CONTRACT_VERSION, type EntityKind, type EntityView, type SnapshotView } from "../src/simulationTypes";
 
 let nextId = 1;
@@ -27,12 +28,15 @@ export function entity(kind: EntityKind, x: number, z: number, overrides: Partia
     production_progress_ticks: 0,
     housing_capacity: 0,
     under_construction: false,
+    ammunition: 0,
+    ammunition_capacity: 0,
     gate_open: null,
     repair_priority: null,
     repair_wood_needed: 0,
     person_state: null,
     person_target_entity: null,
     cargo_wood: 0,
+    cargo_ammunition: 0,
     cargo_capacity: 0,
     ...overrides,
   };
@@ -74,16 +78,24 @@ export function snapshot(overrides: Partial<SnapshotView> = {}): SnapshotView {
     road_cost: 2,
     road_speed_percent: 160,
     gate_cost: 20,
+    workshop_cost: 50,
+    roster: ["sawmill", "storage_house", "house", "road", "gate", "arrow", "cannon"],
     person_carry_capacity: 4,
     raid_rally_ticks: 50,
     automatic_raids: true,
     pause_economy_during_raids: true,
     arrow_tower_cost: 25,
     cannon_tower_cost: 45,
-    tower_catalog: [
-      { archetype: "arrow", build_cost: 25, effectiveness: { light_percent: 100, armored_percent: 50 } },
-      { archetype: "cannon", build_cost: 45, effectiveness: { light_percent: 60, armored_percent: 130 } },
-    ],
+    tower_catalog: (["arrow", "cannon", "precision"] as const).map((archetype) => {
+      const tower = createStandardScenarioOptions().towers[archetype];
+      return {
+        archetype,
+        build_cost: tower.build_cost,
+        effectiveness: tower.effectiveness,
+        ammunition_capacity: tower.ammunition_capacity,
+        unlock_completed_waves: tower.unlock_completed_waves,
+      };
+    }),
     announced_raiders: [],
     max_tower_level: 3,
     checksum: "fixture",

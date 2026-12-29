@@ -147,6 +147,8 @@ test("starts and resumes a game with authoritative scenario options", async ({ p
   expect(savedScenario).toEqual({
     world: {
       starting_wood: 240,
+      starting_people: 2,
+      house_unlock_completed_waves: 10,
       forest_tile_count: 24,
       forest_tile_wood: 95,
       forest_regrowth_amount: 2,

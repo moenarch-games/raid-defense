@@ -13,6 +13,7 @@ pub struct GameRules {
     pub repairs: RepairRules,
     pub raids: RaidRules,
     pub cycle: CycleRules,
+    pub roster: Roster,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -32,6 +33,8 @@ pub enum RulesError {
     ZeroDamageEffectiveness,
     ZeroRepairRate,
     InvalidRoadSpeed,
+    InvalidWorkshop,
+    EmptyRoster,
     ZeroRaidersPerWave,
     ZeroRaidSpawnInterval,
     ZeroRaidDamageInterval,
@@ -82,13 +85,19 @@ impl GameRules {
         if self.towers.max_level == 0 || self.towers.max_level > 3 {
             return Err(RulesError::InvalidTowerLevelCount);
         }
-        if has_negative_active_range(self.towers.arrow, self.towers.max_level)
-            || has_negative_active_range(self.towers.cannon, self.towers.max_level)
-        {
-            return Err(RulesError::NegativeTowerRange);
+        let mut tower_index = 0_usize;
+        while tower_index < TowerArchetype::ALL.len() {
+            let tower = self.tower(TowerArchetype::ALL[tower_index]);
+            if has_negative_active_range(tower, self.towers.max_level) {
+                return Err(RulesError::NegativeTowerRange);
+            }
+            if has_zero_effectiveness(tower) {
+                return Err(RulesError::ZeroDamageEffectiveness);
+            }
+            tower_index += 1;
         }
-        if has_zero_effectiveness(self.towers.arrow) || has_zero_effectiveness(self.towers.cannon) {
-            return Err(RulesError::ZeroDamageEffectiveness);
+        if !self.buildings.workshop.is_valid() {
+            return Err(RulesError::InvalidWorkshop);
         }
         if self.buildings.road.speed_percent < 100 || self.buildings.road.speed_percent > 1_000 {
             return Err(RulesError::InvalidRoadSpeed);
@@ -105,17 +114,22 @@ impl GameRules {
         if self.raids.damage_increase_every_waves == 0 {
             return Err(RulesError::ZeroRaidDamageInterval);
         }
-        if self.raids.basic.health == 0 || self.raids.advanced.health == 0 {
-            return Err(RulesError::ZeroRaiderHealth);
-        }
-        if self.raids.basic.damage == 0 || self.raids.advanced.damage == 0 {
-            return Err(RulesError::ZeroRaiderDamage);
-        }
-        if self.raids.basic.speed_milli == 0 || self.raids.advanced.speed_milli == 0 {
-            return Err(RulesError::ZeroRaiderSpeed);
-        }
-        if self.raids.basic.wood_steal == 0 || self.raids.advanced.wood_steal == 0 {
-            return Err(RulesError::ZeroRaiderSteal);
+        let mut raider_index = 0_usize;
+        while raider_index < RaiderArchetype::ALL.len() {
+            let raider = self.raider(RaiderArchetype::ALL[raider_index]);
+            if raider.health == 0 {
+                return Err(RulesError::ZeroRaiderHealth);
+            }
+            if raider.damage == 0 {
+                return Err(RulesError::ZeroRaiderDamage);
+            }
+            if raider.speed_milli == 0 {
+                return Err(RulesError::ZeroRaiderSpeed);
+            }
+            if raider.wood_steal == 0 {
+                return Err(RulesError::ZeroRaiderSteal);
+            }
+            raider_index += 1;
         }
         if self.raids.wave_plan.wave_count as usize > MAX_SCENARIO_WAVES {
             return Err(RulesError::InvalidWaveCount);
@@ -141,6 +155,9 @@ impl GameRules {
             }
             wave_index += 1;
         }
+        if self.roster.0 == 0 {
+            return Err(RulesError::EmptyRoster);
+        }
         if self.cycle.raid_rally_ticks == 0 {
             return Err(RulesError::ZeroRaidRally);
         }
@@ -155,6 +172,7 @@ impl GameRules {
         match archetype {
             TowerArchetype::Arrow => self.towers.arrow,
             TowerArchetype::Cannon => self.towers.cannon,
+            TowerArchetype::Precision => self.towers.precision,
         }
     }
 
@@ -181,6 +199,8 @@ impl GameRules {
         match archetype {
             RaiderArchetype::Basic => self.raids.basic,
             RaiderArchetype::Advanced => self.raids.advanced,
+            RaiderArchetype::Elite => self.raids.elite,
+            RaiderArchetype::Boss => self.raids.boss,
         }
     }
 
@@ -237,11 +257,21 @@ impl GameRules {
         feed_u16(&mut hash, self.buildings.road.speed_percent);
         feed_u64(&mut hash, u64::from(self.buildings.gate.wood_cost));
         feed_u16(&mut hash, self.buildings.gate.max_health);
+        let workshop = self.buildings.workshop;
+        feed_u64(&mut hash, u64::from(workshop.wood_cost));
+        feed_u16(&mut hash, workshop.max_health);
+        feed_u64(&mut hash, u64::from(workshop.wood_capacity));
+        feed_u16(&mut hash, workshop.ammunition_capacity);
+        feed_u64(&mut hash, u64::from(workshop.wood_per_batch));
+        feed_u16(&mut hash, workshop.ammunition_per_batch);
+        feed_u16(&mut hash, workshop.ticks_per_batch);
+        feed_u16(&mut hash, workshop.ammunition_per_trip);
 
         feed_byte(&mut hash, self.towers.max_level);
         feed_u16(&mut hash, self.towers.max_health);
         feed_tower(&mut hash, self.towers.arrow);
         feed_tower(&mut hash, self.towers.cannon);
+        feed_tower(&mut hash, self.towers.precision);
 
         feed_u16(&mut hash, self.repairs.health_per_wood);
         feed_u16(&mut hash, self.repairs.ticks_per_wood);
@@ -259,6 +289,8 @@ impl GameRules {
         feed_u16(&mut hash, self.raids.loot_damage_percent);
         feed_raider(&mut hash, self.raids.basic);
         feed_raider(&mut hash, self.raids.advanced);
+        feed_raider(&mut hash, self.raids.elite);
+        feed_raider(&mut hash, self.raids.boss);
         feed_byte(&mut hash, self.raids.wave_plan.wave_count);
         let wave_count = self.raids.wave_plan.wave_count as usize;
         for wave in &self.raids.wave_plan.waves[..wave_count] {
@@ -269,12 +301,15 @@ impl GameRules {
                     match group.archetype {
                         RaiderArchetype::Basic => 0,
                         RaiderArchetype::Advanced => 1,
+                        RaiderArchetype::Elite => 2,
+                        RaiderArchetype::Boss => 3,
                     },
                 );
                 feed_u16(&mut hash, group.count);
             }
         }
 
+        feed_u64(&mut hash, u64::from(self.roster.0));
         feed_u16(&mut hash, self.cycle.day_length_ticks);
         feed_u16(&mut hash, self.cycle.raid_rally_ticks);
         feed_bool(&mut hash, self.cycle.automatic_raids);
@@ -317,6 +352,93 @@ pub struct BuildingRules {
     pub house: HouseRules,
     pub road: RoadRules,
     pub gate: GateRules,
+    pub workshop: WorkshopRules,
+}
+
+/// A workshop turns wood into ammunition.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct WorkshopRules {
+    pub wood_cost: u32,
+    pub max_health: u16,
+    /// Wood a workshop keeps for its next batches.
+    pub wood_capacity: u32,
+    /// Finished ammunition at which a workshop stops making more.
+    pub ammunition_capacity: u16,
+    pub wood_per_batch: u32,
+    pub ammunition_per_batch: u16,
+    pub ticks_per_batch: u16,
+    /// Ammunition one person carries to a tower.
+    pub ammunition_per_trip: u16,
+}
+
+impl WorkshopRules {
+    const fn is_valid(self) -> bool {
+        self.wood_per_batch > 0
+            && self.wood_per_batch <= self.wood_capacity
+            && self.ammunition_per_batch > 0
+            && self.ammunition_per_batch <= self.ammunition_capacity
+            && self.ticks_per_batch > 0
+            && self.ammunition_per_trip > 0
+    }
+}
+
+/// Everything a player can build. A scenario allows a selection of it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Buildable {
+    Sawmill,
+    StorageHouse,
+    House,
+    Road,
+    Gate,
+    Workshop,
+    ArrowTower,
+    CannonTower,
+    PrecisionTower,
+}
+
+impl Buildable {
+    pub const ALL: [Self; 9] = [
+        Self::Sawmill,
+        Self::StorageHouse,
+        Self::House,
+        Self::Road,
+        Self::Gate,
+        Self::Workshop,
+        Self::ArrowTower,
+        Self::CannonTower,
+        Self::PrecisionTower,
+    ];
+
+    #[must_use]
+    pub const fn tower(archetype: TowerArchetype) -> Self {
+        match archetype {
+            TowerArchetype::Arrow => Self::ArrowTower,
+            TowerArchetype::Cannon => Self::CannonTower,
+            TowerArchetype::Precision => Self::PrecisionTower,
+        }
+    }
+}
+
+/// What the scenario lets the player build.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Roster(u32);
+
+impl Roster {
+    #[must_use]
+    pub const fn of(buildables: &[Buildable]) -> Self {
+        let mut bits = 0_u32;
+        let mut index = 0_usize;
+        while index < buildables.len() {
+            bits |= 1 << buildables[index] as u32;
+            index += 1;
+        }
+        Self(bits)
+    }
+
+    #[must_use]
+    pub const fn allows(self, buildable: Buildable) -> bool {
+        self.0 & (1 << buildable as u32) != 0
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -364,6 +486,7 @@ pub struct TowerRules {
     pub max_health: u16,
     pub arrow: TowerArchetypeRules,
     pub cannon: TowerArchetypeRules,
+    pub precision: TowerArchetypeRules,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -380,6 +503,15 @@ pub struct RepairRules {
 pub enum ArmorClass {
     Light,
     Armored,
+    Heavy,
+}
+
+/// Whom a tower shoots at first among the raiders in range.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Targeting {
+    Nearest,
+    /// The heaviest armor first, then the nearest.
+    HeaviestArmor,
 }
 
 /// Percentage of a tower's damage that takes effect against each armor class.
@@ -387,6 +519,7 @@ pub enum ArmorClass {
 pub struct DamageEffectiveness {
     pub light_percent: u16,
     pub armored_percent: u16,
+    pub heavy_percent: u16,
 }
 
 impl DamageEffectiveness {
@@ -395,6 +528,7 @@ impl DamageEffectiveness {
         match armor {
             ArmorClass::Light => self.light_percent,
             ArmorClass::Armored => self.armored_percent,
+            ArmorClass::Heavy => self.heavy_percent,
         }
     }
 
@@ -410,6 +544,11 @@ impl DamageEffectiveness {
 pub struct TowerArchetypeRules {
     pub build_cost: u32,
     pub effectiveness: DamageEffectiveness,
+    pub targeting: Targeting,
+    /// Shots the tower can hold. Zero means that it needs no ammunition.
+    pub ammunition_capacity: u16,
+    /// Completed waves before the tower can be built.
+    pub unlock_completed_waves: u32,
     pub levels: [TowerLevelRules; 3],
 }
 
@@ -438,6 +577,14 @@ impl TowerLevelRules {
 pub enum RaiderArchetype {
     Basic,
     Advanced,
+    /// Few, heavily armored raiders.
+    Elite,
+    /// The climax of a scenario.
+    Boss,
+}
+
+impl RaiderArchetype {
+    pub const ALL: [Self; 4] = [Self::Basic, Self::Advanced, Self::Elite, Self::Boss];
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -453,6 +600,8 @@ pub struct RaiderArchetypeRules {
 pub struct RaiderCatalogRules {
     pub basic: RaiderArchetypeRules,
     pub advanced: RaiderArchetypeRules,
+    pub elite: RaiderArchetypeRules,
+    pub boss: RaiderArchetypeRules,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -538,6 +687,8 @@ pub struct RaidRules {
     pub loot_damage_percent: u16,
     pub basic: RaiderArchetypeRules,
     pub advanced: RaiderArchetypeRules,
+    pub elite: RaiderArchetypeRules,
+    pub boss: RaiderArchetypeRules,
     pub wave_plan: WavePlanRules,
 }
 
@@ -547,6 +698,8 @@ impl RaidRules {
         RaiderCatalogRules {
             basic: self.basic,
             advanced: self.advanced,
+            elite: self.elite,
+            boss: self.boss,
         }
     }
 }
@@ -636,6 +789,7 @@ pub struct ScenarioOptions {
     pub raiders: RaiderCatalogRules,
     pub wave_plan: WavePlanRules,
     pub towers: TowerRules,
+    pub roster: Roster,
 }
 
 impl ScenarioOptions {
@@ -654,6 +808,7 @@ impl ScenarioOptions {
             raiders: crate::STANDARD_RULES.raids.catalog(),
             wave_plan: crate::STANDARD_RULES.raids.wave_plan,
             towers: crate::STANDARD_RULES.towers,
+            roster: crate::STANDARD_RULES.roster,
         }
     }
 
@@ -753,8 +908,11 @@ impl ScenarioOptions {
 
         rules.raids.basic = self.raiders.basic;
         rules.raids.advanced = self.raiders.advanced;
+        rules.raids.elite = self.raiders.elite;
+        rules.raids.boss = self.raiders.boss;
         rules.raids.wave_plan = self.wave_plan;
         rules.towers = self.towers;
+        rules.roster = self.roster;
 
         rules.validate()?;
         Ok(rules)
@@ -791,13 +949,25 @@ const fn has_negative_active_range(tower: TowerArchetypeRules, max_level: u8) ->
 }
 
 const fn has_zero_effectiveness(tower: TowerArchetypeRules) -> bool {
-    tower.effectiveness.light_percent == 0 || tower.effectiveness.armored_percent == 0
+    tower.effectiveness.light_percent == 0
+        || tower.effectiveness.armored_percent == 0
+        || tower.effectiveness.heavy_percent == 0
 }
 
 fn feed_tower(hash: &mut u64, tower: TowerArchetypeRules) {
     feed_u64(hash, u64::from(tower.build_cost));
     feed_u16(hash, tower.effectiveness.light_percent);
     feed_u16(hash, tower.effectiveness.armored_percent);
+    feed_u16(hash, tower.effectiveness.heavy_percent);
+    feed_byte(
+        hash,
+        match tower.targeting {
+            Targeting::Nearest => 0,
+            Targeting::HeaviestArmor => 1,
+        },
+    );
+    feed_u16(hash, tower.ammunition_capacity);
+    feed_u64(hash, u64::from(tower.unlock_completed_waves));
     for level in tower.levels {
         feed_u16(hash, level.damage);
         feed_i32(hash, level.range_milli);
@@ -820,6 +990,7 @@ fn feed_raider(hash: &mut u64, raider: RaiderArchetypeRules) {
         match raider.armor {
             ArmorClass::Light => 0,
             ArmorClass::Armored => 1,
+            ArmorClass::Heavy => 2,
         },
     );
     feed_u16(hash, raider.damage);

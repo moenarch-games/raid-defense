@@ -17,6 +17,8 @@ import {
   type SettingsFoundationSession,
 } from "./presentationSettings";
 import { ScenarioEditor } from "./ScenarioEditor";
+import { createScenarioOptions } from "./scenarios";
+import { ScenarioPicker } from "./ScenarioPicker";
 import {
   createStandardScenarioOptions,
   type ScenarioOptions,
@@ -24,7 +26,6 @@ import {
 import {
   clearSavedGame,
   flushActiveSession,
-  loadStandardScenarioWorld,
   prepareNewGame,
   prepareResume,
   readSavedGameSummary,
@@ -144,20 +145,6 @@ export default function RootApp() {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    void loadStandardScenarioWorld()
-      .then((world) => {
-        if (!cancelled) {
-          setScenario((current) => current.world ? current : { ...current, world });
-        }
-      })
-      .catch((error) => console.error("Unable to load authoritative world defaults", error));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
     latestSettingsRef.current = settings;
     const session = settingsFoundationRef.current;
     if (session) {
@@ -242,13 +229,7 @@ export default function RootApp() {
   }
 
   function resetScenario() {
-    const reset = createStandardScenarioOptions();
-    setScenario(reset);
-    void loadStandardScenarioWorld()
-      .then((world) => {
-        setScenario((current) => current === reset ? { ...reset, world } : current);
-      })
-      .catch((error) => console.error("Unable to reset authoritative world defaults", error));
+    setScenario((current) => createScenarioOptions(current.id));
   }
 
   function describeSave(save: SavedGameSummary) {
@@ -512,6 +493,11 @@ export default function RootApp() {
         <div className="menu-actions">
           {saveSummary ? resumeButton : newGameButton}
           {saveSummary ? newGameButton : resumeButton}
+
+          <ScenarioPicker
+            selected={scenario.id}
+            onSelect={(id) => setScenario(createScenarioOptions(id))}
+          />
 
           <GameWiki className="menu-button">{t("menu.howToPlay")}</GameWiki>
 

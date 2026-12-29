@@ -70,6 +70,12 @@ const en: GuideTexts = {
       ],
     },
     {
+      title: "Ammunition",
+      paragraphs: [
+        "Some scenarios have the Precision tower. Its rare, heavy shots are made for elites and warlords, but it only shoots what it holds. Workers bring wood to a Workshop, make ammunition there and carry it to each tower by hand. Fill the towers by day: nobody brings anything during a raid.",
+      ],
+    },
+    {
       title: "Roads and gates",
       paragraphs: [
         "Everyone walks faster on a road: workers with their wood, but also raiders on their way in and out. All of them choose the quickest way, not the shortest.",
@@ -157,6 +163,12 @@ const de: GuideTexts = {
       title: "Verteidigung",
       paragraphs: [
         "Bogentürme schießen schnell auf Plünderer in der Nähe und sind gut gegen leichte. Kanonentürme schießen langsam, reichen weiter und sind gut gegen gepanzerte. Die Zeile über dem Spielfeld sagt, wer als Nächstes kommt. Gebäude versperren den Weg, so kannst du Plünderer an deinen Türmen entlangführen. Ein Weg muss aber für Plünderer und Arbeiter offen bleiben.",
+      ],
+    },
+    {
+      title: "Munition",
+      paragraphs: [
+        "In manchen Szenarien gibt es den Präzisionsturm. Seine seltenen, schweren Schüsse sind für Elite und Kriegsherren gemacht, aber er verschießt nur, was er hat. Arbeiter bringen Holz in eine Werkstatt, machen dort Munition und tragen sie zu jedem Turm. Fülle die Türme am Tag: Während eines Überfalls bringt niemand etwas.",
       ],
     },
     {

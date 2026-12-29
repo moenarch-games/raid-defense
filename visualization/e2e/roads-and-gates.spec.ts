@@ -5,7 +5,7 @@ test("lays a road tile by tile and moves a gate by day but not during a raid", a
   test.setTimeout(150_000);
   await resumeOpening(page, {
     seed: 7,
-    scenario: { raid_timing: "manual", starting_supplies: "rich" },
+    world: { automatic_raids: false, starting_wood: 240 },
     steps: [{ type: "place_gate", x: 10, z: 5 }, { until: "built" }],
   });
   const feedback = page.getByTestId("event-feedback");
@@ -41,7 +41,7 @@ test("refuses to close the last way, and the control fits a phone", async ({ pag
   test.setTimeout(120_000);
   await resumeOpening(page, {
     seed: 7,
-    scenario: { raid_timing: "manual", starting_supplies: "rich" },
+    world: { automatic_raids: false, starting_wood: 240 },
     steps: [
       { type: "place_storage_house", x: 9, z: 0 },
       { type: "place_storage_house", x: 11, z: 0 },

@@ -3,6 +3,7 @@
 // Texts are returned as messages (a translation key with values), never as finished sentences.
 
 import type {
+  Buildable,
   CellView,
   EntityView,
   RaidDefenseCommand,
@@ -23,6 +24,7 @@ export type PlacementChoice =
   | { kind: "house" }
   | { kind: "road" }
   | { kind: "gate" }
+  | { kind: "workshop" }
   | { kind: "tower"; archetype: TowerArchetype };
 
 export type SettlementStatusView = {
@@ -89,6 +91,7 @@ const BUILDING_KINDS = new Set([
   "forest",
   "road",
   "gate",
+  "workshop",
 ]);
 
 export function towerName(archetype: TowerArchetype) {
@@ -102,7 +105,7 @@ export function samePlacement(a: PlacementChoice | null, b: PlacementChoice) {
   );
 }
 
-function placementId(placement: PlacementChoice) {
+function placementId(placement: PlacementChoice): Buildable {
   return placement.kind === "tower" ? placement.archetype : placement.kind;
 }
 
@@ -152,6 +155,17 @@ export function findSelectedBuilding(
   );
 }
 
+/** The ammunition a tower holds; nothing for towers that need none. */
+function magazine(building: EntityView): Message[] {
+  if (building.ammunition_capacity === 0) return [];
+  return [
+    message(building.ammunition === 0 ? "play.tile.magazineEmpty" : "play.tile.magazine", {
+      stored: building.ammunition,
+      capacity: building.ammunition_capacity,
+    }),
+  ];
+}
+
 /** How well a tower type copes with each armor class, from the active rules. */
 function towerCounter(snapshot: SnapshotView, archetype: TowerArchetype) {
   const rules = snapshot.tower_catalog.find((tower) => tower.archetype === archetype);
@@ -160,6 +174,7 @@ function towerCounter(snapshot: SnapshotView, archetype: TowerArchetype) {
         message("play.armor.counter", {
           light: rules.effectiveness.light_percent,
           armored: rules.effectiveness.armored_percent,
+          heavy: rules.effectiveness.heavy_percent,
         }),
       ]
     : [];
@@ -217,6 +232,7 @@ function describeBuilding(snapshot: SnapshotView, building: EntityView): Message
                 level: building.tower_level,
                 damage: building.attack_damage,
               }),
+              ...magazine(building),
               ...towerCounter(snapshot, building.tower_archetype),
             ]);
       }
@@ -233,6 +249,12 @@ function describeBuilding(snapshot: SnapshotView, building: EntityView): Message
       return building.under_construction
         ? message("play.tile.gateSite", stock)
         : message(building.gate_open ? "play.tile.gateOpen" : "play.tile.gateClosed");
+    case "workshop":
+      return message("play.tile.workshop", {
+        ...stock,
+        ammunition: building.ammunition,
+        ammunitionCapacity: building.ammunition_capacity,
+      });
     case "loot":
       return message("play.tile.loot", stock);
     case "house":
@@ -315,22 +337,35 @@ export function deriveBuildOptions(snapshot: SnapshotView): BuildOption[] {
     available: standing && locked === null && snapshot.wood >= cost,
     testId,
   });
-  return [
-    option({ kind: "sawmill" }, snapshot.sawmill_cost, "build-sawmill"),
-    option({ kind: "storage_house" }, snapshot.storage_house_cost, "build-storage-house"),
+  const costs = {
+    sawmill: snapshot.sawmill_cost,
+    storage_house: snapshot.storage_house_cost,
+    house: snapshot.house_cost,
+    road: snapshot.road_cost,
+    gate: snapshot.gate_cost,
+    workshop: snapshot.workshop_cost,
+  };
+  const unlock = (waves: number) =>
+    snapshot.completed_waves >= waves ? null : message("play.price.unlocksAfter", { count: waves });
+  const buildings = (Object.keys(costs) as (keyof typeof costs)[]).map((kind) =>
     option(
-      { kind: "house" },
-      snapshot.house_cost,
-      "build-house",
-      snapshot.houses_unlocked
-        ? null
-        : message("play.price.unlocksAfter", { count: snapshot.house_unlock_completed_waves }),
+      { kind },
+      costs[kind],
+      `build-${kind.replace("_", "-")}`,
+      kind === "house" ? unlock(snapshot.house_unlock_completed_waves) : null,
     ),
-    option({ kind: "road" }, snapshot.road_cost, "build-road"),
-    option({ kind: "gate" }, snapshot.gate_cost, "build-gate"),
-    option({ kind: "tower", archetype: "arrow" }, snapshot.arrow_tower_cost, "build-arrow-tower"),
-    option({ kind: "tower", archetype: "cannon" }, snapshot.cannon_tower_cost, "build-cannon-tower"),
-  ];
+  );
+  const towers = snapshot.tower_catalog.map((tower) =>
+    option(
+      { kind: "tower", archetype: tower.archetype },
+      tower.build_cost,
+      `build-${tower.archetype}-tower`,
+      unlock(tower.unlock_completed_waves),
+    ),
+  );
+  return [...buildings, ...towers].filter((candidate) =>
+    snapshot.roster.includes(placementId(candidate.placement)),
+  );
 }
 
 function deriveTowerUpgrade(snapshot: SnapshotView, cell: CellView | null): TileAction {
@@ -486,6 +521,17 @@ export function deriveNotice(snapshot: SnapshotView, waveCount: number | null): 
     return warning("play.notice.repairWithoutWood");
   }
 
+  const dry = snapshot.entities.some(
+    (entity) => entity.kind === "tower" && entity.ammunition_capacity > 0 && entity.ammunition === 0,
+  );
+  if (dry) {
+    return warning(
+      count((entity) => entity.kind === "workshop") === 0
+        ? "play.notice.noWorkshop"
+        : "play.notice.noAmmunition",
+    );
+  }
+
   if (snapshot.completed_waves > 0) return null;
   if (count((entity) => entity.kind === "sawmill") === 0) return next("play.notice.firstSawmill");
   if (towers === 0) return next(sites > 0 ? "play.notice.towerInWork" : "play.notice.firstTower");
@@ -512,6 +558,8 @@ function tickConsequences(event: Extract<RaidDefenseEvent, { type: "tick_advance
     ...amount("woodDelivered", event.wood_delivered),
     ...amount("towersCompleted", event.towers_completed),
     ...amount("buildingsCompleted", event.buildings_completed),
+    ...amount("ammunitionMade", event.ammunition_made),
+    ...amount("ammunitionDelivered", event.ammunition_delivered),
     ...amount("woodStolen", event.wood_stolen),
     ...amount("woodDropped", event.wood_dropped),
     ...amount("woodEscaped", event.wood_escaped),
@@ -560,6 +608,8 @@ export function describeEvent(event: RaidDefenseEvent | null): Message {
       return message("play.event.roadBuilt", { ...event.cell });
     case "gate_construction_started":
       return message("play.event.gateStarted", { ...event.cell, wood: event.wood_required });
+    case "workshop_built":
+      return message("play.event.workshopBuilt", { ...event.cell });
     case "gate_set":
       return message(event.open ? "play.event.gateOpened" : "play.event.gateClosed");
     case "repair_priority_set":
@@ -588,6 +638,8 @@ const KNOWN_ERRORS = new Set([
   "insufficient_wood",
   "no_forest_in_range",
   "house_locked",
+  "tower_locked",
+  "not_in_scenario",
   "no_building",
   "no_gate",
   "gate_locked",

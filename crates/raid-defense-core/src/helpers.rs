@@ -154,6 +154,7 @@ const fn tower_archetype_code(archetype: TowerArchetype) -> u8 {
     match archetype {
         TowerArchetype::Arrow => 0,
         TowerArchetype::Cannon => 1,
+        TowerArchetype::Precision => 2,
     }
 }
 
@@ -161,6 +162,8 @@ const fn raider_archetype_code(archetype: RaiderArchetype) -> u8 {
     match archetype {
         RaiderArchetype::Basic => 0,
         RaiderArchetype::Advanced => 1,
+        RaiderArchetype::Elite => 2,
+        RaiderArchetype::Boss => 3,
     }
 }
 
@@ -204,6 +207,12 @@ const fn person_state_code(state: PersonState) -> u8 {
         PersonState::ToRepairStorage => 12,
         PersonState::ToRepairSite => 13,
         PersonState::Repairing => 14,
+        PersonState::ToSupplyStorage => 15,
+        PersonState::ToSupplySite => 16,
+        PersonState::ToWorkshop => 17,
+        PersonState::Crafting => 18,
+        PersonState::ToAmmunitionPickup => 19,
+        PersonState::ToAmmunitionDelivery => 20,
     }
 }
 
@@ -211,6 +220,7 @@ const fn cargo_kind_code(cargo: CargoKind) -> u8 {
     match cargo {
         CargoKind::RawWood => 0,
         CargoKind::Wood => 1,
+        CargoKind::Ammunition => 2,
     }
 }
 

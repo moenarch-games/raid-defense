@@ -1,17 +1,17 @@
 #![forbid(unsafe_code)]
 
 use raid_defense_core::{
-    ArmorClass, Command, DamageEffectiveness, DayLength, EntityKind, Event, ForestDensity,
-    ForestRegrowth, GameError, GameRules, GameState, MAX_SCENARIO_WAVES, MAX_WAVE_GROUPS,
-    PersonState, RaidEconomy, RaidSize, RaidTiming, RaiderArchetype, RaiderArchetypeRules,
-    RaiderCatalogRules, RaiderStrength, RepairPriority, ResourceKind, SawmillThroughput,
-    ScenarioOptions, StartingSupplies, TowerArchetype, TowerArchetypeRules, TowerLevelRules,
-    TowerRules, WaveGroupRules, WavePlanRules, WaveRules,
+    ArmorClass, Buildable, Command, DamageEffectiveness, DayLength, EntityKind, Event,
+    ForestDensity, ForestRegrowth, GameError, GameRules, GameState, MAX_SCENARIO_WAVES,
+    MAX_WAVE_GROUPS, PersonState, RaidEconomy, RaidSize, RaidTiming, RaiderArchetype,
+    RaiderArchetypeRules, RaiderCatalogRules, RaiderStrength, RepairPriority, ResourceKind, Roster,
+    SawmillThroughput, ScenarioOptions, StartingSupplies, Targeting, TowerArchetype,
+    TowerArchetypeRules, TowerLevelRules, TowerRules, WaveGroupRules, WavePlanRules, WaveRules,
 };
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
-const CONTRACT_VERSION: u8 = 14;
+const CONTRACT_VERSION: u8 = 15;
 
 #[wasm_bindgen]
 pub struct RaidDefenseGame {
@@ -238,6 +238,8 @@ impl From<RaidEconomyDto> for RaidEconomy {
 enum RaiderArchetypeDto {
     Basic,
     Advanced,
+    Elite,
+    Boss,
 }
 
 impl From<RaiderArchetypeDto> for RaiderArchetype {
@@ -245,6 +247,8 @@ impl From<RaiderArchetypeDto> for RaiderArchetype {
         match value {
             RaiderArchetypeDto::Basic => Self::Basic,
             RaiderArchetypeDto::Advanced => Self::Advanced,
+            RaiderArchetypeDto::Elite => Self::Elite,
+            RaiderArchetypeDto::Boss => Self::Boss,
         }
     }
 }
@@ -254,6 +258,7 @@ impl From<RaiderArchetypeDto> for RaiderArchetype {
 enum ArmorClassDto {
     Light,
     Armored,
+    Heavy,
 }
 
 impl From<ArmorClassDto> for ArmorClass {
@@ -261,6 +266,7 @@ impl From<ArmorClassDto> for ArmorClass {
         match value {
             ArmorClassDto::Light => Self::Light,
             ArmorClassDto::Armored => Self::Armored,
+            ArmorClassDto::Heavy => Self::Heavy,
         }
     }
 }
@@ -270,6 +276,7 @@ impl From<ArmorClassDto> for ArmorClass {
 struct DamageEffectivenessDto {
     light_percent: u16,
     armored_percent: u16,
+    heavy_percent: u16,
 }
 
 impl From<DamageEffectivenessDto> for DamageEffectiveness {
@@ -277,6 +284,7 @@ impl From<DamageEffectivenessDto> for DamageEffectiveness {
         Self {
             light_percent: value.light_percent,
             armored_percent: value.armored_percent,
+            heavy_percent: value.heavy_percent,
         }
     }
 }
@@ -286,6 +294,7 @@ impl From<DamageEffectiveness> for DamageEffectivenessDto {
         Self {
             light_percent: value.light_percent,
             armored_percent: value.armored_percent,
+            heavy_percent: value.heavy_percent,
         }
     }
 }
@@ -317,6 +326,8 @@ impl From<RaiderArchetypeRulesDto> for RaiderArchetypeRules {
 struct RaiderCatalogRulesDto {
     basic: RaiderArchetypeRulesDto,
     advanced: RaiderArchetypeRulesDto,
+    elite: RaiderArchetypeRulesDto,
+    boss: RaiderArchetypeRulesDto,
 }
 
 impl From<RaiderCatalogRulesDto> for RaiderCatalogRules {
@@ -324,6 +335,8 @@ impl From<RaiderCatalogRulesDto> for RaiderCatalogRules {
         Self {
             basic: value.basic.into(),
             advanced: value.advanced.into(),
+            elite: value.elite.into(),
+            boss: value.boss.into(),
         }
     }
 }
@@ -364,10 +377,29 @@ impl From<TowerLevelRulesDto> for TowerLevelRules {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum TargetingDto {
+    Nearest,
+    HeaviestArmor,
+}
+
+impl From<TargetingDto> for Targeting {
+    fn from(value: TargetingDto) -> Self {
+        match value {
+            TargetingDto::Nearest => Self::Nearest,
+            TargetingDto::HeaviestArmor => Self::HeaviestArmor,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TowerArchetypeRulesDto {
     build_cost: u32,
     effectiveness: DamageEffectivenessDto,
+    targeting: TargetingDto,
+    ammunition_capacity: u16,
+    unlock_completed_waves: u32,
     levels: [TowerLevelRulesDto; 3],
 }
 
@@ -376,6 +408,9 @@ impl From<TowerArchetypeRulesDto> for TowerArchetypeRules {
         Self {
             build_cost: value.build_cost,
             effectiveness: value.effectiveness.into(),
+            targeting: value.targeting.into(),
+            ammunition_capacity: value.ammunition_capacity,
+            unlock_completed_waves: value.unlock_completed_waves,
             levels: value.levels.map(Into::into),
         }
     }
@@ -388,6 +423,7 @@ struct TowerRulesDto {
     max_health: u16,
     arrow: TowerArchetypeRulesDto,
     cannon: TowerArchetypeRulesDto,
+    precision: TowerArchetypeRulesDto,
 }
 
 impl From<TowerRulesDto> for TowerRules {
@@ -397,6 +433,7 @@ impl From<TowerRulesDto> for TowerRules {
             max_health: value.max_health,
             arrow: value.arrow.into(),
             cannon: value.cannon.into(),
+            precision: value.precision.into(),
         }
     }
 }
@@ -405,6 +442,9 @@ impl From<TowerRulesDto> for TowerRules {
 #[serde(deny_unknown_fields)]
 struct ScenarioWorldRulesDto {
     starting_wood: u32,
+    /// People at the start. The Town Hall has room for all of them.
+    starting_people: u16,
+    house_unlock_completed_waves: u32,
     forest_tile_count: u16,
     forest_tile_wood: u32,
     forest_regrowth_amount: u16,
@@ -429,11 +469,15 @@ impl ScenarioWorldRulesDto {
             || self.sawmill_local_wood_capacity == 0
             || self.day_length_ticks == 0
             || self.raid_rally_ticks == 0
+            || self.starting_people == 0
         {
             return Err(());
         }
 
         rules.economy.starting_wood = self.starting_wood;
+        rules.population.starting_people = self.starting_people;
+        rules.population.base_capacity = self.starting_people;
+        rules.buildings.house.unlock_completed_waves = self.house_unlock_completed_waves;
         rules.economy.forest_tile_count = self.forest_tile_count;
         rules.economy.forest_tile_wood = self.forest_tile_wood;
         rules.economy.forest_regrowth_amount = self.forest_regrowth_amount;
@@ -450,9 +494,57 @@ impl ScenarioWorldRulesDto {
     }
 }
 
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum BuildableDto {
+    Sawmill,
+    StorageHouse,
+    House,
+    Road,
+    Gate,
+    Workshop,
+    Arrow,
+    Cannon,
+    Precision,
+}
+
+impl From<BuildableDto> for Buildable {
+    fn from(value: BuildableDto) -> Self {
+        match value {
+            BuildableDto::Sawmill => Self::Sawmill,
+            BuildableDto::StorageHouse => Self::StorageHouse,
+            BuildableDto::House => Self::House,
+            BuildableDto::Road => Self::Road,
+            BuildableDto::Gate => Self::Gate,
+            BuildableDto::Workshop => Self::Workshop,
+            BuildableDto::Arrow => Self::ArrowTower,
+            BuildableDto::Cannon => Self::CannonTower,
+            BuildableDto::Precision => Self::PrecisionTower,
+        }
+    }
+}
+
+const fn buildable_label(buildable: Buildable) -> &'static str {
+    match buildable {
+        Buildable::Sawmill => "sawmill",
+        Buildable::StorageHouse => "storage_house",
+        Buildable::House => "house",
+        Buildable::Road => "road",
+        Buildable::Gate => "gate",
+        Buildable::Workshop => "workshop",
+        Buildable::ArrowTower => "arrow",
+        Buildable::CannonTower => "cannon",
+        Buildable::PrecisionTower => "precision",
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ScenarioOptionsDto {
+    /// Which authored scenario this is. The browser keeps it with the save; it
+    /// has no effect on the rules.
+    #[allow(dead_code)]
+    id: Option<String>,
     starting_supplies: StartingSuppliesDto,
     forest_density: ForestDensityDto,
     forest_regrowth: ForestRegrowthDto,
@@ -463,6 +555,7 @@ struct ScenarioOptionsDto {
     raid_timing: RaidTimingDto,
     raid_economy: RaidEconomyDto,
     world: Option<ScenarioWorldRulesDto>,
+    roster: Option<Vec<BuildableDto>>,
     raiders: Option<RaiderCatalogRulesDto>,
     waves: Option<Vec<WaveRulesDto>>,
     towers: Option<TowerRulesDto>,
@@ -484,6 +577,10 @@ impl TryFrom<ScenarioOptionsDto> for ScenarioOptions {
             raid_economy: value.raid_economy.into(),
             ..ScenarioOptions::standard()
         };
+        if let Some(roster) = value.roster {
+            let roster = roster.into_iter().map(Buildable::from).collect::<Vec<_>>();
+            scenario.roster = Roster::of(&roster);
+        }
         if let Some(raiders) = value.raiders {
             scenario.raiders = raiders.into();
         }
@@ -525,6 +622,7 @@ fn wave_plan_from_dtos(waves: Vec<WaveRulesDto>) -> Result<WavePlanRules, ()> {
 enum TowerArchetypeDto {
     Arrow,
     Cannon,
+    Precision,
 }
 
 impl From<TowerArchetypeDto> for TowerArchetype {
@@ -532,6 +630,7 @@ impl From<TowerArchetypeDto> for TowerArchetype {
         match value {
             TowerArchetypeDto::Arrow => Self::Arrow,
             TowerArchetypeDto::Cannon => Self::Cannon,
+            TowerArchetypeDto::Precision => Self::Precision,
         }
     }
 }
@@ -592,6 +691,10 @@ enum CommandDto {
         x: i16,
         z: i16,
     },
+    PlaceWorkshop {
+        x: i16,
+        z: i16,
+    },
     SetGate {
         x: i16,
         z: i16,
@@ -623,6 +726,7 @@ impl From<CommandDto> for Command {
             CommandDto::PlaceHouse { x, z } => Self::PlaceHouse { x, z },
             CommandDto::PlaceRoad { x, z } => Self::PlaceRoad { x, z },
             CommandDto::PlaceGate { x, z } => Self::PlaceGate { x, z },
+            CommandDto::PlaceWorkshop { x, z } => Self::PlaceWorkshop { x, z },
             CommandDto::SetGate { x, z, open } => Self::SetGate { x, z, open },
             CommandDto::UpgradeTower { x, z } => Self::UpgradeTower { x, z },
             CommandDto::SetRepairPriority { x, z, priority } => Self::SetRepairPriority {
@@ -687,6 +791,11 @@ enum EventDto {
         cell: CellDto,
         wood_required: u32,
     },
+    WorkshopBuilt {
+        entity: u32,
+        cell: CellDto,
+        wood_cost: u32,
+    },
     GateSet {
         entity: u32,
         open: bool,
@@ -724,6 +833,8 @@ enum EventDto {
         health_repaired: u16,
         building_damage: u16,
         buildings_destroyed: u16,
+        ammunition_made: u16,
+        ammunition_delivered: u16,
         town_damage: u16,
         completed_wave: Option<u32>,
     },
@@ -794,6 +905,15 @@ impl From<Event> for EventDto {
                 cell: CellDto::from(cell),
                 wood_required,
             },
+            Event::WorkshopBuilt {
+                entity,
+                cell,
+                wood_cost,
+            } => Self::WorkshopBuilt {
+                entity,
+                cell: CellDto::from(cell),
+                wood_cost,
+            },
             Event::GateSet { entity, open } => Self::GateSet { entity, open },
             Event::TowerUpgraded {
                 entity,
@@ -837,6 +957,8 @@ impl From<Event> for EventDto {
                 health_repaired,
                 building_damage,
                 buildings_destroyed,
+                ammunition_made,
+                ammunition_delivered,
                 town_damage,
                 completed_wave,
             } => Self::TickAdvanced {
@@ -857,6 +979,8 @@ impl From<Event> for EventDto {
                 health_repaired,
                 building_damage,
                 buildings_destroyed,
+                ammunition_made,
+                ammunition_delivered,
                 town_damage,
                 completed_wave,
             },
@@ -884,6 +1008,8 @@ struct TowerCatalogDto {
     archetype: &'static str,
     build_cost: u32,
     effectiveness: DamageEffectivenessDto,
+    ammunition_capacity: u16,
+    unlock_completed_waves: u32,
 }
 
 #[derive(Serialize)]
@@ -929,6 +1055,9 @@ struct SnapshotDto {
     road_cost: u32,
     road_speed_percent: u16,
     gate_cost: u32,
+    workshop_cost: u32,
+    /// What the scenario lets the player build.
+    roster: Vec<&'static str>,
     person_carry_capacity: u16,
     raid_rally_ticks: u16,
     automatic_raids: bool,
@@ -983,13 +1112,19 @@ impl From<&GameState> for SnapshotDto {
             road_cost: rules.buildings.road.wood_cost,
             road_speed_percent: rules.buildings.road.speed_percent,
             gate_cost: rules.buildings.gate.wood_cost,
+            workshop_cost: rules.buildings.workshop.wood_cost,
+            roster: Buildable::ALL
+                .into_iter()
+                .filter(|buildable| rules.roster.allows(*buildable))
+                .map(buildable_label)
+                .collect(),
             person_carry_capacity: rules.population.carry_capacity,
             raid_rally_ticks: rules.cycle.raid_rally_ticks,
             automatic_raids: rules.cycle.automatic_raids,
             pause_economy_during_raids: rules.cycle.pause_economy_during_raids,
             arrow_tower_cost: rules.towers.arrow.build_cost,
             cannon_tower_cost: rules.towers.cannon.build_cost,
-            tower_catalog: [TowerArchetype::Arrow, TowerArchetype::Cannon]
+            tower_catalog: TowerArchetype::ALL
                 .into_iter()
                 .map(|archetype| {
                     let tower = rules.tower(archetype);
@@ -997,6 +1132,8 @@ impl From<&GameState> for SnapshotDto {
                         archetype: tower_archetype_label(archetype),
                         build_cost: tower.build_cost,
                         effectiveness: tower.effectiveness.into(),
+                        ammunition_capacity: tower.ammunition_capacity,
+                        unlock_completed_waves: tower.unlock_completed_waves,
                     }
                 })
                 .collect(),
@@ -1041,6 +1178,8 @@ struct EntityDto {
     production_progress_ticks: u16,
     housing_capacity: u16,
     under_construction: bool,
+    ammunition: u16,
+    ammunition_capacity: u16,
     gate_open: Option<bool>,
     repair_priority: Option<RepairPriorityDto>,
     /// Wood that still has to be worked in until the building is whole.
@@ -1048,6 +1187,7 @@ struct EntityDto {
     person_state: Option<&'static str>,
     person_target_entity: Option<u32>,
     cargo_wood: u16,
+    cargo_ammunition: u16,
     cargo_capacity: u16,
 }
 
@@ -1068,6 +1208,7 @@ impl From<raid_defense_core::EntitySnapshot> for EntityDto {
                 EntityKind::Loot => "loot",
                 EntityKind::Road => "road",
                 EntityKind::Gate => "gate",
+                EntityKind::Workshop => "workshop",
             },
             x_milli: entity.x_milli,
             z_milli: entity.z_milli,
@@ -1090,12 +1231,15 @@ impl From<raid_defense_core::EntitySnapshot> for EntityDto {
             production_progress_ticks: entity.production_progress_ticks,
             housing_capacity: entity.housing_capacity,
             under_construction: entity.under_construction,
+            ammunition: entity.ammunition,
+            ammunition_capacity: entity.ammunition_capacity,
             gate_open: entity.gate_open,
             repair_priority: entity.repair_priority.map(Into::into),
             repair_wood_needed: entity.repair_wood_needed,
             person_state: entity.person_state.map(person_state_label),
             person_target_entity: entity.person_target_entity,
             cargo_wood: entity.cargo_wood,
+            cargo_ammunition: entity.cargo_ammunition,
             cargo_capacity: entity.cargo_capacity,
         }
     }
@@ -1152,6 +1296,7 @@ const fn tower_archetype_label(archetype: TowerArchetype) -> &'static str {
     match archetype {
         TowerArchetype::Arrow => "arrow",
         TowerArchetype::Cannon => "cannon",
+        TowerArchetype::Precision => "precision",
     }
 }
 
@@ -1159,6 +1304,8 @@ const fn raider_archetype_label(archetype: RaiderArchetype) -> &'static str {
     match archetype {
         RaiderArchetype::Basic => "basic",
         RaiderArchetype::Advanced => "advanced",
+        RaiderArchetype::Elite => "elite",
+        RaiderArchetype::Boss => "boss",
     }
 }
 
@@ -1166,6 +1313,7 @@ const fn armor_label(armor: ArmorClass) -> &'static str {
     match armor {
         ArmorClass::Light => "light",
         ArmorClass::Armored => "armored",
+        ArmorClass::Heavy => "heavy",
     }
 }
 
@@ -1192,6 +1340,12 @@ const fn person_state_label(state: PersonState) -> &'static str {
         PersonState::ToRepairStorage => "to_repair_storage",
         PersonState::ToRepairSite => "to_repair_site",
         PersonState::Repairing => "repairing",
+        PersonState::ToSupplyStorage => "to_supply_storage",
+        PersonState::ToSupplySite => "to_supply_site",
+        PersonState::ToWorkshop => "to_workshop",
+        PersonState::Crafting => "crafting",
+        PersonState::ToAmmunitionPickup => "to_ammunition_pickup",
+        PersonState::ToAmmunitionDelivery => "to_ammunition_delivery",
     }
 }
 
@@ -1204,6 +1358,8 @@ const fn error_code(error: GameError) -> &'static str {
         GameError::InsufficientWood => "insufficient_wood",
         GameError::NoForestInRange => "no_forest_in_range",
         GameError::HouseLocked => "house_locked",
+        GameError::TowerLocked => "tower_locked",
+        GameError::NotInScenario => "not_in_scenario",
         GameError::NoTower => "no_tower",
         GameError::NoBuilding => "no_building",
         GameError::NoGate => "no_gate",
@@ -1219,6 +1375,9 @@ const fn error_code(error: GameError) -> &'static str {
 fn serialize<T: Serialize>(value: &T) -> String {
     serde_json::to_string(value).expect("raid-defense contract DTOs must serialize")
 }
+
+#[cfg(test)]
+mod playthrough;
 
 #[cfg(test)]
 mod tests {
@@ -1343,104 +1502,141 @@ mod tests {
         assert!(!rules.cycle.pause_economy_during_raids);
     }
 
-    #[test]
-    fn explicit_world_contract_maps_numbers_without_presets() {
-        let dto: ScenarioOptionsDto = serde_json::from_str(
-            r#"{
-                "starting_supplies":"standard",
-                "forest_density":"standard",
-                "forest_regrowth":"standard",
-                "sawmill_throughput":"standard",
-                "raid_size":"standard",
-                "raider_strength":"standard",
-                "day_length":"standard",
-                "raid_timing":"standard",
-                "raid_economy":"standard",
-                "world":{
-                    "starting_wood":240,
-                    "forest_tile_count":24,
-                    "forest_tile_wood":95,
-                    "forest_regrowth_amount":2,
-                    "forest_regrowth_interval_ticks":11,
-                    "sawmill_output":7,
-                    "sawmill_interval_ticks":8,
-                    "sawmill_local_wood_capacity":31,
-                    "day_length_ticks":875,
-                    "raid_rally_ticks":43,
-                    "automatic_raids":false,
-                    "pause_economy_during_raids":false
-                }
-            }"#,
-        )
-        .expect("explicit world JSON should parse");
-        let world = dto.world.expect("world rules should be present");
-        let rules = ScenarioOptions::try_from(dto)
-            .expect("scenario DTO should map")
-            .into_rules()
-            .expect("base scenario rules should validate");
-        let rules = world.apply(rules).expect("world rules should validate");
+    /// The scenarios the browser offers, as shipped.
+    const SCENARIO_FILES: [&str; 2] = [
+        include_str!("../../../visualization/src/scenarios/first-settlement.json"),
+        include_str!("../../../visualization/src/scenarios/iron-warband.json"),
+    ];
 
-        assert_eq!(rules.economy.starting_wood, 240);
-        assert_eq!(rules.economy.forest_tile_count, 24);
-        assert_eq!(rules.economy.forest_tile_wood, 95);
-        assert_eq!(rules.economy.forest_regrowth_amount, 2);
-        assert_eq!(rules.economy.forest_regrowth_interval_ticks, 11);
-        assert_eq!(rules.economy.sawmill_output, 7);
-        assert_eq!(rules.economy.sawmill_interval_ticks, 8);
-        assert_eq!(rules.economy.sawmill_local_wood_capacity, 31);
-        assert_eq!(rules.cycle.day_length_ticks, 875);
-        assert_eq!(rules.cycle.raid_rally_ticks, 43);
-        assert!(!rules.cycle.automatic_raids);
-        assert!(!rules.cycle.pause_economy_during_raids);
+    fn rules_from_json(json: &str) -> GameRules {
+        let dto = serde_json::from_str::<ScenarioOptionsDto>(json).expect("scenario should parse");
+        let world = dto.world;
+        let rules = ScenarioOptions::try_from(dto)
+            .expect("scenario should map")
+            .into_rules()
+            .expect("scenario rules should validate");
+        world.map_or(rules, |world| {
+            world.apply(rules).expect("world rules should validate")
+        })
     }
 
     #[test]
-    fn explicit_scenario_contract_maps_wave_units_and_towers() {
-        let dto: ScenarioOptionsDto = serde_json::from_str(
-            r#"{
-                "starting_supplies":"standard",
-                "forest_density":"standard",
-                "forest_regrowth":"standard",
-                "sawmill_throughput":"standard",
-                "raid_size":"standard",
-                "raider_strength":"standard",
-                "day_length":"standard",
-                "raid_timing":"manual",
-                "raid_economy":"standard",
-                "raiders":{
-                    "basic":{"health":30,"armor":"light","damage":10,"speed_milli":250,"wood_steal":15},
-                    "advanced":{"health":75,"armor":"armored","damage":22,"speed_milli":210,"wood_steal":30}
-                },
-                "waves":[
-                    {"groups":[{"archetype":"basic","count":2},{"archetype":"advanced","count":1}]}
-                ],
-                "towers":{
-                    "max_level":3,
-                    "max_health":100,
-                    "arrow":{"build_cost":25,"effectiveness":{"light_percent":100,"armored_percent":50},"levels":[
-                        {"damage":8,"range_milli":3200,"cooldown_ticks":3,"projectile_speed_milli":900,"upgrade_cost":20},
-                        {"damage":12,"range_milli":3500,"cooldown_ticks":3,"projectile_speed_milli":1000,"upgrade_cost":30},
-                        {"damage":17,"range_milli":3800,"cooldown_ticks":2,"projectile_speed_milli":1100,"upgrade_cost":null}
-                    ]},
-                    "cannon":{"build_cost":45,"effectiveness":{"light_percent":60,"armored_percent":130},"levels":[
-                        {"damage":18,"range_milli":4200,"cooldown_ticks":7,"projectile_speed_milli":500,"upgrade_cost":30},
-                        {"damage":27,"range_milli":4500,"cooldown_ticks":6,"projectile_speed_milli":550,"upgrade_cost":45},
-                        {"damage":40,"range_milli":4800,"cooldown_ticks":5,"projectile_speed_milli":600,"upgrade_cost":null}
-                    ]}
-                }
-            }"#,
-        )
-        .expect("explicit scenario JSON should parse");
-        let rules = ScenarioOptions::try_from(dto)
-            .expect("explicit scenario DTO should map")
-            .into_rules()
-            .expect("explicit scenario rules should validate");
+    fn the_first_scenario_file_equals_the_standard_rules() {
+        let mut rules = rules_from_json(SCENARIO_FILES[0]);
+        assert!(rules.raids.wave_plan.is_explicit());
+        // The scenario writes its raids out; everything else is the standard.
+        rules.raids.wave_plan = STANDARD_RULES.raids.wave_plan;
+        assert_eq!(rules, STANDARD_RULES);
+    }
 
-        assert_eq!(rules.raids.wave_plan.wave_count, 1);
-        assert_eq!(rules.raids.wave_plan.waves[0].total_raiders(), 3);
+    #[test]
+    fn every_scenario_file_starts_a_game() {
+        for file in SCENARIO_FILES {
+            let rules = rules_from_json(file);
+            assert!(rules.raids.wave_plan.is_explicit());
+            for seed in 0..20 {
+                GameState::try_with_rules(seed, rules).expect("scenario should start");
+            }
+        }
+    }
+
+    /// What a sensible player builds in each scenario file, in order.
+    const PLANS: [&[Buildable]; 2] = {
+        use Buildable::{
+            ArrowTower, CannonTower, House, PrecisionTower, Sawmill, StorageHouse, Workshop,
+        };
+        [
+            &[
+                Sawmill,
+                ArrowTower,
+                ArrowTower,
+                ArrowTower,
+                CannonTower,
+                ArrowTower,
+                Sawmill,
+                CannonTower,
+                StorageHouse,
+                CannonTower,
+                ArrowTower,
+                CannonTower,
+            ],
+            &[
+                Sawmill,
+                ArrowTower,
+                ArrowTower,
+                CannonTower,
+                Sawmill,
+                Workshop,
+                PrecisionTower,
+                PrecisionTower,
+                House,
+                PrecisionTower,
+                CannonTower,
+                House,
+                PrecisionTower,
+            ],
+        ]
+    };
+
+    #[test]
+    fn every_scenario_file_can_be_won() {
+        for (file, plan) in SCENARIO_FILES.into_iter().zip(PLANS) {
+            let rules = rules_from_json(file);
+            for seed in [1, 7] {
+                let outcome = playthrough::play(rules, seed, plan);
+                assert_eq!(
+                    outcome.completed_waves,
+                    u32::from(rules.raids.wave_plan.wave_count),
+                    "seed {seed}: {outcome:?}"
+                );
+                assert!(outcome.town_health > 0, "seed {seed}: {outcome:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_iron_warband_calls_for_supplied_precision_towers() {
+        let rules = rules_from_json(SCENARIO_FILES[1]);
+        // The same opening, with the wood for ammunition and precision towers
+        // spent on more cannons.
+        let cannons = PLANS[1]
+            .iter()
+            .map(|buildable| match buildable {
+                Buildable::Workshop | Buildable::PrecisionTower => Buildable::CannonTower,
+                other => *other,
+            })
+            .collect::<Vec<_>>();
+        for seed in [1, 7] {
+            let with = playthrough::play(rules, seed, PLANS[1]);
+            let without = playthrough::play(rules, seed, &cannons);
+            assert!(
+                with.wood_stolen * 4 < without.wood_stolen,
+                "seed {seed}: {with:?} against {without:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn edited_scenario_values_reach_the_rules() {
+        let mut scenario: Value = serde_json::from_str(SCENARIO_FILES[0]).expect("scenario JSON");
+        scenario["world"]["starting_wood"] = 240.into();
+        scenario["world"]["raid_rally_ticks"] = 43.into();
+        scenario["world"]["automatic_raids"] = false.into();
+        scenario["raiders"]["advanced"]["health"] = 75.into();
+        scenario["towers"]["precision"]["ammunition_capacity"] = 5.into();
+        scenario["roster"] = serde_json::json!(["sawmill", "precision"]);
+        scenario["waves"] = serde_json::json!([
+            {"groups": [{"archetype": "basic", "count": 2}, {"archetype": "boss", "count": 1}]}
+        ]);
+        let rules = rules_from_json(&scenario.to_string());
+        assert_eq!(rules.economy.starting_wood, 240);
+        assert_eq!(rules.cycle.raid_rally_ticks, 43);
+        assert!(!rules.cycle.automatic_raids);
         assert_eq!(rules.raids.advanced.health, 75);
-        assert_eq!(rules.raids.advanced.damage, 22);
-        assert_eq!(rules.towers.arrow.build_cost, 25);
+        assert_eq!(rules.towers.precision.ammunition_capacity, 5);
+        assert_eq!(rules.raids.wave_plan.waves[0].total_raiders(), 3);
+        assert!(rules.roster.allows(Buildable::PrecisionTower));
+        assert!(!rules.roster.allows(Buildable::ArrowTower));
     }
 
     #[test]

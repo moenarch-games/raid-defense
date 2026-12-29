@@ -402,6 +402,16 @@ impl GameState {
             self.towers.insert(key, tower);
             self.attacks
                 .insert(key, attack_for(self.rules, tower.archetype, 1, 0));
+            let capacity = self.rules.tower(tower.archetype).ammunition_capacity;
+            if capacity > 0 {
+                self.ammunition.insert(
+                    key,
+                    AmmunitionStock {
+                        stored: 0,
+                        capacity,
+                    },
+                );
+            }
             report.towers_completed = report.towers_completed.saturating_add(1);
         } else {
             report.buildings_completed = report.buildings_completed.saturating_add(1);

@@ -28,6 +28,7 @@ impl GameState {
     /// A road blocks nobody, so people may stand on the tile and no route has to
     /// be checked.
     pub(super) fn check_place_road(&self, cell: Cell) -> Result<u32, GameError> {
+        self.require_buildable(Buildable::Road)?;
         self.validate_open_cell(cell)?;
         if self.cell_has_building(cell) {
             return Err(GameError::CellOccupied);
@@ -53,6 +54,7 @@ impl GameState {
     /// A gate starts open, so only the workers' way to it matters. Closing it is
     /// checked when the player closes it.
     pub(super) fn check_place_gate(&self, cell: Cell) -> Result<u32, GameError> {
+        self.require_buildable(Buildable::Gate)?;
         self.validate_build_cell(cell)?;
         let cost = self.rules.buildings.gate.wood_cost;
         self.require_wood(cost)?;

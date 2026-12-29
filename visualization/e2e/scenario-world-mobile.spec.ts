@@ -58,6 +58,8 @@ test("edits, starts, saves, reloads, and resumes explicit world settings on a ph
   });
   expect(savedWorld).toEqual({
     starting_wood: 240,
+    starting_people: 2,
+    house_unlock_completed_waves: 10,
     forest_tile_count: 24,
     forest_tile_wood: 95,
     forest_regrowth_amount: 2,

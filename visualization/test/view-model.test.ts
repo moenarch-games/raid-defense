@@ -120,7 +120,7 @@ describe("describeSelection", () => {
       "Arrow tower construction · 10/25 wood delivered",
     );
     expect(inEnglish(describeSelection(world, { x: 7, z: 2 }, null))).toBe(
-      "Cannon tower · level 2 · 30 damage · 60% damage to light raiders, 130% to armored ones.",
+      "Cannon tower · level 2 · 30 damage · Damage: light 60%, armored 130%, heavy 45%.",
     );
     expect(inEnglish(describeSelection(world, { x: 4, z: 4 }, null))).toBe(
       "Sawmill · gathered wood waiting 4/24",

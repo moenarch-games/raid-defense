@@ -1,15 +1,21 @@
 /** Shape and behavior version of the WASM boundary; must equal `CONTRACT_VERSION` in the Rust adapter. */
-export const CONTRACT_VERSION = 14;
+export const CONTRACT_VERSION = 15;
 
-import type { ArmorClass, DamageEffectiveness } from "./scenarioOptions";
+import type {
+  ArmorClass,
+  Buildable,
+  DamageEffectiveness,
+  RaiderArchetype,
+  TowerArchetype,
+} from "./scenarioOptions";
+
+export type { Buildable, RaiderArchetype, TowerArchetype };
 
 export type CellView = {
   x: number;
   z: number;
 };
 
-export type TowerArchetype = "arrow" | "cannon";
-export type RaiderArchetype = "basic" | "advanced";
 export type ResourceKind = "wood";
 /** When people repair a building, compared with their other work. */
 export type RepairPriority = "high" | "normal" | "low";
@@ -28,7 +34,13 @@ export type PersonState =
   | "to_loot"
   | "to_repair_storage"
   | "to_repair_site"
-  | "repairing";
+  | "repairing"
+  | "to_supply_storage"
+  | "to_supply_site"
+  | "to_workshop"
+  | "crafting"
+  | "to_ammunition_pickup"
+  | "to_ammunition_delivery";
 export type EntityKind =
   | "town_hall"
   | "tower"
@@ -38,6 +50,7 @@ export type EntityKind =
   | "forest"
   | "road"
   | "gate"
+  | "workshop"
   | "person"
   | "raider"
   | "projectile"
@@ -67,12 +80,15 @@ export type EntityView = {
   production_progress_ticks: number;
   housing_capacity: number;
   under_construction: boolean;
+  ammunition: number;
+  ammunition_capacity: number;
   gate_open: boolean | null;
   repair_priority: RepairPriority | null;
   repair_wood_needed: number;
   person_state: PersonState | null;
   person_target_entity: number | null;
   cargo_wood: number;
+  cargo_ammunition: number;
   cargo_capacity: number;
 };
 
@@ -111,13 +127,22 @@ export type SnapshotView = {
   road_cost: number;
   road_speed_percent: number;
   gate_cost: number;
+  workshop_cost: number;
+  /** What the scenario lets the player build. */
+  roster: Buildable[];
   person_carry_capacity: number;
   raid_rally_ticks: number;
   automatic_raids: boolean;
   pause_economy_during_raids: boolean;
   arrow_tower_cost: number;
   cannon_tower_cost: number;
-  tower_catalog: { archetype: TowerArchetype; build_cost: number; effectiveness: DamageEffectiveness }[];
+  tower_catalog: {
+    archetype: TowerArchetype;
+    build_cost: number;
+    effectiveness: DamageEffectiveness;
+    ammunition_capacity: number;
+    unlock_completed_waves: number;
+  }[];
   /** Raider groups of the running raid or, by day, of the next one. */
   announced_raiders: { archetype: RaiderArchetype; armor: ArmorClass; count: number }[];
   max_tower_level: number;
@@ -132,6 +157,7 @@ export type RaidDefenseCommand =
   | { type: "place_house"; x: number; z: number }
   | { type: "place_road"; x: number; z: number }
   | { type: "place_gate"; x: number; z: number }
+  | { type: "place_workshop"; x: number; z: number }
   | { type: "set_gate"; x: number; z: number; open: boolean }
   | { type: "upgrade_tower"; x: number; z: number }
   | { type: "set_repair_priority"; x: number; z: number; priority: RepairPriority }
@@ -176,6 +202,7 @@ export type RaidDefenseEvent =
     }
   | { type: "road_built"; entity: number; cell: CellView; wood_cost: number }
   | { type: "gate_construction_started"; entity: number; cell: CellView; wood_required: number }
+  | { type: "workshop_built"; entity: number; cell: CellView; wood_cost: number }
   | { type: "gate_set"; entity: number; open: boolean }
   | { type: "repair_priority_set"; entity: number; priority: RepairPriority }
   | { type: "wave_started"; wave: number; raiders: number; rally_ticks: number }
@@ -198,6 +225,8 @@ export type RaidDefenseEvent =
       health_repaired: number;
       building_damage: number;
       buildings_destroyed: number;
+      ammunition_made: number;
+      ammunition_delivered: number;
       town_damage: number;
       completed_wave: number | null;
     };

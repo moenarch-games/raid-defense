@@ -1,0 +1,153 @@
+//! A simple scripted player that plays the shipped scenario files to the end.
+//!
+//! It checks that a scenario can be won with sensible play, and that the tools
+//! it introduces matter. The script uses only player commands: a list of things
+//! to build, each as soon as it can be paid, then upgrades.
+
+use raid_defense_core::{
+    Buildable, Cell, Command, EntityKind, EntitySnapshot, Event, GameRules, GameState,
+    TowerArchetype, is_town_cell, town_center,
+};
+
+#[derive(Debug)]
+pub(crate) struct Outcome {
+    pub(crate) completed_waves: u32,
+    pub(crate) town_health: u16,
+    pub(crate) wood_stolen: u32,
+}
+
+fn distance(a: Cell, b: Cell) -> i32 {
+    i32::from((a.x - b.x).abs()) + i32::from((a.z - b.z).abs())
+}
+
+fn entities(state: &GameState, kind: EntityKind) -> Vec<EntitySnapshot> {
+    state
+        .snapshot()
+        .entities
+        .into_iter()
+        .filter(|entity| entity.kind == kind)
+        .collect()
+}
+
+fn command(buildable: Buildable, cell: Cell) -> Command {
+    let (x, z) = (cell.x, cell.z);
+    let tower = |archetype| Command::PlaceTower { x, z, archetype };
+    match buildable {
+        Buildable::Sawmill => Command::PlaceSawmill { x, z },
+        Buildable::StorageHouse => Command::PlaceStorageHouse { x, z },
+        Buildable::House => Command::PlaceHouse { x, z },
+        Buildable::Road => Command::PlaceRoad { x, z },
+        Buildable::Gate => Command::PlaceGate { x, z },
+        Buildable::Workshop => Command::PlaceWorkshop { x, z },
+        Buildable::ArrowTower => tower(TowerArchetype::Arrow),
+        Buildable::CannonTower => tower(TowerArchetype::Cannon),
+        Buildable::PrecisionTower => tower(TowerArchetype::Precision),
+    }
+}
+
+fn cost(rules: &GameRules, buildable: Buildable) -> u32 {
+    match buildable {
+        Buildable::Sawmill => rules.buildings.sawmill.wood_cost,
+        Buildable::StorageHouse => rules.buildings.storage_house.wood_cost,
+        Buildable::House => rules.buildings.house.wood_cost,
+        Buildable::Road => rules.buildings.road.wood_cost,
+        Buildable::Gate => rules.buildings.gate.wood_cost,
+        Buildable::Workshop => rules.buildings.workshop.wood_cost,
+        Buildable::ArrowTower => rules.towers.arrow.build_cost,
+        Buildable::CannonTower => rules.towers.cannon.build_cost,
+        Buildable::PrecisionTower => rules.towers.precision.build_cost,
+    }
+}
+
+/// Sawmills go next to forests near the town, towers around the town in turn on
+/// every side, everything else close to the town.
+fn best_cell(state: &GameState, buildable: Buildable) -> Option<Cell> {
+    let snapshot = state.snapshot();
+    let forests = entities(state, EntityKind::Forest);
+    let towers = entities(state, EntityKind::Tower);
+    let town = town_center();
+    let mut cells = (0..snapshot.grid_height)
+        .flat_map(|z| (0..snapshot.grid_width).map(move |x| Cell::new(x, z)))
+        .filter(|cell| !is_town_cell(*cell))
+        .collect::<Vec<_>>();
+    // Rank first and validate in that order: checking a placement is the slow part.
+    cells.sort_by_key(|cell| {
+        let from_town = distance(*cell, town);
+        let score = match buildable {
+            Buildable::Sawmill => {
+                let mut near = forests
+                    .iter()
+                    .map(|forest| distance(*cell, forest.cell))
+                    .collect::<Vec<_>>();
+                near.sort_unstable();
+                near.iter().take(3).sum::<i32>() * 2 + from_town
+            }
+            Buildable::ArrowTower | Buildable::CannonTower | Buildable::PrecisionTower => {
+                let crowding = towers
+                    .iter()
+                    .map(|tower| (6 - distance(*cell, tower.cell)).max(0))
+                    .sum::<i32>();
+                (from_town - 4).abs() * 4 + crowding
+            }
+            _ => (from_town - 5).abs(),
+        };
+        (score, *cell)
+    });
+    cells
+        .into_iter()
+        .find(|cell| state.validate_command(command(buildable, *cell)).is_ok())
+}
+
+/// Play one game. Each entry of `plan` is built as soon as it can be paid;
+/// after that, spare wood goes into tower upgrades.
+pub(crate) fn play(rules: GameRules, seed: u64, plan: &[Buildable]) -> Outcome {
+    let mut state = GameState::with_rules(seed, rules);
+    let waves = u32::from(rules.raids.wave_plan.wave_count);
+    let mut wood_stolen = 0;
+    let mut plan = plan.iter().copied().peekable();
+    while state.completed_waves() < waves && state.town_health() > 0 {
+        assert!(state.tick() < 200_000, "the game must end");
+        // Deciding every few ticks is plenty and keeps the test quick.
+        if state.tick() % 10 == 0 {
+            if let Some(next) = plan.peek().copied() {
+                let locked = next == Buildable::House && !state.houses_unlocked();
+                if locked {
+                    plan.next();
+                } else if state.wood() >= cost(&rules, next)
+                    && let Some(cell) = best_cell(&state, next)
+                {
+                    state
+                        .apply(command(next, cell))
+                        .expect("a validated command must be accepted");
+                    plan.next();
+                }
+            } else if let Some(tower) = entities(&state, EntityKind::Tower)
+                .into_iter()
+                .filter(|tower| {
+                    tower
+                        .upgrade_cost
+                        .is_some_and(|cost| state.wood() > cost + 60)
+                })
+                .min_by_key(|tower| (tower.tower_level, tower.id))
+            {
+                state
+                    .apply(Command::UpgradeTower {
+                        x: tower.cell.x,
+                        z: tower.cell.z,
+                    })
+                    .expect("an affordable upgrade must be accepted");
+            }
+        }
+        if let Event::TickAdvanced {
+            wood_stolen: taken, ..
+        } = state.advance_tick()
+        {
+            wood_stolen += u32::from(taken);
+        }
+    }
+    Outcome {
+        completed_waves: state.completed_waves(),
+        town_health: state.town_health(),
+        wood_stolen,
+    }
+}
