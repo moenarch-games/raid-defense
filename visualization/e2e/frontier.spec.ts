@@ -14,7 +14,13 @@ test("a worker explores new land and an outpost secures it", async ({ page }) =>
   const selected = page.getByTestId("selected-building");
   await expect(selected).toHaveText("Unknown land");
   await page.screenshot({ path: test.info().outputPath("unknown.png") });
-  await page.getByTestId("explore-region").click();
+
+  // The orders are given on a phone, with finger-sized controls.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const explore = page.getByTestId("explore-region");
+  await explore.scrollIntoViewIfNeeded();
+  expect((await explore.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await explore.click();
   await expect(selected).toContainText("a worker is exploring it");
   await expect(selected).toContainText("explored, needs an Outpost", { timeout: 60_000 });
   await expect(page.getByTestId("game-notice")).toContainText("Build an Outpost there");
@@ -23,6 +29,8 @@ test("a worker explores new land and an outpost secures it", async ({ page }) =>
   await selectTile(page, 23, 9);
   await page.getByTestId("place-selected-cell").click();
   await expect(selected).toContainText("Outpost construction");
+  await page.screenshot({ path: test.info().outputPath("phone.png") });
+  await page.setViewportSize({ width: 1280, height: 800 });
   await expect(selected).toContainText("secures this land", { timeout: 90_000 });
   await selectTile(page, 26, 9);
   await expect(selected).toHaveText("Empty tile");
