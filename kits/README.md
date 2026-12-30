@@ -20,7 +20,7 @@ ASSET_TOOLING_BLENDER=<blender> bun kits/raid-settlement.ts
 
 That builds in `target/kits/raid-settlement`, checks what the kit may cost, and writes `assets/kits/raid-settlement`. Commit the recipe and the models together. Files there are named by their contents, so a changed piece adds only itself. Do not commit pictures of the models.
 
-`ASSET_TOOLING_BLENDER=<blender> bun test kits/test/<name>.test.ts` builds a kit and checks it. CI does not run it.
+`ASSET_TOOLING_BLENDER=<blender> bun test --timeout 120000 kits/test/<name>.test.ts` builds a kit and checks it. CI does not run it.
 
 `raid-effects` needs no Blender. The game loads single files of it and of `raid-settlement`, so `assets/kits` holds those and not the whole bundle. `bun run assets` in `visualization/` copies the kits to where the page loads them.
 
