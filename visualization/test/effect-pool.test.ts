@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import effectsPin from "../assets/raid-effects.pin.json";
+import { existsSync } from "node:fs";
 import {
   EFFECT_CAPACITY,
   EFFECT_KEYS,
@@ -70,7 +70,8 @@ describe("effect pool", () => {
     expect(less).toBeLessThan(full);
   });
 
-  test("the pinned kit has the artwork of every effect", () => {
-    expect(EFFECTS.map(({ key }) => effectFile(key)).sort()).toEqual([...effectsPin.files].sort());
+  test("the kit has the artwork of every effect", () => {
+    const kit = new URL("../../assets/kits/raid-effects/", import.meta.url);
+    expect(EFFECTS.filter(({ key }) => !existsSync(new URL(effectFile(key), kit)))).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import pin from "../assets/raid-forest.pin.json";
+import { existsSync } from "node:fs";
 import {
   FOREST_STAGES,
   forestStage,
@@ -19,10 +19,9 @@ describe("raid-forest stage mapping", () => {
     expect(forestStage(5, 0)).toBe("depleted");
   });
 
-  test("the pinned kit provides every stage the game can pick", () => {
-    expect([...pin.files].sort()).toEqual(
-      FOREST_STAGES.map((stage) => `scenes/forest.mesh/${stage}.gltf`).sort(),
-    );
+  test("the kit provides every stage the game can pick", () => {
+    const scenes = new URL("../../assets/kits/raid-forest/scenes/forest.mesh/", import.meta.url);
+    expect(FOREST_STAGES.filter((stage) => !existsSync(new URL(`${stage}.gltf`, scenes)))).toEqual([]);
   });
 
   test("tile turn is a stable quarter turn of the cell", () => {

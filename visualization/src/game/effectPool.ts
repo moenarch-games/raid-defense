@@ -1,9 +1,9 @@
 // Plays short cosmetic bursts for cues of the simulation: wood chips, sawdust and impacts (#37).
-// Artwork, presets and playback come from asset-tooling's pinned `raid-effects` release. A particle
+// Artwork, presets and playback come from the `raid-effects` kit. A particle
 // follows a fixed curve from its start, touches nothing and is gone after its lifetime; it never
 // feeds anything back into the game. The number of live particles is bounded.
 
-import descriptor from "../../assets/raid-effects.descriptor.json" with { type: "json" };
+import descriptor from "../../../assets/kits/raid-effects/raid-effects.descriptor.json" with { type: "json" };
 import type { TickCue } from "../simulationTypes";
 
 type Vector = [number, number, number];
@@ -19,7 +19,7 @@ export const EFFECT_CAPACITY = 96;
 
 export function effectFile(key: EffectKey) {
   const effect = EFFECTS.find((candidate) => candidate.key === key);
-  return `assets/${effect?.png.sha256}.png`;
+  return `${effect?.role}.png`;
 }
 
 /**

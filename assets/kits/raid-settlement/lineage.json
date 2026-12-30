@@ -1,0 +1,37 @@
+{
+  "release": "raid-settlement",
+  "descriptor": {
+    "schemaVersion": 1,
+    "kind": "raid-settlement-descriptor",
+    "mediaType": "application/json",
+    "sha256": "9eeb8f22b51f1310a0253859fc17c91a10eea6636d4be377fe57662ba4c0253c",
+    "byteLength": 12529,
+    "metadata": {}
+  },
+  "part": {
+    "schemaVersion": 1,
+    "kind": "scene",
+    "mediaType": "model/gltf-binary",
+    "sha256": "b95d2f25640504a0a3c2a47a6ffd9c380e1d30d516b02b240a3feac89edb28e6",
+    "byteLength": 2471964,
+    "metadata": {
+      "coordinateSystem": "right-handed-y-up",
+      "operation": "scene.import.gltf",
+      "operationVersion": "2",
+      "profile": "gltf-core-production-v1",
+      "resourceSha256s": [],
+      "sourceSha256": "ffc257fab116845d3cac701440c33f9bc47fcfeef69bda45038574e4dd790c3f",
+      "unit": "meter"
+    }
+  },
+  "recipe": {
+    "script": "kits/recipes/raid_settlement.py",
+    "sha256": "6ee8f611f002a5a3ac447704904600684557e6a90e8cc47e52bae7c2956f5e71",
+    "shapes": {
+      "script": "kits/recipes/raid_settlement_shapes.py",
+      "sha256": "77e9273fd9afe59bf2d5d4e9970c110101cefef89b5d0b9c15dd1ccf11ebbd72"
+    },
+    "blenderVersion": "5.3.0"
+  },
+  "provenance": "procedural: original scripted geometry, no imported meshes, no third-party assets, no textures"
+}

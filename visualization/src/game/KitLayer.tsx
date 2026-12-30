@@ -3,7 +3,7 @@ import { Component, Suspense, useLayoutEffect, useMemo, useRef, type ReactNode }
 import { useThree } from "@react-three/fiber";
 import { type InstancedMesh, Matrix4, type Mesh, type Object3D } from "three";
 
-// Draws scenery tiles from asset-tooling's pinned kits (#37), such as forests and rocks. Each
+// Draws scenery tiles from the kits (scripts/stage-kits.ts), such as forests and rocks. Each
 // primitive of a model is one InstancedMesh shared by all tiles that show the model, so the draw
 // count is bounded by the kit, not by the number of tiles: the simulation clock runs on the main
 // thread, and per-tile draws slowed it on software-GL runners. The shadow map is drawn only when a

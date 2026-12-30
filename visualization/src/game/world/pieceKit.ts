@@ -14,7 +14,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { kitUrl } from "../kitUrl";
 import { Instances } from "./instances";
 
-// The buildings and everything else that is not alive: asset-tooling's pinned `raid-settlement`
+// The buildings and everything else that is not alive: the `raid-settlement`
 // kit. All pieces share one untextured material; their color lies in the vertices, and its alpha
 // says how much a spot glows (1 is not at all), so that windows and fires light up at night.
 
@@ -84,14 +84,14 @@ function unpacked(mesh: Mesh): BufferGeometry {
   return geometry;
 }
 
-const RELEASE = "raid-settlement";
+const KIT = "raid-settlement";
 
 async function load(): Promise<PieceKit> {
   const [file, facts] = await Promise.all([
     new GLTFLoader()
       .setMeshoptDecoder(MeshoptDecoder)
-      .loadAsync(kitUrl(RELEASE, "raid-settlement.pieces.glb")),
-    fetch(kitUrl(RELEASE, "raid-settlement.descriptor.json")).then(async (response) => {
+      .loadAsync(kitUrl(KIT, "raid-settlement.pieces.glb")),
+    fetch(kitUrl(KIT, "raid-settlement.descriptor.json")).then(async (response) => {
       if (!response.ok) throw new Error(`raid-settlement: HTTP ${response.status}`);
       return ((await response.json()) as { pieces: Record<string, PieceFacts> }).pieces;
     }),

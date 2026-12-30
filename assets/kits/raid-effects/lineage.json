@@ -1,0 +1,46 @@
+{
+  "recipe": {
+    "source": "kits/raid-effect-flipbooks.ts",
+    "sha256": "edf3d2c92391833f053279e38687980b2e8043cb3d7a37add5997aee9277246f"
+  },
+  "provenance": "procedural: original deterministic 2D rasterization of flat-colour shapes, no third-party art, no models, no Blender",
+  "release": "raid-effects",
+  "tar": {
+    "sha256": "1215cd9cd57514dcea18a3e44d90354a14d00ede81f64358bbed41e3c0bccedf",
+    "byteLength": 63488
+  },
+  "parts": {
+    "wood-chips": {
+      "schemaVersion": 1,
+      "kind": "image",
+      "mediaType": "image/png",
+      "sha256": "62794482752639a4273aab1f542ee9f30f7402538207f5a02943e1b2af3371ee",
+      "byteLength": 8224,
+      "metadata": {}
+    },
+    "sawdust": {
+      "schemaVersion": 1,
+      "kind": "image",
+      "mediaType": "image/png",
+      "sha256": "b7b3fa6274f9f75796fd52e24ee726e81cc37a0dc781b9a95e1f79963b789a79",
+      "byteLength": 12838,
+      "metadata": {}
+    },
+    "arrow-impact": {
+      "schemaVersion": 1,
+      "kind": "image",
+      "mediaType": "image/png",
+      "sha256": "75031eb4f31de4dfbf3c1b4e5d840ce56f3dfc08716f2ca02eb9360495581f70",
+      "byteLength": 11230,
+      "metadata": {}
+    },
+    "cannon-impact": {
+      "schemaVersion": 1,
+      "kind": "image",
+      "mediaType": "image/png",
+      "sha256": "751c4eb12047835382336fbebee90b76cf0753ac06478f8fb56bf5cd5cf90551",
+      "byteLength": 23992,
+      "metadata": {}
+    }
+  }
+}

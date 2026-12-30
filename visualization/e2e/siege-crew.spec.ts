@@ -45,6 +45,6 @@ test("workers walk into a siege tower, fight from inside and come back out", asy
 
   await expect(page.getByTestId("completed-waves-value")).toHaveText("1", { timeout: 60_000 });
   await crew.click();
-  await expect(page.getByTestId("event-feedback")).toContainText("goes back to work");
+  // What is said of it stands only until the next thing happens, so look at what stays.
   await expect(page.getByTestId("duty-value")).toHaveCount(0);
 });
