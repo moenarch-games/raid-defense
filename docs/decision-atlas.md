@@ -539,3 +539,11 @@ Reclaiming the region restores eligibility for normal operation of surviving bui
 
 This choice aims for **recoverable attrition** (Decision 1.12): defeating the outpost matters, but the player has a meaningful rebuilding path instead of suffering automatic destruction of an entire frontier economy.
 
+
+## 7. Models
+
+### Decision 7.1 — The models live in this repository
+
+**Owner, 2026-12-30.** The owner had said of Household: "I think we shouldn't commit models to asset-tooling anymore, because it will bloat the repo. We should let the models be in household or create special kits and push them to moenarch-games, if we are dealing with shared assets." Asked whether the existing kits that only one game uses should move into that game, the owner answered "Yes".
+
+`raid-settlement`, `raid-forest` and `raid-effects` live here with the recipes that build them. `toy-people`, `zoo-scenery` and `surface-detail` are used by other games too and stay releases. asset-tooling stays the tool.

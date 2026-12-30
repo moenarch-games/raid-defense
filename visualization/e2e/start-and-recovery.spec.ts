@@ -59,6 +59,8 @@ test("the clock stops while the field guide is open", async ({ page }) => {
   await page.getByTestId("open-wiki").click();
   await expect(page.getByTestId("game-wiki")).toContainText("The game is paused while you read");
   const checksum = page.getByTestId("checksum");
+  // The clock hears of the guide one render after it shows, so a tick may still be under way.
+  await page.waitForTimeout(300);
   const before = await checksum.textContent();
   await page.waitForTimeout(600);
   expect(await checksum.textContent()).toBe(before);

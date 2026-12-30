@@ -1,5 +1,6 @@
-// Stages asset-tooling's generated kits (#37) into public/kits/<release> for the dev server, the
-// e2e server and the Pages build. Every assets/*.pin.json is one kit; a new kit is one more pin.
+// Stages the kits into public/kits/<name> for the dev server, the e2e server and the Pages build. The
+// game's own are copied from assets/kits of this repository (kits/README.md). The ones it shares with
+// other games are releases of asset-tooling (#37): every assets/*.pin.json is one, a new one is one more pin.
 //
 // A pin names what the game uses of a release by SHA-256: either its tar and the files in it, or,
 // for a kit whose files stand beside the tar, the version's list of checksums (`SHA256SUMS`) and
@@ -12,7 +13,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -36,6 +37,7 @@ type Pin = TarPin | FilesPin;
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const kits = path.join(root, "public/kits");
+const own = path.join(root, "../assets/kits");
 const sha256 = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
 
 /** Fetches a file once and returns where it lies. Its name in the cache is its checksum. */
@@ -103,6 +105,11 @@ async function stage(pinText: string) {
   }
   await writeFile(stamp, `${sha256(pinText)}\n`);
   console.log(`${pin.release} kit staged in ${path.relative(root, out)}`);
+}
+
+for (const name of (await readdir(own)).sort()) {
+  await rm(path.join(kits, name), { recursive: true, force: true });
+  await cp(path.join(own, name), path.join(kits, name), { recursive: true });
 }
 
 const assets = path.join(root, "assets");

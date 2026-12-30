@@ -1,0 +1,87 @@
+{
+  "recipe": {
+    "script": "kits/recipes/raid_forest.py",
+    "sha256": "2f03d9c9908a3067709fc4083f064681aa0e419f459c1f35682b6a8e8f549170",
+    "zoo": {
+      "script": "kits/recipes/zoo_scenery.py",
+      "sha256": "353bb3ab14beb6602be048d8772b0d5ab7fd115ca1148264f4729f75c94d1515"
+    },
+    "blenderVersion": "5.3.0"
+  },
+  "provenance": "procedural: original scripted geometry reusing the zoo-scenery tree family, no imported meshes, no third-party assets, no textures",
+  "release": "raid-forest",
+  "descriptor": {
+    "schemaVersion": 1,
+    "kind": "raid-forest-descriptor",
+    "mediaType": "application/json",
+    "sha256": "20ec392113cbcbdb60b754f85c0b2d318dd276d2ef5404d944e0855ee374bd47",
+    "byteLength": 1587,
+    "metadata": {}
+  },
+  "parts": {
+    "stocked": {
+      "schemaVersion": 1,
+      "kind": "scene",
+      "mediaType": "model/gltf-binary",
+      "sha256": "1c115028da7e71bbd420f15ee627ab811ea9f92160c64b690cf2012835a83209",
+      "byteLength": 38428,
+      "metadata": {
+        "coordinateSystem": "right-handed-y-up",
+        "operation": "scene.import.gltf",
+        "operationVersion": "2",
+        "profile": "gltf-core-production-v1",
+        "resourceSha256s": [],
+        "sourceSha256": "4cd0432c353c630fcc77ee587b31610860eeec5fda1a6170e73df228adf1eae1",
+        "unit": "meter"
+      }
+    },
+    "thinned": {
+      "schemaVersion": 1,
+      "kind": "scene",
+      "mediaType": "model/gltf-binary",
+      "sha256": "93f35535125c66dd7659731aefa463db62f85e3ca153b69dd115ebe50399928f",
+      "byteLength": 30900,
+      "metadata": {
+        "coordinateSystem": "right-handed-y-up",
+        "operation": "scene.import.gltf",
+        "operationVersion": "2",
+        "profile": "gltf-core-production-v1",
+        "resourceSha256s": [],
+        "sourceSha256": "8e422e7e1330457cb83d9f27052e1b9809c1f4fb4ef5bef15f32606b4b0c961c",
+        "unit": "meter"
+      }
+    },
+    "depleted": {
+      "schemaVersion": 1,
+      "kind": "scene",
+      "mediaType": "model/gltf-binary",
+      "sha256": "43a1d1a05d78e5c8a21d54c8853e747885bc6c4db5f5708cd0347064884027f4",
+      "byteLength": 15940,
+      "metadata": {
+        "coordinateSystem": "right-handed-y-up",
+        "operation": "scene.import.gltf",
+        "operationVersion": "2",
+        "profile": "gltf-core-production-v1",
+        "resourceSha256s": [],
+        "sourceSha256": "5f547e6d6bf01e7ed8a4560ffe0213d1649aacee53255f575a96940ed7f09455",
+        "unit": "meter"
+      }
+    },
+    "regrowing": {
+      "schemaVersion": 1,
+      "kind": "scene",
+      "mediaType": "model/gltf-binary",
+      "sha256": "54abe45b9698dd7f1715edd995ed01eb65aaf6d6e09629af2dffdebc6fd0a449",
+      "byteLength": 39544,
+      "metadata": {
+        "coordinateSystem": "right-handed-y-up",
+        "operation": "scene.import.gltf",
+        "operationVersion": "2",
+        "profile": "gltf-core-production-v1",
+        "resourceSha256s": [],
+        "sourceSha256": "16ede357dc87557e0cbb1ce87755ac9c2532c6df9187ead833c7dbd6b6e8b62e",
+        "unit": "meter"
+      }
+    }
+  }
+}
