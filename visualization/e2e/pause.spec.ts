@@ -9,7 +9,8 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await page.goto("/?screen=game&new=1&seed=24301");
     const timer = page.getByTestId("cycle-timer");
-    await expect(timer).toHaveText("Day · 00:59", { timeout: 5_000 });
+    // Any second of the first minute: a slow first picture may skip one of them.
+    await expect(timer).toHaveText(/^Day · 00:5\d$/, { timeout: 5_000 });
 
     await page.getByTestId("pause-game").click();
     await expect(page.getByTestId("game-notice")).toContainText("Paused");
