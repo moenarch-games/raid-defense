@@ -1,6 +1,6 @@
 # Raid Defense settlement
 
-A crooked frontier town of timber, field stone and shingle on 1 m cells for Raid Defense: the kit `raid-settlement`. It has every building of the game with three levels of its towers, the parts that aim and fire, building sites, damage and ruins, gates that open, the raiders' gates, the stones of the roads, shots and stock. It goes with the [toy people](https://github.com/moritzbrantner/asset-tooling/blob/main/docs/toy-people.md) and [what grows around it](raid-nature.md).
+A crooked frontier town of timber, field stone and shingle on 1 m cells for Raid Defense: the kit `raid-settlement`. It has every building of the game with three levels of its towers, the parts that aim and fire, building sites, damage and ruins, gates that open, the raiders' gates, the stones of the roads, shots and stock. It goes with the [toy people](https://github.com/moenarch-games/kit-characters/blob/main/kits/toy-people.md) and [what grows around it](raid-nature.md).
 
 
 
