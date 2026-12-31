@@ -8,7 +8,7 @@ import path from "node:path";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { NodeIO } from "asset-tooling/gltf.ts";
 import { ALL_EXTENSIONS } from "asset-tooling/gltf.ts";
-import { MeshoptDecoder } from "meshoptimizer";
+import { MeshoptDecoder } from "asset-tooling/gltf.ts";
 import { verifyAssetBundleTar } from "asset-tooling/asset-bundle-pack.ts";
 import { GLTF_RESOURCES_BUNDLE_PROFILE, verifyAssetBundle } from "asset-tooling/asset-bundle.ts";
 import { BUDGET, RAID_SETTLEMENT_GLB_NAME, RAID_SETTLEMENT_KEY, buildRaidSettlement } from "../raid-settlement.ts";
