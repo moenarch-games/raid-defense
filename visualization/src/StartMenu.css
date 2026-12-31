@@ -1,12 +1,46 @@
 .front-door-shell {
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
   min-height: 100dvh;
   display: grid;
   align-items: center;
   padding: max(28px, env(safe-area-inset-top)) 24px max(28px, env(safe-area-inset-bottom));
+  background: #18110b;
+}
+
+/* The valley stays where it is while the menu scrolls over it. */
+.valley {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+
+.valley img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.valley::after {
+  content: "";
+  position: absolute;
+  inset: 0;
   background:
-    radial-gradient(circle at 72% 30%, rgb(63 82 56 / 22%), transparent 34rem),
-    linear-gradient(145deg, #111812 0%, #0b100c 62%, #121711 100%);
+    linear-gradient(90deg, rgb(22 14 8 / 82%) 0%, rgb(22 14 8 / 58%) 34%, transparent 66%),
+    linear-gradient(0deg, rgb(22 14 8 / 55%), transparent 30%);
+}
+
+@media (max-aspect-ratio: 4/5) {
+  .valley::after {
+    background: linear-gradient(180deg, rgb(22 14 8 / 34%), rgb(22 14 8 / 66%) 34%);
+  }
+}
+
+.settings-shell .valley::after {
+  background: rgb(20 13 8 / 80%);
+  backdrop-filter: blur(6px);
 }
 
 .settings-shell {
@@ -14,7 +48,7 @@
 }
 
 .start-menu {
-  width: min(440px, 100%);
+  width: min(480px, 100%);
   margin-left: clamp(0px, 8vw, 120px);
 }
 
@@ -26,24 +60,29 @@
 .menu-kicker {
   display: block;
   margin-bottom: 9px;
-  color: #a3aa98;
-  font-family: "DM Mono", monospace;
-  font-size: 0.67rem;
-  letter-spacing: 0.13em;
+  color: var(--brass-light);
+  font-family: "Alegreya Sans", system-ui, sans-serif;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
 .start-menu h1,
 .settings-panel h1 {
   margin: 0;
-  font-size: clamp(2.6rem, 8vw, 4.2rem);
-  line-height: 0.94;
+  color: var(--brass-light);
+  font-family: var(--display);
+  font-size: clamp(3.4rem, 10vw, 5.8rem);
   font-weight: 700;
-  letter-spacing: -0.05em;
+  line-height: 0.86;
+  text-shadow:
+    0 3px 0 #3a2413,
+    0 8px 30px rgb(0 0 0 / 65%);
 }
 
 .settings-panel h1 {
-  font-size: clamp(2.2rem, 7vw, 3.8rem);
+  font-size: clamp(2.8rem, 8vw, 4.6rem);
 }
 
 .start-menu .message-title {
@@ -53,28 +92,30 @@
 
 .menu-copy {
   max-width: 50ch;
-  margin: 20px 0 28px;
-  color: #c3beaf;
-  font-size: 0.95rem;
-  line-height: 1.7;
+  margin: 18px 0 24px;
+  color: var(--parchment);
+  font-size: 1.14rem;
+  line-height: 1.5;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 60%);
 }
 
 .menu-actions,
 .settings-actions {
   display: grid;
-  gap: 9px;
-  max-width: 340px;
+  gap: 10px;
+  max-width: 420px;
 }
 
 .menu-button {
-  min-height: 48px;
-  border: 1px solid #4f584a;
-  border-radius: 4px;
-  background: rgb(18 24 18 / 88%);
-  color: #ddd6c2;
-  padding: 11px 15px;
+  min-height: 50px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: linear-gradient(180deg, #46331f, #2f2115);
+  box-shadow: var(--raised);
+  color: var(--parchment);
+  padding: 11px 17px;
   font: inherit;
-  font-size: 0.86rem;
+  font-size: 1.06rem;
   font-weight: 700;
   text-align: left;
   cursor: pointer;
@@ -82,29 +123,31 @@
 }
 
 .menu-button:not(:disabled):hover {
-  border-color: #a78e58;
-  background: #20281e;
-  color: #f3ecd8;
+  border-color: var(--brass);
+  background: linear-gradient(180deg, #5b4227, #3a291a);
+  color: #fff6de;
 }
 
 .menu-button:disabled {
-  opacity: 0.38;
+  opacity: 0.62;
   cursor: not-allowed;
 }
 
 .menu-button.primary {
-  border-color: #85754f;
-  background: #d5c38e;
-  color: #171b15;
+  border-color: #8a5f1f;
+  background: linear-gradient(180deg, #ffd98a, #d3942f);
+  color: #2c1a08;
+  font-size: 1.2rem;
+  text-align: center;
 }
 
 .menu-button.primary:not(:disabled):hover {
-  background: #e4d29a;
-  color: #11150f;
+  background: linear-gradient(180deg, #ffe6ac, #e0a340);
+  color: #211305;
 }
 
 .menu-button.subtle {
-  color: #aab1a4;
+  color: #c4ab91;
   background: transparent;
 }
 
@@ -120,16 +163,16 @@
 
 .save-summary {
   margin: 7px 2px 6px;
-  color: #9aa294;
-  font-size: 0.8rem;
+  color: var(--faded);
+  font-size: 0.95rem;
   line-height: 1.5;
 }
 
 .menu-note {
-  max-width: 340px;
+  max-width: 420px;
   margin: 22px 2px 0;
-  color: #9aa294;
-  font-size: 0.8rem;
+  color: var(--faded);
+  font-size: 0.95rem;
   line-height: 1.6;
 }
 
@@ -160,7 +203,7 @@
 .error-details {
   max-width: 50ch;
   margin-top: 22px;
-  color: #9aa294;
+  color: #b99c7d;
   font-size: 0.8rem;
 }
 
@@ -172,20 +215,20 @@
 
 .error-details p {
   margin: 0 0 8px;
-  font-family: "DM Mono", monospace;
+  font-family: "Alegreya Sans", system-ui, sans-serif;
   overflow-wrap: anywhere;
 }
 
 .new-game-confirm {
   padding: 12px 0 4px;
-  border-top: 1px solid #30382e;
-  border-bottom: 1px solid #30382e;
+  border-top: 1px solid #413325;
+  border-bottom: 1px solid #413325;
 }
 
 .new-game-confirm p {
   margin: 0 0 10px;
   color: #b8afa2;
-  font-size: 0.78rem;
+  font-size: 0.94rem;
 }
 
 .new-game-confirm > div {
@@ -202,13 +245,13 @@
 
 .settings-sections button {
   min-height: 44px;
-  border: 1px solid #3c4639;
+  border: 1px solid #51402e;
   border-radius: 4px;
   background: transparent;
-  color: #92998d;
+  color: #b39473;
   padding: 9px 13px;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.94rem;
   font-weight: 700;
   cursor: pointer;
   touch-action: manipulation;
@@ -217,7 +260,7 @@
 .settings-sections button:hover,
 .settings-sections button.active {
   border-color: #85754f;
-  background: #20281e;
+  background: #30261c;
   color: #f0e4c6;
 }
 
@@ -229,13 +272,13 @@
   align-items: center;
   gap: 22px;
   padding: 14px 0;
-  border-bottom: 1px solid #293028;
+  border-bottom: 1px solid #3c3023;
   color: #ded8c8;
   cursor: pointer;
 }
 
 .setting-row:first-of-type {
-  border-top: 1px solid #293028;
+  border-top: 1px solid #3c3023;
 }
 
 .setting-row span {
@@ -244,12 +287,12 @@
 }
 
 .setting-row strong {
-  font-size: 0.88rem;
+  font-size: 1.08rem;
 }
 
 .setting-row small {
-  color: #9aa294;
-  font-size: 0.8rem;
+  color: var(--faded);
+  font-size: 0.95rem;
   line-height: 1.45;
 }
 
@@ -262,13 +305,13 @@
 .setting-row select {
   min-width: 144px;
   min-height: 44px;
-  border: 1px solid #4f584a;
+  border: 1px solid #64523e;
   border-radius: 4px;
-  background: #141a13;
+  background: #1f1912;
   color: #ddd6c2;
   padding: 8px 34px 8px 11px;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.94rem;
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -283,7 +326,7 @@
 .scenario-note {
   margin: 18px 0 0;
   color: #9b917c;
-  font-size: 0.74rem;
+  font-size: 0.89rem;
   line-height: 1.55;
 }
 
@@ -345,7 +388,7 @@
 
   .start-menu h1,
   .settings-panel h1 {
-    font-size: clamp(2.45rem, 14vw, 3.8rem);
+    font-size: clamp(3.2rem, 18vw, 5rem);
   }
 
   .menu-copy {
@@ -399,20 +442,46 @@
 
 .scenario-picker legend {
   margin-bottom: 8px;
-  color: #a3aa98;
-  font-size: 0.82rem;
+  color: var(--parchment);
+  font-size: 1rem;
+  font-weight: 700;
 }
 
 .scenario-picker label {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 12px;
   align-items: start;
-  min-height: 44px;
-  padding: 11px 13px;
-  border: 1px solid #353e34;
-  border-radius: 5px;
+  min-height: 76px;
+  padding: 12px 40% 12px 15px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: #21180f;
+  box-shadow: var(--raised);
   cursor: pointer;
+}
+
+/* The picture of the place fills the right side and fades into the card. */
+.scenario-picker img {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -1;
+  width: 62%;
+  height: 100%;
+  object-fit: cover;
+  mask-image: linear-gradient(90deg, transparent, #000 58%);
+  transition: transform 400ms ease-out;
+}
+
+.scenario-picker label:not(.locked):hover img {
+  transform: scale(1.05);
+}
+
+.scenario-picker label.locked img {
+  filter: grayscale(0.9) brightness(0.5);
 }
 
 .scenario-picker label.locked {
@@ -420,7 +489,7 @@
 }
 
 .scenario-picker label.locked strong {
-  color: #a3aa98;
+  color: #bda285;
 }
 
 .scenario-picker .scenario-won {
@@ -428,7 +497,9 @@
 }
 
 .scenario-picker label.selected {
-  border-color: #d1af63;
+  border-color: var(--brass-light);
+  background: #35250f;
+  box-shadow: var(--raised), 0 0 0 2px rgb(255 217 138 / 30%);
 }
 
 .scenario-picker label:focus-within {
@@ -448,8 +519,13 @@
   display: block;
 }
 
+.scenario-picker strong {
+  font-size: 1.08rem;
+}
+
 .scenario-picker small {
   margin-top: 3px;
-  color: #a3aa98;
-  line-height: 1.4;
+  color: var(--faded);
+  font-size: 0.92rem;
+  line-height: 1.3;
 }

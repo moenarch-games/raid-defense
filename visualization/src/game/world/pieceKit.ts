@@ -1,7 +1,7 @@
 import {
+  BufferAttribute,
   BufferGeometry,
   Color,
-  Float32BufferAttribute,
   Matrix4,
   type Mesh,
   MeshLambertMaterial,
@@ -12,16 +12,20 @@ import {
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { kitUrl } from "../kitUrl";
+import { air, withAir } from "../land/air";
 import { Instances } from "./instances";
 
-// The buildings and everything else that is not alive: the `raid-settlement`
-// kit. All pieces share one untextured material; their color lies in the vertices, and its alpha
-// says how much a spot glows (1 is not at all), so that windows and fires light up at night.
+// The buildings, the trees and everything else that is not a person: the kits `raid-settlement` and
+// `raid-nature`. Pieces have no textures; their color lies in the vertices. Its alpha says how much
+// a spot of a building glows at night, and how far the wind moves a point of what grows (1 is not
+// at all).
 
 type Point = [number, number, number];
 
 /** What the kit says of a piece. All points are in the piece's own frame. */
 export type PieceFacts = {
+  /** It grows, and the wind bends it. */
+  sways?: boolean;
   /** How far above the ground a bar over the piece goes. */
   bars?: number;
   /** Where what aims stands on a tower, and where that tilts. */
@@ -41,6 +45,8 @@ export type PieceFacts = {
   hinges?: Point[];
   flag?: Point;
   smoke?: Point;
+  /** Lanterns, which have a halo at night. */
+  lamps?: Point[];
   fire?: Point;
   fires?: Point[];
   /** Where a string is tied to an arm of a bow, and where a catapult holds its stone. */
@@ -54,59 +60,57 @@ export type PieceKit = {
   has(name: string): boolean;
 };
 
-/** A piece's points with the packing of its file undone, so one matrix places it. */
+/** A piece's points with the packing of its file undone, so one matrix places it; light and color stay small. */
 function unpacked(mesh: Mesh): BufferGeometry {
   const source = mesh.geometry;
   const geometry = new BufferGeometry();
   geometry.setIndex(source.index);
-  for (const [name, size] of [
-    ["position", 3],
-    ["normal", 3],
-    ["color", 4],
-  ] as const) {
-    const packed = source.getAttribute(name);
-    const values = new Float32Array(packed.count * size);
-    const point = new Vector3();
-    for (let index = 0; index < packed.count; index += 1) {
-      if (name === "color") {
-        for (let part = 0; part < 4; part += 1) {
-          values[index * 4 + part] = part < packed.itemSize ? packed.getComponent(index, part) : 1;
-        }
-        continue;
-      }
-      point.fromBufferAttribute(packed, index);
-      if (name === "position") point.applyMatrix4(mesh.matrixWorld);
-      else point.normalize();
-      point.toArray(values, index * 3);
+  const [position, normal, color] = ["position", "normal", "color"].map((name) => source.getAttribute(name));
+  const points = new Float32Array(position.count * 3);
+  const normals = new Int8Array(position.count * 4);
+  const colors = new Uint16Array(position.count * 4);
+  const point = new Vector3();
+  for (let index = 0; index < position.count; index += 1) {
+    point.fromBufferAttribute(position, index).applyMatrix4(mesh.matrixWorld).toArray(points, index * 3);
+    point.fromBufferAttribute(normal, index).normalize().multiplyScalar(127).round().toArray(normals, index * 4);
+    for (let part = 0; part < 4; part += 1) {
+      colors[index * 4 + part] = Math.round(65535 * (part < color.itemSize ? color.getComponent(index, part) : 1));
     }
-    geometry.setAttribute(name, new Float32BufferAttribute(values, size));
   }
+  geometry.setAttribute("position", new BufferAttribute(points, 3));
+  geometry.setAttribute("normal", new BufferAttribute(normals, 4, true));
+  geometry.setAttribute("color", new BufferAttribute(colors, 4, true));
   return geometry;
 }
 
-const KIT = "raid-settlement";
+const KITS = ["raid-settlement", "raid-nature"];
 
 async function load(): Promise<PieceKit> {
-  const [file, facts] = await Promise.all([
-    new GLTFLoader()
-      .setMeshoptDecoder(MeshoptDecoder)
-      .loadAsync(kitUrl(KIT, "raid-settlement.pieces.glb")),
-    fetch(kitUrl(KIT, "raid-settlement.descriptor.json")).then(async (response) => {
-      if (!response.ok) throw new Error(`raid-settlement: HTTP ${response.status}`);
-      return ((await response.json()) as { pieces: Record<string, PieceFacts> }).pieces;
-    }),
-  ]);
-  file.scene.updateMatrixWorld(true);
   const shapes = new Map<string, BufferGeometry>();
-  file.scene.traverse((node: Object3D) => {
-    if ((node as Mesh).isMesh) shapes.set(node.name, unpacked(node as Mesh));
-  });
+  const facts: Record<string, PieceFacts> = {};
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  await Promise.all(
+    KITS.map(async (name) => {
+      const [file, described] = await Promise.all([
+        loader.loadAsync(kitUrl(name, `${name}.pieces.glb`)),
+        fetch(kitUrl(name, `${name}.descriptor.json`)).then(async (response) => {
+          if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
+          return ((await response.json()) as { pieces: Record<string, PieceFacts> }).pieces;
+        }),
+      ]);
+      file.scene.updateMatrixWorld(true);
+      file.scene.traverse((node: Object3D) => {
+        if ((node as Mesh).isMesh) shapes.set(node.name, unpacked(node as Mesh));
+      });
+      Object.assign(facts, described);
+    }),
+  );
   return {
     has: (name) => shapes.has(name),
     facts: (name) => facts[name] ?? {},
     shape(name) {
       const shape = shapes.get(name);
-      if (!shape) throw new Error(`raid-settlement has no piece ${name}`);
+      if (!shape) throw new Error(`no kit has a piece ${name}`);
       return shape;
     },
   };
@@ -123,20 +127,20 @@ export function loadPieceKit(): Promise<PieceKit> {
   return kit;
 }
 
-/** How much the lamps show: 0 by day, 1 at night. Shared by everything that glows. */
-export const lampLight = { value: 0 };
-
-function pieceMaterial() {
+function pieceMaterial(sways: boolean) {
   const material = new MeshLambertMaterial({ vertexColors: true });
+  // three tells shaders apart by the text of the function, which is the same for both kinds.
+  material.customProgramCacheKey = () => `piece ${sways}`;
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.lampLight = lampLight;
+    withAir(shader, { sway: sways, edge: sways ? 0.55 : 0.4 });
+    shader.uniforms.lampLight = air.lampLight;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec4 tint;\nvarying float vGlow;")
       .replace(
         "#include <color_vertex>",
         // `tint` colors a copy; its fourth value is its lamp: up to 1 it burns at night, 2 always.
         `#include <color_vertex>
-        vGlow = (1.0 - color.a) * tint.a;
+        vGlow = ${sways ? "0.0" : "(1.0 - color.a) * tint.a"};
         vColor = vec4(color.rgb * tint.rgb, 1.0);`,
       );
     shader.fragmentShader = shader.fragmentShader
@@ -147,7 +151,7 @@ function pieceMaterial() {
       .replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
-        totalEmissiveRadiance += vColor.rgb * (min(vGlow, 1.0) * lampLight + max(vGlow - 1.0, 0.0));`,
+        totalEmissiveRadiance += vColor.rgb * (min(vGlow, 1.0) * lampLight * 1.5 + max(vGlow - 1.0, 0.0) * 1.3);`,
       );
   };
   return material;
@@ -179,7 +183,8 @@ export class PieceLayer {
   private readonly place = new Vector3();
   private readonly size = new Vector3();
   private readonly color = new Color();
-  private readonly material = pieceMaterial();
+  private readonly material = pieceMaterial(false);
+  private readonly swaying = pieceMaterial(true);
 
   constructor(
     private readonly kit: PieceKit,
@@ -206,7 +211,7 @@ export class PieceLayer {
   stamp(piece: string, matrix: Matrix4, tint = 0xffffff, lamp = 1) {
     let kind = this.kinds.get(piece);
     if (!kind) {
-      kind = new Instances(this.parent, this.kit.shape(piece), this.material, {
+      kind = new Instances(this.parent, this.kit.shape(piece), this.kit.facts(piece).sways ? this.swaying : this.material, {
         values: { tint: 4 },
         castShadow: this.shadows,
         receiveShadow: true,
@@ -225,5 +230,6 @@ export class PieceLayer {
   dispose() {
     for (const kind of this.kinds.values()) kind.dispose();
     this.material.dispose();
+    this.swaying.dispose();
   }
 }

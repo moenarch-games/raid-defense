@@ -1,4 +1,6 @@
 import type { RaidDefenseCommand } from "../simulationTypes";
+import { Icon } from "./Icon";
+import { buildingPicture } from "./pictures";
 import { useSay } from "./useSay";
 import { samePlacement, type BuildOption, type PlacementChoice, type TileAction } from "./viewModel";
 
@@ -39,7 +41,10 @@ export function BuildActions({
           onClick={() => onArm(option.placement)}
           data-testid={option.testId}
         >
-          {say(option.name)} <small>{say(option.note)}</small>
+          <img src={buildingPicture(option.placement)} alt="" width={64} height={64} decoding="async" />
+          <span>
+            {say(option.name)} <small>{say(option.note)}</small>
+          </span>
         </button>
       ))}
       {tileActions.map((action) => (
@@ -51,7 +56,10 @@ export function BuildActions({
           onClick={() => action.command && onCommand(action.command)}
           data-testid={action.testId}
         >
-          {say(action.label)} <small>{say(action.note)}</small>
+          <Icon name="upgrade" />
+          <span>
+            {say(action.label)} <small>{say(action.note)}</small>
+          </span>
         </button>
       ))}
     </div>

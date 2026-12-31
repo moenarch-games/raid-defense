@@ -1,4 +1,5 @@
 import { useTranslation } from "@moritzbrantner/i18n/react";
+import { Icon } from "./Icon";
 import type { Message } from "./message";
 import { useSay } from "./useSay";
 
@@ -21,6 +22,7 @@ export function WaveControl({ label, canStart, onStartWave }: WaveControlProps) 
       onClick={onStartWave}
       data-testid="start-wave"
     >
+      <Icon name="horn" />
       {say(label)}
     </button>
   );

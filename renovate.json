@@ -3,13 +3,5 @@
     "github>moritzbrantner/coding-agent-conventions",
     "github>moritzbrantner/asset-tooling//renovate/asset-releases"
   ],
-  "packageRules": [
-    {
-      "description": "The rocks are pinned by the content hash of their files, so a newer kit needs its files picked by hand.",
-      "matchDatasources": ["github-release-attachments"],
-      "matchDepNames": ["zoo-scenery"],
-      "enabled": false
-    }
-  ],
   "platformAutomerge": true
 }

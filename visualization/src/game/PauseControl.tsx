@@ -1,5 +1,6 @@
 import { useTranslation } from "@moritzbrantner/i18n/react";
 import { useEffect } from "react";
+import { Icon } from "./Icon";
 
 type PauseControlProps = {
   paused: boolean;
@@ -36,6 +37,7 @@ export function PauseControl({ paused, enabled, onChange }: PauseControlProps) {
       onClick={() => onChange(!paused)}
       data-testid="pause-game"
     >
+      <Icon name={paused ? "play" : "pause"} />
       {t(paused ? "play.controls.goOn" : "play.controls.pause")}
     </button>
   );

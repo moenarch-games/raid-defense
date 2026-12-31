@@ -4,6 +4,7 @@ import {
   entranceYaw,
   filledSlots,
   gateYaw,
+  housePiece,
   looksPlaceable,
   roadPiece,
   surroundings,
@@ -60,8 +61,9 @@ describe("buildings", () => {
 
   test("damage shows once it is serious, and a fallen Town Hall lies in ruins", () => {
     const house = (health: number) => pieces(entity("house", 4, 4, { health, max_health: 90 }));
-    expect(house(80)).toEqual(["house"]);
-    expect(house(40)).toEqual(["house-hurt"]);
+    const whole = housePiece({ x: 4, z: 4 });
+    expect(house(80)).toEqual([whole]);
+    expect(house(40)).toEqual([`${whole}-hurt`]);
     const fallen = entity("town_hall", 10, 10, { health: 0, max_health: 250 });
     expect(
       buildingParts(fallen, surroundings(snapshot({ entities: [fallen] })), facts).map(

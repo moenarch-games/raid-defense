@@ -1,0 +1,37 @@
+{
+  "release": "raid-nature",
+  "descriptor": {
+    "schemaVersion": 1,
+    "kind": "raid-nature-descriptor",
+    "mediaType": "application/json",
+    "sha256": "de9bde5ef231564da33c129a389ce7f6acfe0ccc9f24456cdeec528b0c38a384",
+    "byteLength": 3286,
+    "metadata": {}
+  },
+  "part": {
+    "schemaVersion": 1,
+    "kind": "scene",
+    "mediaType": "model/gltf-binary",
+    "sha256": "fb26f7edd195ab246d3a8fee03eb98bc44677f8df90bcb45eb5300bf0f971b38",
+    "byteLength": 466544,
+    "metadata": {
+      "coordinateSystem": "right-handed-y-up",
+      "operation": "scene.import.gltf",
+      "operationVersion": "2",
+      "profile": "gltf-core-production-v1",
+      "resourceSha256s": [],
+      "sourceSha256": "2fee946d2fbd739bc03957a88ca7b6817a16023b346b9a904ddfb4859e18479f",
+      "unit": "meter"
+    }
+  },
+  "recipe": {
+    "script": "kits/recipes/raid_nature.py",
+    "sha256": "77a7c9eac17ae3b09bf5798be766cd9023f9f08ef419aab77f61e858d241c4fa",
+    "shapes": {
+      "script": "kits/recipes/raid_shapes.py",
+      "sha256": "1e5b29360cadca6b23c7ce4bfd8e76d85998d6fd3d0bfeaf132cf1d7eaef72c5"
+    },
+    "blenderVersion": "5.3.0"
+  },
+  "provenance": "procedural: original scripted geometry, no imported meshes, no third-party assets, no textures"
+}

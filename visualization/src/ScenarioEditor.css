@@ -16,13 +16,13 @@
 .scenario-inline-button,
 .row-remove {
   min-height: 44px;
-  border: 1px solid #465043;
+  border: 1px solid #5b4a38;
   border-radius: 4px;
-  background: #141a13;
-  color: #aaa99e;
+  background: #1f1912;
+  color: #bfa589;
   padding: 9px 13px;
   font: inherit;
-  font-size: 0.76rem;
+  font-size: 0.91rem;
   font-weight: 700;
   cursor: pointer;
   touch-action: manipulation;
@@ -36,7 +36,7 @@
 .scenario-inline-button:hover,
 .row-remove:hover:not(:disabled) {
   border-color: #927e50;
-  background: #20281e;
+  background: #30261c;
   color: #f0e4c6;
 }
 
@@ -64,9 +64,9 @@
   min-height: 50px;
   display: grid;
   gap: 3px;
-  border: 1px solid #343d32;
+  border: 1px solid #463829;
   border-radius: 4px;
-  background: #111711;
+  background: #1b1610;
   color: #bdb8aa;
   padding: 9px 11px;
   font: inherit;
@@ -76,15 +76,15 @@
 }
 
 .wave-list > button span {
-  color: #788074;
-  font-family: "DM Mono", monospace;
-  font-size: 0.64rem;
+  color: #977b5d;
+  font-family: "Alegreya Sans", system-ui, sans-serif;
+  font-size: 0.77rem;
 }
 
 .wave-list > button.active,
 .wave-list > button:hover:not(:disabled) {
   border-color: #927e50;
-  background: #20281e;
+  background: #30261c;
   color: #f0e4c6;
 }
 
@@ -98,7 +98,7 @@
 
 .wave-detail,
 .scenario-rule-section {
-  border-top: 1px solid #313930;
+  border-top: 1px solid #433526;
   padding-top: 14px;
 }
 
@@ -121,15 +121,15 @@
 .scenario-rule-section header p {
   max-width: 54ch;
   margin: 4px 0 0;
-  color: #858b80;
-  font-size: 0.72rem;
+  color: #aa8761;
+  font-size: 0.86rem;
   line-height: 1.5;
 }
 
 .scenario-eyebrow {
-  color: #868d80;
-  font-family: "DM Mono", monospace;
-  font-size: 0.62rem;
+  color: #ab8862;
+  font-family: "Alegreya Sans", system-ui, sans-serif;
+  font-size: 0.74rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -157,17 +157,17 @@
   gap: 10px;
   align-items: end;
   padding: 12px;
-  border: 1px solid #30372e;
+  border: 1px solid #453728;
   border-radius: 4px;
-  background: rgb(14 19 14 / 54%);
+  background: rgb(23 18 13 / 54%);
 }
 
 .wave-group-row label,
 .scenario-number-field {
   display: grid;
   gap: 6px;
-  color: #92998d;
-  font-size: 0.68rem;
+  color: #b39473;
+  font-size: 0.82rem;
 }
 
 .wave-group-row select,
@@ -175,13 +175,13 @@
   width: 100%;
   min-height: 44px;
   box-sizing: border-box;
-  border: 1px solid #4f584a;
+  border: 1px solid #64523e;
   border-radius: 4px;
-  background: #141a13;
+  background: #1f1912;
   color: #ddd6c2;
   padding: 8px 10px;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.94rem;
 }
 
 .wave-group-row select:focus-visible,
@@ -224,7 +224,7 @@
 
 .tower-level-editor {
   margin: 0;
-  border: 1px solid #30372e;
+  border: 1px solid #453728;
   border-radius: 4px;
   padding: 12px;
 }
@@ -232,7 +232,7 @@
 .tower-level-editor legend {
   padding: 0 7px;
   color: #bcb4a0;
-  font-size: 0.72rem;
+  font-size: 0.86rem;
   font-weight: 700;
 }
 

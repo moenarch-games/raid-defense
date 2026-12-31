@@ -9,6 +9,7 @@
     "predev": "bun run assets && bun run build:wasm:dev",
     "dev": "vite --host 127.0.0.1 --port 5173",
     "assets": "bun scripts/stage-kits.ts",
+    "pictures": "bun scripts/take-pictures.ts",
     "build": "bun run assets && bun run build:wasm && bun run typecheck && vite build",
     "typecheck": "tsc --noEmit",
     "i18n:check": "bun src/localization.check.ts",

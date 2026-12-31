@@ -1,6 +1,6 @@
 // Baked particle flipbooks for Raid Defense's forestry and combat feedback (part of #136, raid-defense#37,
 // kits/raid-effects.md): tumbling wood chips and a sawdust puff for a confirmed forest harvest, a small pop for an arrow
-// hit and a smoky blast for a cannon hit. They follow the chunky, flat-colour Zoo family that the `raid-forest` kit
+// hit and a smoky blast for a cannon hit. They follow the chunky, flat-colour Zoo family that the former `raid-forest` kit
 // uses (Atlas Decision 3.1.4): each frame is a fixed list of rimmed lines, ellipses and lenses drawn by the shared
 // deterministic rasterizer in effect-flipbook-raster.ts. No texel is near white, so nothing flashes under a
 // reduced-flash palette. The game owns triggering, placement and lifecycle; these are artwork plus motion presets.

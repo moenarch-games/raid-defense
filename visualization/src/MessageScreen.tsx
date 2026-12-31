@@ -1,5 +1,6 @@
 import { useTranslation } from "@moritzbrantner/i18n/react";
 import { Component, type ReactNode } from "react";
+import { Valley } from "./Valley";
 
 export const REPOSITORY_URL = "https://github.com/moenarch-games/raid-defense";
 
@@ -32,6 +33,7 @@ export function MessageScreen({
   const { t } = useTranslation();
   return (
     <main className="front-door-shell" data-testid={testId}>
+      <Valley />
       <section className="start-menu" role="alert">
         <span className="menu-kicker">Raid Defense</span>
         <h1 className="message-title">{title}</h1>

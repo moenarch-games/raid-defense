@@ -5,7 +5,7 @@
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgb(4 7 4 / 78%);
+  background: rgb(8 6 4 / 78%);
 }
 
 .wiki-dialog {
@@ -15,10 +15,10 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
-  border: 1px solid #3d4539;
-  border-radius: 6px;
-  background: #121812;
-  box-shadow: 0 24px 80px rgb(0 0 0 / 52%);
+  border: 2px solid var(--edge);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: var(--raised), 0 24px 80px rgb(0 0 0 / 52%);
 }
 
 .wiki-header {
@@ -27,37 +27,39 @@
   justify-content: space-between;
   gap: 20px;
   padding: 18px 22px;
-  border-bottom: 1px solid #31382f;
+  border-bottom: 1px solid #413426;
 }
 
 .wiki-header h2 {
   margin: 0;
-  font-size: 1.35rem;
-  letter-spacing: -0.03em;
+  color: var(--brass-light);
+  font-family: var(--display);
+  font-size: 2.1rem;
+  line-height: 1;
 }
 
 .wiki-header p {
   margin: 4px 0 0;
-  color: #aaa99e;
+  color: #bfa589;
   font-size: 0.82rem;
 }
 
 .wiki-close {
   min-height: 44px;
-  border: 1px solid #545d50;
-  border-radius: 4px;
-  background: transparent;
-  color: #c9c4b5;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: linear-gradient(180deg, #46331f, #2f2115);
+  color: var(--parchment);
   padding: 8px 11px;
   font: inherit;
-  font-size: 0.74rem;
+  font-size: 0.89rem;
   font-weight: 700;
   cursor: pointer;
   touch-action: manipulation;
 }
 
 .wiki-close:hover {
-  border-color: #d1af63;
+  border-color: var(--brass);
   color: #f2ebd7;
 }
 
@@ -69,7 +71,7 @@
 
 .wiki-content section {
   padding: 18px 0;
-  border-bottom: 1px solid #2a3128;
+  border-bottom: 1px solid #3d3023;
 }
 
 .wiki-content section:last-child {
@@ -78,8 +80,8 @@
 
 .wiki-content h3 {
   margin: 0 0 7px;
-  color: #e0dac9;
-  font-size: 0.92rem;
+  color: var(--brass-light);
+  font-size: 1.16rem;
 }
 
 .wiki-content p,
@@ -87,9 +89,9 @@
 .wiki-content dd {
   max-width: 66ch;
   margin: 0;
-  color: #bcb7a8;
-  font-size: 0.88rem;
-  line-height: 1.6;
+  color: var(--faded);
+  font-size: 1.02rem;
+  line-height: 1.5;
 }
 
 .wiki-content ol {
@@ -106,9 +108,9 @@
 }
 
 .wiki-content dt {
-  color: #ddd6c2;
-  font-size: 0.88rem;
-  line-height: 1.6;
+  color: var(--parchment);
+  font-size: 1.02rem;
+  line-height: 1.5;
 }
 
 .wiki-content p + p {
