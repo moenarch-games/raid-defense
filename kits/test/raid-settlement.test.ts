@@ -11,24 +11,25 @@ import { ALL_EXTENSIONS } from "asset-tooling/gltf.ts";
 import { MeshoptDecoder } from "meshoptimizer";
 import { verifyAssetBundleTar } from "asset-tooling/asset-bundle-pack.ts";
 import { GLTF_RESOURCES_BUNDLE_PROFILE, verifyAssetBundle } from "asset-tooling/asset-bundle.ts";
-import { BUDGET, RAID_SETTLEMENT_GLB_NAME, RAID_SETTLEMENT_KEY, buildRaidSettlement } from "../raid-settlement.ts";
+import { PIECES_BUDGET, buildPiecesKit, piecesFile, piecesKey } from "../pieces-kit.ts";
+import { RAID_SETTLEMENT } from "../raid-settlement.ts";
 import { kitBudget, kitBudgetViolations, kitCost } from "asset-tooling/game-kit.ts";
 
 test("the recipe builds a settlement whose pieces fit their cells and say where they turn", {
-  skip: process.env.ASSET_TOOLING_BLENDER ? false : "set ASSET_TOOLING_BLENDER to a Blender (snap Blender: TMPDIR under $HOME)", timeout: 600_000,
+  skip: process.env.ASSET_TOOLING_BLENDER ? false : "set ASSET_TOOLING_BLENDER to a Blender (snap Blender: TMPDIR under $HOME)", timeout: 1_800_000,
 }, async () => {
   const outDir = await mkdtemp(path.join(os.tmpdir(), "raid-settlement-"));
   try {
-    const built = await buildRaidSettlement({ outDir });
+    const built = await buildPiecesKit(RAID_SETTLEMENT, { outDir });
     await verifyAssetBundleTar(await readFile(built.tar), { sha256: built.tarSha256, ref: built.exportRef });
     const { manifest } = await verifyAssetBundle(built.bundleDir, built.exportRef, { profile: GLTF_RESOURCES_BUNDLE_PROFILE });
-    assert.deepEqual(manifest.assets.map((entry) => entry.key), [RAID_SETTLEMENT_KEY]);
+    assert.deepEqual(manifest.assets.map((entry) => entry.key), [piecesKey("raid-settlement")]);
     const cost = await kitCost(built.bundleDir);
     assert.deepEqual(cost.materials, ["raid-settlement"]);
-    assert.deepEqual(kitBudgetViolations(cost, kitBudget(BUDGET)), []);
+    assert.deepEqual(kitBudgetViolations(cost, kitBudget(PIECES_BUDGET)), []);
 
     const pieces = built.descriptor.pieces;
-    const buildings = ["sawmill", "storage", "house", "workshop", "outpost", "gate"];
+    const buildings = ["sawmill", "storage", "house", "house-thatch", "house-tall", "workshop", "outpost", "gate"];
     const towers = ["arrow", "cannon", "precision", "siege"];
     for (const name of [...buildings, ...towers.flatMap((tower) => [1, 2, 3].map((level) => `${tower}-${level}`)), "town-hall"]) {
       const half = name === "town-hall" ? 1.5 : 0.62;
@@ -36,8 +37,9 @@ test("the recipe builds a settlement whose pieces fit their cells and say where 
         const { bounds, triangles } = pieces[variant]!;
         assert.ok(bounds.min[1]! > -0.05 && bounds.min[1]! < 0.05, `${variant} stands on the ground`);
         for (const axis of [0, 2]) assert.ok(bounds.min[axis]! >= -half && bounds.max[axis]! <= half, `${variant} stays in its cell`);
-        assert.ok(triangles <= 3_500, `${variant} has ${triangles} triangles`);
+        assert.ok(triangles <= (name === "town-hall" ? 32_000 : 9_000), `${variant} has ${triangles} triangles`);
       }
+      assert.ok(pieces[`${name}-far`]!.triangles < pieces[name]!.triangles * 0.45, `${name} is plain from far away`);
       assert.ok(pieces[`${name}-hurt`]!.triangles < pieces[name]!.triangles, `${name} loses parts in a fight`);
     }
     // A turret stands on its tower, and a higher level is a higher tower.
@@ -48,11 +50,11 @@ test("the recipe builds a settlement whose pieces fit their cells and say where 
     }
     for (const name of ["storage", "sawmill", "workshop", "town-hall", "site", "outpost"]) assert.ok((pieces[name]!.slots as number[][]).length >= 5, `${name} has places for stock`);
 
-    const single = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder }).readBinary(new Uint8Array(await readFile(path.join(outDir, RAID_SETTLEMENT_GLB_NAME))));
+    const single = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder }).readBinary(new Uint8Array(await readFile(path.join(outDir, piecesFile("raid-settlement")))));
     const names = single.getRoot().listNodes().filter((node) => node.getMesh()).map((node) => node.getName()).sort();
     assert.deepEqual(names, Object.keys(pieces).sort());
     assert.equal(single.getRoot().listTextures().length, 0);
-    assert.ok(built.glb.byteLength < 1_000_000, "a phone downloads less than a megabyte");
+    assert.ok(built.glb.byteLength < 4_000_000, "a phone downloads less than four megabytes");
   } finally {
     await rm(outDir, { recursive: true, force: true });
   }

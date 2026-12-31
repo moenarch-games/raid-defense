@@ -1,6 +1,6 @@
 # Raid Defense settlement
 
-A toy-like frontier town on 1 m cells for Raid Defense: the kit `raid-settlement`. It has every building of the game with three levels of its towers, the parts that aim and fire, building sites, damage and ruins, gates that open, the raiders' gates, roads, shots, stock, and the wood around the clearing. It goes with the [toy people](https://github.com/moritzbrantner/asset-tooling/blob/main/docs/toy-people.md) and the [forest tiles](raid-forest.md).
+A crooked frontier town of timber, field stone and shingle on 1 m cells for Raid Defense: the kit `raid-settlement`. It has every building of the game with three levels of its towers, the parts that aim and fire, building sites, damage and ruins, gates that open, the raiders' gates, the stones of the roads, shots and stock. It goes with the [toy people](https://github.com/moritzbrantner/asset-tooling/blob/main/docs/toy-people.md) and [what grows around it](raid-nature.md).
 
 
 
@@ -8,32 +8,36 @@ A toy-like frontier town on 1 m cells for Raid Defense: the kit `raid-settlement
 ASSET_TOOLING_BLENDER=<blender> bun kits/raid-settlement.ts
 ```
 
-The build takes half a minute and needs no network, no LFS payloads and no KTX tool.
+The build takes some minutes, because it works out the shade of every point, and needs no network, no LFS payloads and no KTX tool.
 
 ## What is in the release
 
 | File | What |
 | --- | --- |
-| `raid-settlement.pieces.glb` | every piece as a node of its name, meshopt, 0.8 MB: what a browser game loads |
+| `raid-settlement.pieces.glb` | every piece as a node of its name, meshopt: what a browser game loads |
 | `raid-settlement.descriptor.json` | per piece its triangles, its bounds and the numbers below |
 | `raid-settlement.tar` | the same as a `gltf-resources-v1` bundle, uncompressed ([asset bundles](https://github.com/moritzbrantner/asset-tooling/blob/main/docs/asset-bundles.md)) |
 
 Metres, +Y up, fronts look along +Z. The origin is the middle of the cell on the ground, or, for a part that moves, where it turns. The Town Hall covers 3 × 3 cells, everything else one.
 
-**One material, no texture.** The colour lies in the vertices, with the shade of the creases in it. The alpha of the vertex colour says how much a spot glows: 1 is not at all, 0 fully. A game that multiplies `1 - alpha` with its night gets windows, embers and flames that light up; others draw the material opaque and ignore it.
+**One material, no texture.** The colour is painted into the vertices: every shingle and stone has its own, edges are worn light, creases are deep, feet are earthy, and moss grows where rain stays. The alpha of the vertex colour says how much a spot glows: 1 is not at all, 0 fully. A game that multiplies `1 - alpha` with its night gets windows, embers and flames that light up; others draw the material opaque and ignore it.
 
 ## Pieces
 
 | Pieces | Numbers in the descriptor |
 | --- | --- |
-| `town-hall`, `sawmill`, `storage`, `house`, `workshop`, `outpost`, `gate`, each with `-hurt`; `town-hall-ruin` | `bars` (height for a health bar), `slots` (places for stock, in the order to fill them), `flag`, `smoke`, `fire`, `blade`, `bed`, `wheel`, `hinges` |
+| `town-hall`, `sawmill`, `storage`, `house`, `house-thatch`, `house-tall`, `workshop`, `outpost`, `gate`, each with `-hurt`; `town-hall-ruin` | `bars` (height for a health bar), `slots` (places for stock, in the order to fill them), `flag`, `smoke`, `lamps`, `fire`, `blade`, `bed`, `wheel`, `hinges` |
 | `arrow-1` to `-3`, `cannon-…`, `precision-…`, `siege-…`, each with `-hurt` | `head` (where the turret stands), `crew` (siege) |
 | `arrow-head`, `arrow-bow`; `cannon-head`, `cannon-barrel`; `precision-head`, `precision-bow`, `precision-arm`, `precision-bolt`, `string`; `siege-head`, `siege-arm` | `tilt` (where the upper part tilts on the head), `muzzle`, `arm`, `bolt`, `tip`, `cup` |
 | `saw-blade`, `saw-log`, `grindstone`, `gate-leaf`, `flag`, `raid-flag`, `flame`, `smoke` | |
 | `site`, `scaffold`, `frame-timber`, `frame-stone`, `outpost-walls`, `ruin-timber`, `ruin-stone` | `slots` (site) |
 | `road-single`, `-end`, `-straight`, `-bend`, `-tee`, `-cross` | `opens` (the sides it goes on to: n is -z, e is +x) |
 | `log`, `bundle`, `ammunition`, `loot`; `load` and `ammunition-load` for a person's arms | |
-| `shot-arrow`, `shot-bolt`, `shot-ball`, `shot-boulder`; `raid-gate`; `campfire`; `wild-pine`, `wild-round` | `fires` (raid-gate) |
+| `shot-arrow`, `shot-bolt`, `shot-ball`, `shot-boulder`; `raid-gate`; `campfire` | `fires` (raid-gate) |
+
+**Far away.** Every building also has a `-far` copy: the same shape and colours from fewer, larger parts, with a quarter of the triangles.
+
+**Roads** are only stones. The path between them is painted into the game's ground, so that it winds.
 
 **A turret.** Put `<tower>-head` at the tower's `head` and turn it about Y. Put the upper part at the head's `tilt` and turn it about X. The ballista has one `precision-arm`: turn it half round about Z for the left side, and stretch `string` (1 m along +Z) from each arm's `tip` to the bolt.
 
@@ -43,15 +47,15 @@ Metres, +Y up, fronts look along +Z. The origin is the middle of the cell on the
 
 ## Costs
 
-85 pieces, 58,000 triangles in the file. A tower has 800 to 2,000 triangles, a house 1,100, the Town Hall 3,100, a road tile 500. With instancing it is one draw call per kind of piece. There are no levels of detail: a settlement of sixty buildings is some 60,000 triangles.
+A tower has 2,700 to 8,400 triangles, a house 7,000 to 8,500, the Town Hall 31,000, a road tile 600; a `-far` copy has a quarter of that. With instancing it is one draw call per kind of piece.
 
 ## Editing
 
-[`raid_settlement.py`](recipes/raid_settlement.py) has a function per piece, [`raid_settlement_shapes.py`](recipes/raid_settlement_shapes.py) what they are built of: beams, logs, boards, roofs, masonry, flags. A box with a `bevel` has rounded edges in its normals and no more points than without.
+[`raid_settlement.py`](recipes/raid_settlement.py) has a function per piece, [`raid_shapes.py`](recipes/raid_shapes.py) what they are built of: beams, logs, boards, roofs, masonry, foliage, flags. [`pieces-kit.ts`](pieces-kit.ts) turns a recipe into a kit; the nature kit uses both as well.
 
 Every call lays one *part*. `hurt` makes the damaged variant from the same function: three burnt wounds, loose parts gone or hanging round them, soot on the rest. `loose=False` keeps a part in place.
 
-[`raid_settlement_review.py`](recipes/raid_settlement_review.py) draws all pieces put together; its head says how to run it.
+To look at pieces in the game's own light, open `/e2e/harness/showcase.html` on the dev server of `visualization/`.
 
 ## Source
 

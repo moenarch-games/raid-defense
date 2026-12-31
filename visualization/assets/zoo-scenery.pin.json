@@ -1,9 +1,0 @@
-{
-  "release": "zoo-scenery",
-  "tarUrl": "https://github.com/moritzbrantner/asset-tooling/releases/download/zoo-scenery-v4/zoo-scenery.tar",
-  "tarSha256": "9292d86e9128e54ccba242681f7a59a510ea6206d1d8a7ec67abf27dec2d303a",
-  "files": [
-    "assets/9f6f6e0a87120cd9239ed2a1d5259af6c90510eec46b87232e93eec898eeba64.glb",
-    "assets/d43642846de63328a1f1546d7d1197cbc7509ddebb686035ea8c36add34a3f9d.glb"
-  ]
-}
