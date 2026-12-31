@@ -22,16 +22,17 @@ type GhostProps = {
 export function PlacementGhost({ placement, cell, snapshot, position: [x, z] }: GhostProps) {
   const kit = use(loadPieceKit());
   const placeable = looksPlaceable(snapshot, placement, cell);
-  const material = useMemo(
-    () =>
-      new MeshLambertMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.86,
-        depthWrite: true,
-      }),
-    [],
-  );
+  const material = useMemo(() => {
+    const ghost = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.86 });
+    // The alpha of a piece says how much it glows, not that one sees through its windows.
+    ghost.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <color_vertex>",
+        "#include <color_vertex>\nvColor.a = 1.0;",
+      );
+    };
+    return ghost;
+  }, []);
   useEffect(() => () => material.dispose(), [material]);
   material.color.set(placeable ? "#e6ffd8" : "#ff8c7c");
   material.emissive.copy(placeable ? FREE : TAKEN);

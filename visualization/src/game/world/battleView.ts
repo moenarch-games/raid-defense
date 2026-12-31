@@ -1,6 +1,10 @@
 import { Group, type PerspectiveCamera } from "three";
 import type { CellView, EntityView, SnapshotView } from "../../simulationTypes";
-import { regionAt } from "../viewModel";
+import { Grass } from "../land/grass";
+import type { GroundPaint } from "../land/groundPaint";
+import { boulder, grove, meadow, wildWood } from "../land/growth";
+import { type Terrain, terrainOf } from "../land/terrain";
+import { regionAt, townHall } from "../viewModel";
 import {
   buildingParts,
   cellKey,
@@ -20,8 +24,9 @@ import { Discs, Signs } from "./marks";
 import type { PeopleKit } from "./peopleKit";
 import { type PieceKit, PieceLayer, type Placed } from "./pieceKit";
 import { Smoke } from "./smoke";
+import { Sprites } from "./sprites";
 import { ViewClock } from "./timeline";
-import { wildTrees } from "./wilderness";
+
 
 // The living battlefield: everything that stands, moves, flies and burns, drawn from snapshots.
 // Snapshots come ten times a second through `show`; `frame` draws the moments between them.
@@ -29,10 +34,17 @@ import { wildTrees } from "./wilderness";
 
 export type BattleWorld = {
   position: (point: { x: number; z: number }, snapshot: SnapshotView) => [number, number];
+  /** The paint of the ground, which the grass takes its color from. */
+  paint: GroundPaint;
 };
 
+/** From how far away the plain copies of the buildings are enough. */
+const PLAIN_FROM = 31;
 /** Ticks for which the ruins of a building stay visible. The cell is free at once. */
 const RUIN_TICKS = 260;
+
+/** What nothing else grows on. */
+const NEEDS_GROUND = new Set<EntityView["kind"]>(["road", "gate", "tower", "sawmill", "storage_house", "house", "workshop", "outpost", "forest", "rock"]);
 
 type Ruin = { piece: string; x: number; z: number; key: string; until: number; yaw: number };
 
@@ -41,15 +53,30 @@ export class BattleView {
   private readonly clock: ViewClock;
   private readonly still: PieceLayer;
   private readonly moving: PieceLayer;
-  private readonly smoke = new Smoke();
+  private readonly wild: PieceLayer;
+  private readonly bloom: PieceLayer;
+  /** What each of the two shows, to know when it has to change. */
+  private readonly grown = new Map<PieceLayer, string>();
+  private readonly smoke: Smoke;
   private readonly machines: Machines;
   private readonly shadows: Discs;
   private readonly lights: Discs;
   private readonly signs: Signs;
+  private readonly halos: Sprites;
+  /** Where lamps burn at night, by what is built. */
+  private lamps: { x: number; y: number; z: number; strength: number }[] = [];
+  private seconds = 0;
   private crowd: Crowd | null = null;
   private figures: Figures | null = null;
   private snapshot: SnapshotView | null = null;
   private signature = "";
+  private terrain: Terrain | null = null;
+  private terrainKey = "";
+  private grass: Grass | null = null;
+  /** Whether the plain copies of the buildings stand there, for far away and for weak devices. */
+  private plain = false;
+  /** How much grows: 1 everything, 0 only what a weak device draws with ease. */
+  private lush = 1;
   private ruins: Ruin[] = [];
   /** No smoke or dust, for players who want less motion. */
   calm = false;
@@ -64,6 +91,10 @@ export class BattleView {
     this.clock = new ViewClock(tickMilliseconds);
     this.still = new PieceLayer(kit, this.root, true);
     this.moving = new PieceLayer(kit, this.root, false);
+    this.wild = new PieceLayer(kit, this.root, true);
+    this.bloom = new PieceLayer(kit, this.root, false);
+    this.smoke = new Smoke(this.root);
+    this.halos = new Sprites(this.root, "halo");
     this.shadows = new Discs(this.root, "shadow");
     this.lights = new Discs(this.root, "light");
     this.signs = new Signs(this.root);
@@ -109,10 +140,23 @@ export class BattleView {
     } else if (before && before !== snapshot) {
       this.fall(before, snapshot);
     }
+    this.survey(snapshot);
     const around = surroundings(snapshot);
     this.machines.sync(snapshot, around);
     this.figures?.sync(snapshot);
     this.build(snapshot, around);
+  }
+
+  /** Looks at the land again when the map has another shape. */
+  private survey(snapshot: SnapshotView) {
+    const key = [snapshot.grid_width, snapshot.grid_height, ...snapshot.regions.map(({ side }) => side)].join();
+    if (this.terrain && key === this.terrainKey) return;
+    this.terrainKey = key;
+    this.terrain = terrainOf(snapshot);
+    this.grass?.dispose();
+    this.grass = new Grass(this.kit.shape("grass"), this.terrain, this.world.paint);
+    this.grass.share = this.lush;
+    this.root.add(this.grass.mesh);
   }
 
   /** Buildings that were there a moment ago and are not any more leave their ruins. */
@@ -158,16 +202,28 @@ export class BattleView {
   /** Rebuilds what stands still, but only when it has changed. */
   private build(snapshot: SnapshotView, around: Surroundings) {
     const placed: Placed[] = [];
+    this.lamps = [];
     const housed = new Set(
       snapshot.entities.flatMap(({ person_state, person_target_entity }) =>
         person_state === "sheltered" && person_target_entity !== null ? [person_target_entity] : [],
       ),
     );
+    const used = new Set(snapshot.entrances.map(cellKey));
+    if (around.town)
+      for (let cell = 0; cell < 9; cell += 1)
+        used.add(cellKey({ x: around.town.x - 1 + (cell % 3), z: around.town.z - 1 + Math.floor(cell / 3) }));
     for (const entity of snapshot.entities) {
       if (regionAt(snapshot, entity.cell)?.status === "unknown") continue;
-      const parts = buildingParts(entity, around, (piece) => this.kit.facts(piece));
-      if (parts.length === 0) continue;
+      const growing = entity.kind === "forest" || entity.kind === "rock";
+      if (NEEDS_GROUND.has(entity.kind)) used.add(cellKey(entity.cell));
+      const parts = growing ? [] : buildingParts(entity, around, (piece) => this.kit.facts(piece));
+      if (parts.length === 0 && !growing) continue;
       const [x, z] = this.place(entity);
+      if (growing) {
+        const plants = entity.kind === "forest" ? grove(entity) : [boulder(entity.cell)];
+        for (const plant of plants) placed.push({ ...plant, x: x + plant.x, z: z + plant.z });
+        continue;
+      }
       const tint = entity.active ? 0xffffff : IDLE_TINT;
       // A house with nobody in it stays nearly dark.
       const lamp = !entity.active
@@ -176,7 +232,18 @@ export class BattleView {
           ? 0.25
           : 1;
       for (const { piece, at, yaw } of parts) {
-        placed.push({ piece, x: x + at[0], y: at[1], z: z + at[2], yaw, tint, lamp });
+        const far = `${piece}-far`;
+        const shown = this.plain && this.kit.has(far) ? far : piece;
+        placed.push({ piece: shown, x: x + at[0], y: at[1], z: z + at[2], yaw, tint, lamp });
+        const turn = yaw ?? 0;
+        for (const [lx, ly, lz] of this.kit.facts(piece).lamps ?? []) {
+          this.lamps.push({
+            x: x + at[0] + lx * Math.cos(turn) + lz * Math.sin(turn),
+            y: at[1] + ly,
+            z: z + at[2] - lx * Math.sin(turn) + lz * Math.cos(turn),
+            strength: lamp,
+          });
+        }
       }
     }
     for (const cell of snapshot.entrances) {
@@ -184,7 +251,7 @@ export class BattleView {
       placed.push({ piece: "raid-gate", x, z, yaw: entranceYaw(cell, around.town) });
     }
     for (const { piece, x, z, yaw } of this.ruins) placed.push({ piece, x, z, yaw });
-    placed.push(...wildTrees(snapshot, (cell) => this.center(cell)));
+    this.grow(snapshot, used);
 
     const signature = placed
       .map(({ piece, x, z, yaw, tint, lamp }) => `${piece},${x},${z},${yaw},${tint},${lamp}`)
@@ -197,20 +264,50 @@ export class BattleView {
     this.shadowsChanged = true;
   }
 
+  /** What grows by itself changes only with the land and with what is built on it. */
+  private grow(snapshot: SnapshotView, used: ReadonlySet<string>) {
+    const terrain = this.terrain!;
+    const center = (cell: CellView) => this.center(cell);
+    const land = `${this.terrainKey}|${snapshot.regions.map(({ status }) => status).join()}|${this.lush}`;
+    const layers = [
+      { layer: this.wild, key: land, plants: () => wildWood(snapshot, center, terrain, this.lush) },
+      { layer: this.bloom, key: `${land}|${[...used].join()}`, plants: () => meadow(snapshot, used, center, terrain) },
+    ];
+    for (const { layer, key, plants } of layers) {
+      if (this.grown.get(layer) === key) continue;
+      this.grown.set(layer, key);
+      layer.clear();
+      for (const plant of plants()) layer.add(plant);
+      layer.commit();
+      this.shadowsChanged = true;
+    }
+  }
+
   /** Draws the moment `seconds` after the last one. `night` runs from 0 by day to 1. */
   frame(seconds: number, night: number, camera: PerspectiveCamera, detail: number) {
     const { snapshot } = this;
     if (!snapshot) return;
+    // Details smaller than a point of the screen only flicker. The two bounds keep it from changing to and fro.
+    const height = camera.position.length();
+    const plain = detail === 0 || height > (this.plain ? PLAIN_FROM - 2 : PLAIN_FROM);
+    if (detail !== this.lush || plain !== this.plain) {
+      this.lush = detail;
+      this.plain = plain;
+      if (this.grass) this.grass.share = detail;
+      this.build(snapshot, surroundings(snapshot));
+    }
     const ticks = this.clock.advance(Math.min(0.25, seconds));
     // After the fall of the Town Hall the simulation stands still, but the raiders do not.
     const passed = snapshot.town_health > 0 ? ticks / 10 : Math.min(0.1, seconds);
     this.moving.clear();
     this.machines.frame(this.clock.tick, passed, night, this.moving);
-    this.smoke.frame(passed, this.moving);
+    this.smoke.frame(passed, night);
     this.moving.commit();
 
     this.shadows.clear();
     this.lights.clear();
+    this.halos.clear();
+    this.seconds += passed;
     this.signs.clear();
     if (this.figures) {
       const eye = camera.position;
@@ -237,6 +334,7 @@ export class BattleView {
     if (night > 0.03) this.shine(snapshot, night);
     this.shadows.commit();
     this.lights.commit();
+    this.halos.commit();
     this.signs.commit();
   }
 
@@ -269,6 +367,10 @@ export class BattleView {
 
   /** Pools of light on the ground at night, beneath windows and fires. */
   private shine(snapshot: SnapshotView, night: number) {
+    for (const { x, y, z, strength } of this.lamps) {
+      this.halos.add(x, y, z, 0.3, WINDOW, night * strength * 0.75);
+    }
+    if (!this.calm) this.fireflies(snapshot, night);
     for (const entity of snapshot.entities) {
       if (!entity.active || entity.under_construction) continue;
       const [x, z] = this.place(entity);
@@ -291,13 +393,45 @@ export class BattleView {
     for (const cell of snapshot.entrances) {
       const [x, z] = this.center(cell);
       this.lights.add(x, z, 2.1, EMBER, night * 0.95);
+      for (const side of [-0.45, 0.45]) {
+        const across = entranceYaw(cell, townHall(snapshot)?.cell) === 0;
+        this.halos.add(x + (across ? side : 0), 1.2, z + (across ? 0 : side), 0.75, EMBER, night * 0.6);
+      }
+    }
+  }
+
+  /** Fireflies over the forests, a few to each; they come out as it gets dark. */
+  private fireflies(snapshot: SnapshotView, night: number) {
+    const share = Math.max(0, night - 0.4) / 0.6;
+    if (share === 0 || this.lush === 0) return;
+    for (const entity of snapshot.entities) {
+      if (entity.kind !== "forest" || regionAt(snapshot, entity.cell)?.status === "unknown") continue;
+      const [x, z] = this.place(entity);
+      for (let one = 0; one < 3; one += 1) {
+        const t = this.seconds * 0.35 + entity.id * 2.1 + one * 7.7;
+        const blink = Math.max(0, Math.sin(t * 3.1 + one)) ** 2;
+        this.halos.add(
+          x + Math.sin(t) * 0.7 + Math.sin(t * 2.3) * 0.2,
+          0.45 + Math.sin(t * 1.4 + one) * 0.3,
+          z + Math.cos(t * 0.9) * 0.7,
+          0.09,
+          FIREFLY,
+          share * blink,
+        );
+      }
     }
   }
 
   dispose() {
     this.root.removeFromParent();
+    this.grass?.dispose();
+    this.grass = null;
+    this.terrain = null;
     this.still.dispose();
     this.moving.dispose();
+    this.wild.dispose();
+    this.bloom.dispose();
+    this.grown.clear();
     this.crowd?.dispose();
     this.crowd = null;
     this.figures = null;
@@ -305,6 +439,8 @@ export class BattleView {
     this.signature = "";
     this.shadows.dispose();
     this.lights.dispose();
+    this.halos.dispose();
+    this.smoke.dispose();
     this.signs.dispose();
   }
 }
@@ -314,3 +450,4 @@ const RAIDER = [0.75, 0.06, 0.03] as const;
 const BOSS = [0.95, 0.42, 0.03] as const;
 const WINDOW = [1, 0.62, 0.22] as const;
 const EMBER = [1, 0.36, 0.08] as const;
+const FIREFLY = [0.75, 1, 0.3] as const;

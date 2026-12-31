@@ -12,7 +12,7 @@ import {
 } from "three";
 import type { TickCue } from "../simulationTypes";
 import { EFFECT_CAPACITY, EFFECT_KEYS, EFFECTS, EffectPool, effectFile } from "./effectPool";
-import { KitBoundary } from "./KitLayer";
+import { KitBoundary } from "./KitBoundary";
 import { kitUrl } from "./kitUrl";
 
 // Draws the particles of an EffectPool. Each effect is one InstancedMesh of camera-facing quads,

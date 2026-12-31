@@ -11,6 +11,7 @@ import {
   RGBAFormat,
   Vector3,
 } from "three";
+import { withAir } from "../land/air";
 import { Instances } from "./instances";
 import { type Figure, FIGURES, type Level, type PeopleKit, type Skeleton } from "./peopleKit";
 import { type BakedClip, type BakedPoses, JOINT_TEXELS } from "./poses";
@@ -207,6 +208,7 @@ export class Crowd {
     };
     material = new MeshLambertMaterial({ vertexColors: true, map: this.kit.atlas });
     material.onBeforeCompile = (shader) => {
+      withAir(shader, { edge: 1.1 });
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", `#include <common>\n${PARS(poses.upper.length)}`)

@@ -1,5 +1,6 @@
 import { useTranslation } from "@moritzbrantner/i18n/react";
 import { isUnlocked, type ScenarioProgress } from "./scenarioProgress";
+import { scenarioPicture } from "./game/pictures";
 import { SCENARIOS } from "./scenarios";
 
 /** Chooses the authored scenario for the next new game. */
@@ -30,6 +31,7 @@ export function ScenarioPicker({
               onChange={() => onSelect(id)}
               data-testid={`scenario-${id}`}
             />
+            <img src={scenarioPicture(id)} alt="" width={640} height={320} decoding="async" loading="lazy" />
             <span>
               <strong>{t(`play.scenario.${id}.name`)}</strong>
               <small>

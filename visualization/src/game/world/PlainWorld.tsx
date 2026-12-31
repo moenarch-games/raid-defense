@@ -15,6 +15,8 @@ const BLOCKS: Partial<
   workshop: { size: [0.85, 0.7, 0.8], color: "#6f7a83" },
   outpost: { size: [0.8, 1.2, 0.8], color: "#8d6a40" },
   gate: { size: [0.95, 0.9, 0.3], color: "#7a5c3a" },
+  forest: { size: [0.6, 1, 0.6], color: "#4f7a3c" },
+  rock: { size: [0.9, 0.6, 0.9], color: "#98928a" },
   road: { size: [0.98, 0.04, 0.98], color: "#b49a74" },
   loot: { size: [0.5, 0.2, 0.4], color: "#c08a4a" },
   projectile: { size: [0.12, 0.12, 0.12], color: "#e6d9a8" },

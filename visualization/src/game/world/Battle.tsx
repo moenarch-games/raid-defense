@@ -2,10 +2,12 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { type ReactNode, use, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { PerspectiveCamera } from "three";
 import type { SnapshotView } from "../../simulationTypes";
+import { air } from "../land/air";
+import type { GroundPaint } from "../land/groundPaint";
 import { TICK_INTERVAL_MS } from "../viewModel";
 import { BattleView, type BattleWorld } from "./battleView";
 import { loadPeopleKit } from "./peopleKit";
-import { lampLight, loadPieceKit } from "./pieceKit";
+import { loadPieceKit } from "./pieceKit";
 
 // Puts the living battlefield into the scene: hands it every new snapshot and draws it each frame.
 // The caller wraps it in a Suspense with a plain stand-in for the time the settlement kit loads.
@@ -14,6 +16,7 @@ import { lampLight, loadPieceKit } from "./pieceKit";
 type BattleProps = {
   snapshot: SnapshotView;
   position: BattleWorld["position"];
+  paint: GroundPaint;
   /** No smoke or dust, for players who want less motion. */
   calm: boolean;
   /** How far away people keep their nearer model; less on weak devices. */
@@ -21,15 +24,17 @@ type BattleProps = {
   plainPeople: ReactNode;
 };
 
-export function Battle({ snapshot, position, calm, detail, plainPeople }: BattleProps) {
+export function Battle({ snapshot, position, paint, calm, detail, plainPeople }: BattleProps) {
   const kit = use(loadPieceKit());
   const scene = useThree((state) => state.scene);
   const gl = useThree((state) => state.gl);
   const [populated, setPopulated] = useState(false);
-  const view = useMemo(() => new BattleView(kit, { position }, TICK_INTERVAL_MS), [kit, position]);
+  const view = useMemo(() => new BattleView(kit, { position, paint }, TICK_INTERVAL_MS), [kit, position, paint]);
 
   useEffect(() => {
     scene.add(view.root);
+    // A frame may have drawn the shadows already, without what just came.
+    view.shadowsChanged = true;
     let gone = false;
     let release = () => {};
     loadPeopleKit(gl)
@@ -62,7 +67,7 @@ export function Battle({ snapshot, position, calm, detail, plainPeople }: Battle
 
   useFrame(({ camera }, seconds) => {
     view.calm = calm;
-    view.frame(seconds, lampLight.value, camera as PerspectiveCamera, detail);
+    view.frame(seconds, air.lampLight.value, camera as PerspectiveCamera, detail);
     if (view.shadowsChanged) {
       view.shadowsChanged = false;
       gl.shadowMap.needsUpdate = true;

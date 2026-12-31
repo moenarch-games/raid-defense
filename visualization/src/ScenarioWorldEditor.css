@@ -12,9 +12,9 @@
 
 .world-number-field,
 .world-toggle-field {
-  border: 1px solid #30372e;
+  border: 1px solid #453728;
   border-radius: 4px;
-  background: rgb(14 19 14 / 54%);
+  background: rgb(23 18 13 / 54%);
 }
 
 .world-number-field {
@@ -34,13 +34,13 @@
 .world-number-field strong,
 .world-toggle-field strong {
   color: #d7d0bd;
-  font-size: 0.73rem;
+  font-size: 0.88rem;
 }
 
 .world-number-field small,
 .world-toggle-field small {
-  color: #7f877b;
-  font-size: 0.65rem;
+  color: #a7825b;
+  font-size: 0.78rem;
   line-height: 1.45;
 }
 
@@ -48,13 +48,13 @@
   width: 100%;
   min-height: 44px;
   box-sizing: border-box;
-  border: 1px solid #4f584a;
+  border: 1px solid #64523e;
   border-radius: 4px;
-  background: #141a13;
+  background: #1f1912;
   color: #ddd6c2;
   padding: 8px 10px;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.94rem;
 }
 
 .world-number-field input:focus-visible,

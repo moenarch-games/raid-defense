@@ -19,6 +19,7 @@ import {
 import { ScenarioEditor } from "./ScenarioEditor";
 import { createScenarioOptions } from "./scenarios";
 import { ScenarioPicker } from "./ScenarioPicker";
+import { Valley } from "./Valley";
 import { nextScenarioId, readScenarioProgress } from "./scenarioProgress";
 import type { ScenarioOptions } from "./scenarioOptions";
 import {
@@ -290,6 +291,7 @@ export default function RootApp() {
   if (screen === "settings") {
     return (
       <main className="front-door-shell settings-shell" data-testid="settings-screen">
+        <Valley />
         <section className="settings-panel" aria-labelledby="settings-title">
           <span className="menu-kicker">Raid Defense</span>
           <h1 id="settings-title">{t("settings.title")}</h1>
@@ -486,6 +488,7 @@ export default function RootApp() {
 
   return (
     <main className="front-door-shell" data-testid="start-menu">
+      <Valley />
       <section className="start-menu" aria-labelledby="start-menu-title">
         <span className="menu-kicker">{t("menu.kicker")}</span>
         <h1 id="start-menu-title">{t("menu.title")}</h1>

@@ -162,9 +162,15 @@ function body(piece: string, entity: EntityView) {
   return healthRatio(entity) < HURT_BELOW ? `${piece}-hurt` : piece;
 }
 
+/** No street looks like the next: which house stands on a cell follows from the cell. */
+const HOUSES = ["house", "house-tall", "house", "house-thatch", "house-tall"] as const;
+export function housePiece({ x, z }: CellView) {
+  return HOUSES[(x * 2 + z * 3) % HOUSES.length];
+}
+
 /** The kit's name for a finished building; null for what is no building. */
 export function finishedPiece(
-  entity: Pick<EntityView, "kind" | "tower_archetype" | "tower_level">,
+  entity: Pick<EntityView, "kind" | "tower_archetype" | "tower_level" | "cell">,
 ): string | null {
   switch (entity.kind) {
     case "town_hall":
@@ -176,7 +182,7 @@ export function finishedPiece(
     case "storage_house":
       return "storage";
     case "house":
-      return "house";
+      return housePiece(entity.cell);
     case "workshop":
       return "workshop";
     case "outpost":
@@ -274,6 +280,8 @@ export function placementPieces(
       return [{ piece: "gate", at: [0, 0, 0], yaw: gateYaw(cell, around) }];
     case "storage_house":
       return [{ piece: "storage", at: [0, 0, 0] }];
+    case "house":
+      return [{ piece: housePiece(cell), at: [0, 0, 0] }];
     case "tower":
       return [{ piece: `${placement.archetype}-1`, at: [0, 0, 0] }];
     default:

@@ -547,3 +547,9 @@ This choice aims for **recoverable attrition** (Decision 1.12): defeating the ou
 **Owner, 2026-12-30.** The owner had said of Household: "I think we shouldn't commit models to asset-tooling anymore, because it will bloat the repo. We should let the models be in household or create special kits and push them to moenarch-games, if we are dealing with shared assets." Asked whether the existing kits that only one game uses should move into that game, the owner answered "Yes".
 
 `raid-settlement`, `raid-forest` and `raid-effects` live here with the recipes that build them. `toy-people`, `zoo-scenery` and `surface-detail` are used by other games too and stay releases. asset-tooling stays the tool.
+
+### Decision 7.2 — A painted storybook valley
+
+**Owner, 2026-12-31:** "Redo the artwork of the whole project, it should be much more beautiful. You now have access to Blender, you are no longer restricted by what was before."
+
+The settlement stands in a valley with a wood, hills, a lake and mountains instead of on a board. Buildings are crooked timber and stone, trees and grass move in the wind, and paths are trodden into the meadow. `raid-nature` replaces `raid-forest`, and `zoo-scenery` and `surface-detail` are not used any more. The people stay the shared `toy-people`. Blue still means the settlement's defence and red the raiders.

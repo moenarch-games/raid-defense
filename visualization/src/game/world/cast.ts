@@ -36,7 +36,7 @@ const TOPS = ["#5a8a5c", "#4d8fd1", "#e0d2b0", "#57b39a", "#8fae5a", "#6fa3c8", 
 const BOTTOMS = ["#6b5a48", "#4f6f8a", "#7a6248", "#46689a", "#5b6b4a"];
 const SKINS = ["#f6d3b3", "#f0c19a", "#e0a578", "#c98a5e", "#a56c45", "#7d4f34", "#5b3828"];
 const HAIR = ["#2a1d1a", "#4a2e20", "#7a4a29", "#a8642f", "#d9a14f", "#c4542a", "#9a948c"];
-const SETTLER_SCALE = 0.45;
+const SETTLER_SCALE = 0.37;
 
 function settler(id: number): Look {
   const skin = pick(SKINS, id, 2);
@@ -61,10 +61,10 @@ function settler(id: number): Look {
 }
 
 const RAIDER_SCALE: Record<RaiderArchetype, number> = {
-  basic: 0.5,
-  advanced: 0.53,
-  elite: 0.6,
-  boss: 0.86,
+  basic: 0.43,
+  advanced: 0.46,
+  elite: 0.53,
+  boss: 0.8,
 };
 const REDS = ["#a5443a", "#b8382c", "#8a3430", "#9c5a40"];
 
