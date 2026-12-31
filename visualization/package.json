@@ -8,7 +8,7 @@
     "build:wasm:dev": "wasm-pack build ../crates/raid-defense-wasm --dev --target web --out-dir ../../visualization/src/generated/raid-defense-wasm --out-name raid_defense_wasm",
     "predev": "bun run assets && bun run build:wasm:dev",
     "dev": "vite --host 127.0.0.1 --port 5173",
-    "assets": "bun scripts/stage-kits.ts",
+    "assets": "../scripts/fetch-kits.sh && bun scripts/stage-kits.ts",
     "pictures": "bun scripts/take-pictures.ts",
     "build": "bun run assets && bun run build:wasm && bun run typecheck && vite build",
     "typecheck": "tsc --noEmit",

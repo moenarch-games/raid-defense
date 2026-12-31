@@ -37,5 +37,6 @@
     "toy-people.person.settler-woman.lod1.glb",
     "toy-people.person.settler-woman.lod2.glb",
     "toy-people.props.lod2.glb"
-  ]
+  ],
+  "into": "visualization/public/kits/toy-people"
 }

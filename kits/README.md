@@ -26,6 +26,6 @@ That builds in `target/kits/raid-settlement`, checks what the kit may cost, and 
 
 `raid-settlement` and `raid-nature` are built alike: `pieces-kit.ts` runs a recipe that lays pieces with `recipes/raid_shapes.py`. The next kit of this kind is a recipe and one call.
 
-The people are not here: other games use them too (`visualization/assets/toy-people.pin.json`).
+The people are not here: other games use them too (`assets/kits/toy-people.pin.json`, fetched by `scripts/fetch-kits.sh`).
 
 The pictures of the interface show these models. After a change take them again with `bun run pictures` in `visualization/`.
