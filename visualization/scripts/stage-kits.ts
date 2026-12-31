@@ -1,6 +1,6 @@
 // Stages the kits into public/kits/<name> for the dev server, the e2e server and the Pages build. The
 // game's own are copied from assets/kits of this repository (kits/README.md). The ones it shares with
-// other games are releases of asset-tooling (#37): every assets/*.pin.json is one, a new one is one more pin.
+// other games are releases of asset-tooling or moenarch-games/kit-* (#37): every assets/*.pin.json is one, a new one is one more pin.
 //
 // A pin names what the game uses of a release by SHA-256: either its tar and the files in it, or,
 // for a kit whose files stand beside the tar, the version's list of checksums (`SHA256SUMS`) and
