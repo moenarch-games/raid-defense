@@ -35,12 +35,10 @@ test("workers walk into a siege tower, fight from inside and come back out", asy
   await page.getByTestId("start-wave").click();
   await expect(page.getByTestId("cycle-timer")).toContainText("Night", { timeout: 30_000 });
   await expect(crew).toBeDisabled();
-  await expect(page.getByTestId("raider-count")).toHaveText("16", { timeout: 20_000 });
-  await expect
-    .poll(async () => Number(await page.getByTestId("raider-count").textContent()), {
-      timeout: 60_000,
-    })
-    .toBeLessThan(12);
+  // The tower fires while raiders still arrive, so all sixteen are hardly ever there at once.
+  const raiders = async () => Number(await page.getByTestId("raider-count").textContent());
+  await expect.poll(raiders, { timeout: 20_000, intervals: [100] }).toBeGreaterThanOrEqual(12);
+  await expect.poll(raiders, { timeout: 60_000 }).toBeLessThan(12);
   await page.screenshot({ path: test.info().outputPath("siege.png") });
 
   await expect(page.getByTestId("completed-waves-value")).toHaveText("1", { timeout: 60_000 });

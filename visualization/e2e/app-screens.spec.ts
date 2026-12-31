@@ -77,7 +77,9 @@ test("building selection arms placement without a preselected tile", async ({ pa
   await expect(page.getByTestId("wood-value")).toHaveText("120");
 });
 
-test("seeded forest feeds a sawmill only through people gathering and hauling", async ({ page }) => {
+test("seeded forest feeds a sawmill only through people gathering and hauling", async ({
+  page,
+}) => {
   // Gather → mill → haul takes ~120 live ticks (~12 s at the 100 ms cadence) before settlement
   // wood rises; slower CI runners need headroom beyond that wall-clock minimum.
   test.setTimeout(60_000);
@@ -85,7 +87,9 @@ test("seeded forest feeds a sawmill only through people gathering and hauling", 
 
   await placeBuilding(page, "build-sawmill", 2, 2);
 
-  await expect(page.getByTestId("event-feedback")).toContainText("People now gather wood from forests");
+  await expect(page.getByTestId("event-feedback")).toContainText(
+    "People now gather wood from forests",
+  );
   await expect(page.getByTestId("sawmill-count")).toHaveText("1");
   await expect(page.getByTestId("wood-value")).toHaveText("80");
   await expect(page.getByTestId("selected-building")).toContainText("gathered wood waiting 0/24");
@@ -113,7 +117,9 @@ test("storage houses extend distributed settlement storage", async ({ page }) =>
   await expect(page.getByTestId("selected-building")).toContainText("Storage house · 0/160 wood");
 });
 
-test("tower placement creates a construction site until workers deliver material", async ({ page }) => {
+test("tower placement creates a construction site until workers deliver material", async ({
+  page,
+}) => {
   await openGame(page);
 
   const initialChecksum = await page.getByTestId("checksum").textContent();
@@ -147,7 +153,7 @@ test("upgrades only after the selected tower has been physically constructed", a
 
   await page.getByTestId("upgrade-tower").click();
 
-  await expect(page.getByTestId("event-feedback")).toContainText("upgraded to level 2 for 20 wood");
+  // The message stands only until a worker brings back the wood left over, so look at what stays.
   await expect(page.getByTestId("selected-building")).toContainText("Arrow tower · level 2");
   await expect(page.getByTestId("wood-value")).toHaveText("75");
 });

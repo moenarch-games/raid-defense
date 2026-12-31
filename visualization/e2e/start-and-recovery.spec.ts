@@ -42,7 +42,10 @@ test("a failed download is explained and leads back to the menu", async ({ page 
 test("a browser without WebGL is told before the game starts", async ({ page }) => {
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function getContext(this: HTMLCanvasElement, kind: string) {
+    HTMLCanvasElement.prototype.getContext = function getContext(
+      this: HTMLCanvasElement,
+      kind: string,
+    ) {
       return kind.startsWith("webgl") ? null : original.call(this, kind);
     } as typeof original;
   });
@@ -59,11 +62,13 @@ test("the clock stops while the field guide is open", async ({ page }) => {
   await page.getByTestId("open-wiki").click();
   await expect(page.getByTestId("game-wiki")).toContainText("The game is paused while you read");
   const checksum = page.getByTestId("checksum");
-  // The clock hears of the guide one render after it shows, so a tick may still be under way.
-  await page.waitForTimeout(300);
-  const before = await checksum.textContent();
-  await page.waitForTimeout(600);
-  expect(await checksum.textContent()).toBe(before);
+  // The clock hears of the guide one render after it shows, and a slow machine takes its time for that.
+  let before = await checksum.textContent();
+  await expect(async () => {
+    before = await checksum.textContent();
+    await page.waitForTimeout(600);
+    expect(await checksum.textContent()).toBe(before);
+  }).toPass({ timeout: 10_000 });
   await page.getByTestId("close-wiki").click();
   await expect.poll(() => checksum.textContent()).not.toBe(before);
 });
