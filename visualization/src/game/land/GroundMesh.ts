@@ -74,9 +74,11 @@ export function groundMesh(terrain: Terrain, paint: GroundPaint) {
         diffuseColor.rgb = painted.rgb;
         // The lines between the cells, thin at every distance, only where people can build.
         vec2 thick = fwidth(vWorld.xz);
-        vec2 line = 1.0 - smoothstep(vec2(0.012), vec2(0.012) + thick * 1.4, abs(fract(vWorld.xz) - 0.5));
+        vec2 line = 1.0 - smoothstep(vec2(0.006), vec2(0.006) + thick * 1.2, abs(fract(vWorld.xz) - 0.5));
         float grid = max(line.x, line.y) * lines * step(abs(vWorld.y), 0.001);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.88, 0.62), grid * 0.55);
+        // Nobody can build on land that is not the player's.
+        grid *= 1.0 - textureLod(veil, (vWorld.xz - paintAt.xy) * paintAt.zw, 0.0).a;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.86, 0.60), grid * 0.36);
         vec2 cell = abs(vWorld.xz - pointed.xy);
         float here = 1.0 - smoothstep(0.44, 0.5, max(cell.x, cell.y));
         diffuseColor.rgb += vec3(0.26, 0.24, 0.12) * here * pointed.w;`,

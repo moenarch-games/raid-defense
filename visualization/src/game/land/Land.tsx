@@ -23,8 +23,8 @@ const NO_VEIL = [0, 0, 0, 0] as const;
 /** Colors over land that is not the player's, in linear light. */
 const VEILS: Record<string, CellPaint["veil"]> = {
   unknown: [0.018, 0.045, 0.04, 0.8],
-  discovered: [0.25, 0.29, 0.28, 0.42],
-  lost: [0.33, 0.1, 0.06, 0.45],
+  discovered: [0.15, 0.195, 0.135, 0.52],
+  lost: [0.115, 0.062, 0.042, 0.68],
 };
 
 const EARTH: Partial<Record<EntityView["kind"], Partial<CellPaint>>> = {
